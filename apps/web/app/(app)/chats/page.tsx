@@ -1,1058 +1,766 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api, MatchProfile, ChatMessage } from '../../../lib/api';
 import {
-  PhoneIcon,
-  GameIcon,
-  HeartHandshakeIcon,
+  formatCandidateHeading,
+  formatProgrammeLabel,
+  getInitials,
+} from '../../../lib/discover-state';
+import { formatMatchDate } from '../../../lib/matches-state';
+import {
+  Badge,
+  Button,
+  Dialog,
+  IntervalEmptyComposition,
+  Skeleton,
+} from '../../../components/ui';
+import {
   FlagIcon,
   ShieldIcon,
   SendIcon,
-  MicIcon,
-  CheckIcon,
   LockIcon,
-  CalendarIcon,
 } from '../../../components/icons';
 
 function ChatsContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const preselectMatchId = searchParams.get('matchId');
+  const preselectConversationId = searchParams.get('conversationId');
 
   const [matches, setMatches] = useState<MatchProfile[]>([]);
   const [activeMatch, setActiveMatch] = useState<MatchProfile | null>(null);
+  const [connectionEndedNotice, setConnectionEndedNotice] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [messageError, setMessageError] = useState<string | null>(null);
   const [safetyFeedback, setSafetyFeedback] = useState<string | null>(null);
-
-  // Together Space & Safety Modals
-  const [togetherHubOpen, setTogetherHubOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<'call' | 'game' | 'date' | 'relationship' | 'report' | 'block' | null>(null);
-
-  // Call state
-  const [callStatus, setCallStatus] = useState<string | null>(null);
-
-  // Game state
-  const [gameSelection, setGameSelection] = useState<'word_scramble' | 'iitm_trivia'>('word_scramble');
-  const [gameActive, setGameActive] = useState(false);
-  const [gameScore, setGameScore] = useState(0);
-
-  // Virtual Date state
-  const [dateProposed, setDateProposed] = useState(false);
+  const [mobileShowThread, setMobileShowThread] = useState(false);
+  const [activeModal, setActiveModal] = useState<'report' | 'block' | null>(null);
 
   // Safety state
   const [reportReason, setReportReason] = useState('Inappropriate content or messages');
   const [reportNotes, setReportNotes] = useState('');
+  const [isSubmittingSafety, setIsSubmittingSafety] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  const loadMatches = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const list = await api.getMatches();
+      setMatches(list);
+      if (preselectMatchId || preselectConversationId) {
+        const matched = list.find(
+          (m) =>
+            (preselectMatchId && m.id === preselectMatchId) ||
+            (preselectConversationId && m.conversationId === preselectConversationId),
+        );
+        if (matched) {
+          setConnectionEndedNotice(false);
+          setActiveMatch(matched);
+          setMobileShowThread(true);
+        } else {
+          setConnectionEndedNotice(true);
+          setActiveMatch(null);
+          setMessages([]);
+          setMobileShowThread(true);
+        }
+      } else if (list.length > 0) {
+        setConnectionEndedNotice(false);
+        setActiveMatch(list[0]);
+        setMobileShowThread(true);
+      }
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load conversations right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, [preselectMatchId, preselectConversationId]);
 
   useEffect(() => {
-    async function loadMatches() {
-      try {
-        const list = await api.getMatches();
-        setMatches(list);
-        if (list.length > 0) {
-          const matched = preselectMatchId
-            ? list.find((m) => m.id === preselectMatchId) || list[0]
-            : list[0];
-          setActiveMatch(matched);
-        }
-      } catch (err) {
-        console.error('Failed to load matches:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
     loadMatches();
-  }, [preselectMatchId]);
+  }, [loadMatches]);
+
+  const loadMessagesForMatch = useCallback(async (match: MatchProfile) => {
+    const targetConvId = match.conversationId || match.id;
+    setLoadingMessages(true);
+    setMessageError(null);
+    try {
+      const history = await api.getMessages(targetConvId);
+      setMessages(history);
+    } catch (err: any) {
+      if (err?.status === 403 || err?.status === 404) {
+        setConnectionEndedNotice(true);
+        setMessages([]);
+        setMatches((prev) => prev.filter((m) => m.id !== match.id));
+        setActiveMatch(null);
+      } else {
+        setMessageError(err?.message || 'Unable to load conversation messages right now.');
+      }
+    } finally {
+      setLoadingMessages(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!activeMatch) return;
-    async function loadMessages() {
-      try {
-        const history = await api.getMessages(activeMatch!.id);
-        setMessages(history);
-      } catch (err) {
-        console.error('Failed to load messages:', err);
-      }
-    }
-    loadMessages();
-  }, [activeMatch]);
+    loadMessagesForMatch(activeMatch);
+  }, [activeMatch, loadMessagesForMatch]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages]);
 
   const selectConversation = (match: MatchProfile) => {
+    setConnectionEndedNotice(false);
+    setMessageError(null);
     setActiveMatch(match);
+    setMobileShowThread(true);
   };
 
   const formatTime = (timeStr: string) => {
     const d = new Date(timeStr);
-    return isNaN(d.getTime()) ? timeStr : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return isNaN(d.getTime())
+      ? timeStr
+      : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeMatch || !text.trim() || sending) return;
+  const handleSend = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!activeMatch || !text.trim() || sending || connectionEndedNotice) return;
 
     const trimmed = text.trim();
     if (trimmed.length > 1000) {
-      alert('Message exceeds 1,000 character limit.');
+      setMessageError('Message exceeds the 1,000 character limit.');
       return;
     }
 
+    const targetConvId = activeMatch.conversationId || activeMatch.id;
     setSending(true);
+    setMessageError(null);
     try {
-      const sent = await api.sendMessage(activeMatch.id, trimmed);
+      const sent = await api.sendMessage(targetConvId, trimmed);
       setMessages((prev) => [...prev, sent]);
       setText('');
     } catch (err: any) {
-      alert(err.message || 'Failed to send message');
+      if (err?.status === 403 || err?.status === 404) {
+        setConnectionEndedNotice(true);
+        setMessages([]);
+        setMatches((prev) => prev.filter((m) => m.id !== activeMatch.id));
+        setActiveMatch(null);
+      } else {
+        setMessageError(err?.message || 'Failed to send message. Your draft has been kept.');
+      }
     } finally {
       setSending(false);
     }
   };
 
   const confirmBlock = async () => {
-    if (!activeMatch) return;
-    await api.blockUser(activeMatch.candidate.profileId, 'User requested block');
-    setActiveModal(null);
-    setSafetyFeedback(`Blocked ${activeMatch.candidate.displayName}. Mutual visibility has been severed immediately.`);
-    setMatches((prev) => prev.filter((m) => m.id !== activeMatch.id));
-    setActiveMatch(null);
+    if (!activeMatch || isSubmittingSafety) return;
+    setIsSubmittingSafety(true);
+    try {
+      await api.blockCandidate(activeMatch.candidate.profileId, 'User blocked from Chats');
+      setActiveModal(null);
+      setSafetyFeedback(
+        `Blocked ${activeMatch.candidate.displayName}. Mutual visibility has been closed immediately.`,
+      );
+      const remaining = matches.filter((m) => m.id !== activeMatch.id);
+      setMatches(remaining);
+      setActiveMatch(remaining[0] || null);
+      if (remaining.length === 0) {
+        setMobileShowThread(false);
+      }
+    } catch (err: any) {
+      setMessageError(err?.message || 'Unable to complete block right now.');
+      setActiveModal(null);
+    } finally {
+      setIsSubmittingSafety(false);
+    }
   };
 
-  const submitReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeMatch) return;
-    const fullReason = `${reportReason}${reportNotes ? `: ${reportNotes}` : ''}`;
-    await api.reportUser(activeMatch.candidate.profileId, fullReason);
-    setActiveModal(null);
-    setReportNotes('');
-    setSafetyFeedback('Report submitted confidentially to student safety moderators.');
-    setTimeout(() => setSafetyFeedback(null), 3000);
+  const submitReport = async (e?: { preventDefault?: () => void }) => {
+    e?.preventDefault?.();
+    if (!activeMatch || isSubmittingSafety) return;
+    setIsSubmittingSafety(true);
+    try {
+      const category = reportReason.toLowerCase().includes('harass')
+        ? 'harassment'
+        : reportReason.toLowerCase().includes('spam')
+          ? 'spam'
+          : reportReason.toLowerCase().includes('impersonation')
+            ? 'fake_profile'
+            : 'inappropriate_content';
+      const description = reportNotes ? `${reportReason}: ${reportNotes}` : reportReason;
+      await api.reportCandidate(activeMatch.candidate.profileId, category, description);
+      setActiveModal(null);
+      setReportNotes('');
+      setSafetyFeedback('Report submitted confidentially for safety moderation review.');
+      setTimeout(() => setSafetyFeedback(null), 3500);
+    } catch (err: any) {
+      setMessageError(err?.message || 'Unable to submit report right now.');
+    } finally {
+      setIsSubmittingSafety(false);
+    }
   };
 
-  const handleStartCall = () => {
-    setCallStatus('Connecting via LiveKit WebRTC...');
-    setTimeout(() => {
-      setCallStatus('Connected: 1-on-1 Audio • No Default Recording');
-    }, 1200);
-  };
-
-  const handleEndCall = () => {
-    setCallStatus(null);
-    setActiveModal(null);
-    setSafetyFeedback('Call ended safely. Duration: 01:24.');
-    setTimeout(() => setSafetyFeedback(null), 3000);
-  };
+  const conversationStarters = activeMatch
+    ? [
+        `Hey ${activeMatch.candidate.displayName}, glad we matched! How is your term going in ${formatProgrammeLabel(activeMatch.candidate.programmeFamily)}?`,
+        ...(activeMatch.candidate.interests?.slice(0, 1).map(
+          (interest) =>
+            `I noticed we share an interest in ${interest} — what got you into it?`,
+        ) || []),
+        'What has been the highlight of your week outside coursework?',
+      ]
+    : [];
 
   if (loading) {
     return (
-      <div className="container-standard" style={{ paddingTop: '80px', textAlign: 'center' }}>
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px' }}>Loading conversations...</p>
+      <div className="container-app pt-6 pb-24 md:py-7 font-ui">
+        <div className="rounded-[12px] border border-edge bg-coal overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[600px]">
+          <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-edge p-5 flex flex-col gap-3">
+            <Skeleton width="45%" height="22px" />
+            <Skeleton width="100%" height="68px" rounded="control" />
+            <Skeleton width="100%" height="68px" rounded="control" />
+          </div>
+          <div className="md:col-span-8 p-6 flex flex-col justify-between gap-4">
+            <Skeleton width="42%" height="32px" />
+            <Skeleton width="100%" height="280px" rounded="control" />
+            <Skeleton width="100%" height="48px" rounded="control" />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div
-      className="container-wide"
-      style={{
-        paddingTop: '20px',
-        paddingBottom: '32px',
-        height: 'calc(100vh - 90px)',
-        minHeight: '620px',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <div className="container-app pt-5 pb-24 sm:pt-7 md:pb-8 font-ui flex flex-col gap-4">
       {safetyFeedback && (
         <div
-          style={{
-            padding: '10px 18px',
-            backgroundColor: 'var(--color-surface-subtle)',
-            border: '1px solid var(--color-brand-primary)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--color-brand-primary)',
-            fontSize: '13px',
-            marginBottom: '12px',
-            textAlign: 'center',
-            fontWeight: 500,
-            animation: 'fadeIn 140ms ease-out',
-          }}
+          role="status"
+          className="px-4 py-3 rounded-[8px] bg-coal border border-iris/50 text-sm text-chalk flex items-center justify-between gap-3"
         >
-          {safetyFeedback}
+          <span>{safetyFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setSafetyFeedback(null)}
+            className="text-xs font-medium text-silver hover:text-chalk px-2.5 py-1.5 rounded-[4px]"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
-      {matches.length === 0 ? (
-        <div className="card-surface" style={{ padding: '64px 28px', textAlign: 'center', margin: 'auto', maxWidth: '520px' }}>
-          <div
-            style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '50%',
-              backgroundColor: 'var(--color-surface-subtle)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '18px',
-            }}
-          >
-            <LockIcon size={28} color="var(--color-brand-primary)" />
-          </div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, marginBottom: '8px' }}>
-            No Active Conversations
-          </h2>
-          <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: '22px', marginBottom: '24px' }}>
-            SayMyName strictly prohibits stranger DMs. Messaging unlocks exclusively after mutual likes.
-          </p>
-          <Link href="/discover" className="btn btn-primary">
-            Explore Discovery
-          </Link>
+      {loadError ? (
+        <IntervalEmptyComposition
+          variant="chats"
+          eyebrow="Connection interrupted"
+          title="Unable to load conversations"
+          description={loadError}
+          primaryAction={{
+            label: 'Retry loading',
+            onClick: loadMatches,
+            variant: 'primary',
+          }}
+        />
+      ) : matches.length === 0 ? (
+        <div className="pt-2">
+          {connectionEndedNotice ? (
+            <IntervalEmptyComposition
+              testId="ended-conversation-notice"
+              variant="chats"
+              eyebrow="Connection closed"
+              title="This connection has ended"
+              description="The mutual match linked to this conversation is no longer active. Messaging is closed cleanly for both people."
+              primaryAction={{
+                label: 'Return to Matches',
+                onClick: () => router.push('/matches'),
+                variant: 'primary',
+              }}
+              secondaryAction={{
+                label: 'Explore Discover',
+                onClick: () => router.push('/discover'),
+                variant: 'secondary',
+              }}
+              facts={[
+                { label: 'Channel status', value: 'Closed cleanly after unmatch or block' },
+                { label: 'Messaging rule', value: 'Only active mutual matches may message' },
+              ]}
+            />
+          ) : (
+            <IntervalEmptyComposition
+              variant="chats"
+              eyebrow="Private match channels"
+              title="No active conversations yet"
+              description="SayMyName blocks unsolicited stranger DMs. One-to-one messaging unlocks only after two verified members like each other independently."
+              primaryAction={{
+                label: 'Explore Discover',
+                onClick: () => router.push('/discover'),
+                variant: 'primary',
+              }}
+              secondaryAction={{
+                label: 'Check Matches & Likes',
+                onClick: () => router.push('/matches'),
+                variant: 'secondary',
+              }}
+              facts={[
+                { label: 'Messaging rule', value: 'Mutual match required first' },
+                { label: 'Default privacy', value: 'No advertising or automated training use' },
+              ]}
+            />
+          )}
         </div>
       ) : (
-        <div
-          className="card-surface"
-          style={{
-            display: 'flex',
-            flex: 1,
-            overflow: 'hidden',
-          }}
-        >
-          {/* Left Sidebar: Conversations List */}
-          <div
-            style={{
-              width: '320px',
-              borderRight: '1px solid var(--color-border-default)',
-              display: 'flex',
-              flexDirection: 'column',
-              backgroundColor: 'var(--color-surface-subtle)',
-              flexShrink: 0,
-            }}
+        <div className="rounded-[12px] border border-edge bg-coal overflow-hidden grid grid-cols-1 md:grid-cols-12 h-[calc(100dvh-160px)] md:h-[calc(100dvh-120px)] min-h-[480px] md:min-h-[580px]">
+          {/* Left Sidebar (4 Cols on md, 3 Cols on xl): Conversation Channels */}
+          <aside
+            aria-label="Conversation channels"
+            className={`${
+              mobileShowThread ? 'hidden md:flex' : 'flex'
+            } md:col-span-4 xl:col-span-3 border-b md:border-b-0 md:border-r border-edge bg-coal flex-col min-h-0`}
           >
-            <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--color-border-default)' }}>
-              <span className="index-stamp" style={{ display: 'block', marginBottom: '2px' }}>Private Channels</span>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600, margin: 0 }}>
-                Conversations
-              </h2>
+            <div className="px-5 py-4 border-b border-edge flex items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-semibold text-chalk tracking-tight">
+                  Chats
+                </h1>
+                <p className="text-xs text-silver/80 mt-0.5">
+                  Mutual match channels
+                </p>
+              </div>
+              <Badge variant="neutral" size="sm">
+                {matches.length} active
+              </Badge>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto' }}>
+            <div className="flex-1 overflow-y-auto divide-y divide-edge">
               {matches.map((m) => {
                 const isSelected = activeMatch?.id === m.id;
                 const photo = m.candidate.photos?.[0]?.photoUrl;
                 return (
-                  <div
+                  <button
                     key={m.id}
+                    type="button"
                     onClick={() => selectConversation(m)}
-                    style={{
-                      padding: '14px 18px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      cursor: 'pointer',
-                      backgroundColor: isSelected ? 'var(--color-surface)' : 'transparent',
-                      borderLeft: isSelected ? '3px solid var(--color-brand-primary)' : '3px solid transparent',
-                      transition: 'background-color var(--duration-fast)',
-                    }}
+                    aria-current={isSelected ? 'true' : undefined}
+                    className={`w-full text-left px-4 py-3.5 min-h-[68px] flex items-center gap-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-iris focus-visible:outline-offset-[-2px] ${
+                      isSelected
+                        ? 'bg-slate'
+                        : 'bg-coal hover:bg-iron'
+                    }`}
                   >
                     {photo ? (
                       <img
                         src={photo}
                         alt={m.candidate.displayName}
-                        style={{
-                          width: '44px',
-                          height: '44px',
-                          borderRadius: '50%',
-                          objectFit: 'cover',
-                          flexShrink: 0,
-                          border: '1.5px solid var(--color-border-default)',
-                        }}
+                        className="w-11 h-11 rounded-[8px] object-cover shrink-0 border border-edge"
                       />
                     ) : (
-                      <div
-                        style={{
-                          width: '44px',
-                          height: '44px',
-                          borderRadius: '50%',
-                          backgroundColor: m.candidate.avatarColor || '#6E2638',
-                          color: '#FFFFFF',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 600,
-                          fontSize: '18px',
-                          fontFamily: 'var(--font-display)',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {m.candidate.displayName.charAt(0)}
+                      <div className="w-11 h-11 rounded-[8px] bg-iron border border-edge text-chalk flex items-center justify-center font-semibold text-sm shrink-0">
+                        {getInitials(m.candidate.displayName)}
                       </div>
                     )}
 
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                        <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                          {m.candidate.displayName}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-chalk truncate flex items-center gap-2">
+                          <span>{m.candidate.displayName}</span>
+                          {isSelected && (
+                            <span className="w-1.5 h-1.5 rounded-[1px] bg-iris shrink-0" aria-hidden="true" />
+                          )}
                         </span>
-                        <span className="index-stamp" style={{ fontSize: '9px' }}>
-                          {m.matchedAt}
+                        <span className="text-xs text-silver/75 shrink-0 tabular-nums">
+                          {formatMatchDate(m.matchedAtIso || m.matchedAt)}
                         </span>
                       </div>
-                      <p
-                        style={{
-                          margin: 0,
-                          fontSize: '12.5px',
-                          color: 'var(--color-text-secondary)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                      <p className="text-[13px] text-silver truncate mt-0.5">
                         {m.lastMessage || 'Mutual match active'}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
-          </div>
+          </aside>
 
-          {/* Right Pane: Active Thread Viewport */}
+          {/* Right Pane (8 Cols on md, 9 Cols on xl): Active Message Thread */}
           {activeMatch ? (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-surface)', minWidth: 0 }}>
-              {/* Header: Partner Identity & Structured Action Bar */}
-              <div
-                style={{
-                  padding: '12px 24px',
-                  borderBottom: '1px solid var(--color-border-default)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  backgroundColor: 'var(--color-surface)',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <section
+              aria-label={`Conversation with ${activeMatch.candidate.displayName}`}
+              className={`${
+                mobileShowThread ? 'flex' : 'hidden md:flex'
+              } md:col-span-8 xl:col-span-9 flex-col min-w-0 min-h-0 bg-coal`}
+            >
+              {/* Thread Header */}
+              <div className="px-4 sm:px-6 py-3.5 border-b border-edge bg-coal flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowThread(false)}
+                    className="md:hidden inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] rounded-[6px] border border-edge bg-iron text-[13px] font-medium text-chalk shrink-0 focus-visible:outline-2 focus-visible:outline-iris"
+                    aria-label="Back to conversations list"
+                  >
+                    &larr; Chats ({matches.length})
+                  </button>
+
                   {activeMatch.candidate.photos?.[0]?.photoUrl ? (
                     <img
                       src={activeMatch.candidate.photos[0].photoUrl}
                       alt={activeMatch.candidate.displayName}
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                        border: '1px solid var(--color-border-default)',
-                      }}
+                      className="w-11 h-11 rounded-[8px] object-cover border border-edge shrink-0"
                     />
                   ) : (
-                    <div
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '50%',
-                        backgroundColor: activeMatch.candidate.avatarColor || '#6E2638',
-                        color: '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 600,
-                        fontSize: '18px',
-                        fontFamily: 'var(--font-display)',
-                      }}
-                    >
-                      {activeMatch.candidate.displayName.charAt(0)}
+                    <div className="w-11 h-11 rounded-[8px] bg-iron border border-edge text-chalk flex items-center justify-center font-semibold text-sm shrink-0">
+                      {getInitials(activeMatch.candidate.displayName)}
                     </div>
                   )}
 
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: 'var(--color-text-primary)' }}>
-                        {activeMatch.candidate.displayName}, {activeMatch.candidate.age}
-                      </h3>
-                      <span className="badge-verified" style={{ fontSize: '9.5px', padding: '2px 7px' }}>
-                        <CheckIcon size={9} color="var(--color-brand-primary)" />
-                        <span>Verified</span>
-                      </span>
-                      {dateProposed && (
-                        <span className="badge-tag" style={{ fontSize: '10px', color: 'var(--color-brand-primary)', padding: '2px 7px' }}>
-                          ☕ Date Invited
-                        </span>
-                      )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base sm:text-lg font-semibold text-chalk truncate">
+                        {formatCandidateHeading(
+                          activeMatch.candidate.displayName,
+                          activeMatch.candidate.age,
+                        )}
+                      </h2>
+                      <Badge variant="verified" size="sm">
+                        Verified
+                      </Badge>
                     </div>
-                    <p style={{ margin: '1px 0 0 0', fontSize: '11px', color: 'var(--color-accent-warm)', fontWeight: 600 }}>
-                      BS in {activeMatch.candidate.programmeFamily.replace(/_/g, ' ')}
+                    <p className="text-[13px] text-silver/85 truncate">
+                      {formatProgrammeLabel(activeMatch.candidate.programmeFamily)}
                     </p>
                   </div>
                 </div>
 
-                {/* Structured Communication Controls */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {/* 1:1 LiveKit Call */}
-                  <button
-                    onClick={() => setActiveModal('call')}
-                    className="btn btn-secondary"
-                    style={{ padding: '7px 14px', fontSize: '12.5px' }}
-                    title="Audio Call (Requires Bilateral Acceptance)"
+                {/* Real Safety & Match Management Actions */}
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/matches"
+                    className="hidden sm:inline-flex items-center px-3 min-h-[44px] rounded-[8px] border border-edge bg-iron text-[13px] font-medium text-silver hover:text-chalk hover:bg-slate transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                   >
-                    <PhoneIcon size={14} color="var(--color-brand-primary)" />
-                    <span>Call</span>
-                  </button>
+                    Match profile
+                  </Link>
 
-                  {/* Together Space Hub Trigger */}
                   <button
-                    onClick={() => setTogetherHubOpen(!togetherHubOpen)}
-                    className="btn btn-subtle"
-                    style={{ padding: '7px 14px', fontSize: '12.5px' }}
-                    title="Together Space: Games, Virtual Dates & Relationship Mode"
-                  >
-                    <GameIcon size={14} color="var(--color-brand-primary)" />
-                    <span>Together Space</span>
-                  </button>
-
-                  {/* Together Space Dropdown Menu */}
-                  {togetherHubOpen && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: '64px',
-                        right: '72px',
-                        backgroundColor: 'var(--color-surface)',
-                        border: '1px solid var(--color-border-default)',
-                        borderRadius: 'var(--radius-lg)',
-                        boxShadow: 'var(--elevation-3)',
-                        width: '240px',
-                        zIndex: 40,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <button
-                        onClick={() => {
-                          setTogetherHubOpen(false);
-                          setActiveModal('game');
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '12px 16px',
-                          textAlign: 'left',
-                          fontSize: '13px',
-                          color: 'var(--color-text-primary)',
-                          borderBottom: '1px solid var(--color-border-subtle)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                        }}
-                      >
-                        <GameIcon size={16} color="var(--color-accent-warm)" />
-                        <div>
-                          <div style={{ fontWeight: 600 }}>Word Games & Trivia</div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Cooperative mini-games</div>
-                        </div>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setTogetherHubOpen(false);
-                          setActiveModal('date');
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '12px 16px',
-                          textAlign: 'left',
-                          fontSize: '13px',
-                          color: 'var(--color-text-primary)',
-                          borderBottom: '1px solid var(--color-border-subtle)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                        }}
-                      >
-                        <CalendarIcon size={16} color="var(--color-status-info)" />
-                        <div>
-                          <div style={{ fontWeight: 600 }}>Virtual Date</div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Scheduled coffee session</div>
-                        </div>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setTogetherHubOpen(false);
-                          setActiveModal('relationship');
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '12px 16px',
-                          textAlign: 'left',
-                          fontSize: '13px',
-                          color: 'var(--color-brand-primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                        }}
-                      >
-                        <HeartHandshakeIcon size={16} color="var(--color-brand-primary)" />
-                        <div>
-                          <div style={{ fontWeight: 600 }}>Relationship Mode</div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Mutual shared space</div>
-                        </div>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Safety Menu Trigger */}
-                  <button
+                    type="button"
                     onClick={() => setActiveModal('report')}
-                    className="btn btn-ghost"
-                    style={{ padding: '7px 10px', fontSize: '12px' }}
-                    title="Report"
+                    className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-edge bg-iron text-silver hover:text-warning hover:border-warning/50 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
+                    aria-label="Report conversation"
+                    title="Report conversation"
                   >
-                    <FlagIcon size={14} color="var(--color-text-secondary)" />
+                    <FlagIcon size={16} />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => setActiveModal('block')}
-                    className="btn btn-ghost"
-                    style={{ padding: '7px 10px', fontSize: '12px', color: 'var(--color-status-danger)' }}
-                    title="Block"
+                    className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-edge bg-iron text-silver hover:text-danger hover:border-danger/50 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
+                    aria-label="Block user"
+                    title="Block user"
                   >
-                    <ShieldIcon size={14} color="var(--color-status-danger)" />
+                    <ShieldIcon size={16} />
                   </button>
                 </div>
               </div>
 
-              {/* Privacy Notice Banner (Truthful & Concise, No Document jargon) */}
-              <div
-                style={{
-                  padding: '7px 20px',
-                  backgroundColor: 'var(--color-surface-subtle)',
-                  borderBottom: '1px solid var(--color-border-subtle)',
-                  fontSize: '11.5px',
-                  color: 'var(--color-text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <LockIcon size={12} color="var(--color-brand-primary)" />
+              {/* Honest Privacy Context Bar */}
+              <div className="px-4 sm:px-6 py-2.5 bg-iron/70 border-b border-edge text-[13px] text-silver flex items-center gap-2">
+                <LockIcon size={14} color="#8580C4" className="shrink-0" />
                 <span>
-                  Bilateral Mutual Match • Private communication is never recorded by default or used for advertising.
+                  Mutual match active · Private messaging stays strictly between you and your match.
                 </span>
               </div>
 
-              {/* Message History Thread */}
+              {/* Message Timeline */}
               <div
-                style={{
-                  flex: 1,
-                  padding: '24px 20px',
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '14px',
-                  backgroundColor: 'var(--color-canvas)',
-                }}
+                ref={messagesContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5 bg-void flex flex-col gap-4"
               >
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    style={{
-                      alignSelf: m.isOwn ? 'flex-end' : 'flex-start',
-                      maxWidth: '72%',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: m.isOwn ? 'flex-end' : 'flex-start',
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: '11px 18px',
-                        borderRadius: m.isOwn ? '18px 18px 3px 18px' : '18px 18px 18px 3px',
-                        backgroundColor: m.isOwn ? 'var(--color-brand-primary)' : 'var(--color-surface)',
-                        color: m.isOwn ? '#FFFFFF' : 'var(--color-text-primary)',
-                        fontSize: '14px',
-                        lineHeight: '21px',
-                        border: m.isOwn ? 'none' : '1px solid var(--color-border-default)',
-                        boxShadow: 'var(--elevation-1)',
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {m.text}
+                {loadingMessages ? (
+                  <div className="flex flex-col gap-3 py-4">
+                    <Skeleton width="55%" height="56px" rounded="control" />
+                    <Skeleton width="48%" height="56px" rounded="control" className="self-end" />
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="my-auto max-w-xl mx-auto w-full rounded-[12px] border border-edge bg-coal p-6 flex flex-col gap-4">
+                    <div className="pb-3 border-b border-edge flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[13px] font-medium text-iris">
+                          Mutual match active
+                        </span>
+                        <h3 className="text-lg font-semibold text-chalk mt-0.5">
+                          Start the conversation with {activeMatch.candidate.displayName}
+                        </h3>
+                        <p className="text-[13px] text-silver mt-0.5">
+                          {formatProgrammeLabel(activeMatch.candidate.programmeFamily)}
+                          {activeMatch.candidate.currentTerm
+                            ? ` · ${activeMatch.candidate.currentTerm}`
+                            : ''}
+                        </p>
+                      </div>
+                      <Badge variant="verified" size="sm">
+                        Verified
+                      </Badge>
                     </div>
 
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        marginTop: '3px',
-                        fontSize: '10px',
-                        color: 'var(--color-text-muted)',
-                        fontFamily: 'var(--font-mono)',
-                      }}
-                    >
-                      <span>{formatTime(m.createdAt)}</span>
-                      {m.isOwn && (
-                        <span>
-                          {m.deliveryState === 'read' ? '✓✓' : m.deliveryState === 'delivered' ? '✓✓' : '✓'}
-                        </span>
-                      )}
+                    {activeMatch.candidate.bio?.trim() && (
+                      <p className="text-sm text-silver leading-relaxed bg-iron/60 border border-edge rounded-[8px] px-4 py-3">
+                        {activeMatch.candidate.bio}
+                      </p>
+                    )}
+
+                    <div className="flex flex-col gap-2 pt-1">
+                      <span className="text-xs font-medium text-silver">
+                        Suggested opening notes (tap to edit before sending)
+                      </span>
+                      <div className="flex flex-col gap-2">
+                        {conversationStarters.map((starter, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setText(starter)}
+                            className="text-left px-4 py-3 min-h-[44px] rounded-[8px] bg-iron border border-edge hover:border-iris text-[13px] text-chalk transition-colors focus-visible:outline-2 focus-visible:outline-iris"
+                          >
+                            &ldquo;{starter}&rdquo;
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                ))}
-                <div ref={messagesEndRef} />
+                ) : (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`flex flex-col max-w-[85%] sm:max-w-[68%] ${
+                        m.isOwn ? 'self-end items-end' : 'self-start items-start'
+                      }`}
+                    >
+                      <div
+                        className={`px-4 py-3 text-[15px] leading-relaxed break-words ${
+                          m.isOwn
+                            ? 'smn-bubble-own rounded-[12px] rounded-br-[4px]'
+                            : 'bg-iron border border-edge text-chalk rounded-[12px] rounded-bl-[4px]'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 mt-1.5 text-xs text-silver/75 tabular-nums">
+                        <span>{formatTime(m.createdAt)}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {messageError && (
+                  <div
+                    role="alert"
+                    className="px-4 py-3 rounded-[8px] bg-danger-subtle border border-danger/40 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <span>{messageError}</span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        text.trim() ? handleSend() : activeMatch && loadMessagesForMatch(activeMatch)
+                      }
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                )}
+
               </div>
 
-              {/* Crafted Message Composer */}
+              {/* Persistent Accessible Message Composer */}
               <form
                 onSubmit={handleSend}
-                style={{
-                  padding: '16px 20px',
-                  borderTop: '1px solid var(--color-border-default)',
-                  backgroundColor: 'var(--color-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                }}
+                className="px-4 sm:px-5 py-3.5 border-t border-edge bg-coal flex items-center gap-3"
               >
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-round"
-                  style={{ width: '40px', height: '40px' }}
-                  title="Voice Note (Presigned 60-second limit)"
-                  onClick={() => alert('Audio voice note presigning ready: 60s limit with audio/webm recording.')}
-                >
-                  <MicIcon size={17} color="var(--color-text-secondary)" />
-                </button>
-
-                <div style={{ flex: 1, position: 'relative' }}>
+                <div className="flex-1 min-w-0 relative">
+                  <label htmlFor="chat-composer-input" className="sr-only">
+                    Message {activeMatch.candidate.displayName}
+                  </label>
                   <input
+                    id="chat-composer-input"
                     type="text"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder={`Write a thoughtful message to ${activeMatch.candidate.displayName}...`}
+                    placeholder={`Message ${activeMatch.candidate.displayName}...`}
                     maxLength={1000}
-                    className="input-field"
-                    style={{ paddingRight: '70px', borderRadius: 'var(--radius-pill)' }}
+                    className="w-full h-12 pl-4 pr-16 rounded-[8px] bg-stage border border-edge text-sm text-chalk placeholder:text-silver/60 focus-visible:outline-2 focus-visible:outline-iris focus:border-iris transition-colors"
                   />
-                  <span
-                    className="index-stamp"
-                    style={{
-                      position: 'absolute',
-                      right: '16px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      fontSize: '10px',
-                      color: text.length > 900 ? 'var(--color-status-danger)' : 'var(--color-text-muted)',
-                    }}
-                  >
-                    {text.length}/1000
-                  </span>
+                  {text.length > 0 && (
+                    <span
+                      className={`hidden sm:inline absolute right-3.5 top-1/2 -translate-y-1/2 text-xs tabular-nums ${
+                        text.length > 900 ? 'text-danger' : 'text-silver/70'
+                      }`}
+                    >
+                      {text.length}/1000
+                    </span>
+                  )}
                 </div>
 
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
+                  size="md"
                   disabled={!text.trim() || sending}
-                  className="btn btn-primary btn-round"
-                  style={{ width: '42px', height: '42px' }}
-                  title="Send Message"
+                  isLoading={sending}
+                  leftIcon={<SendIcon size={16} />}
+                  aria-label="Send message"
                 >
-                  <SendIcon size={16} color="#FFFFFF" />
-                </button>
+                  Send
+                </Button>
               </form>
+            </section>
+          ) : connectionEndedNotice ? (
+            <div
+              data-testid="ended-conversation-notice"
+              className="md:col-span-8 xl:col-span-9 flex flex-col items-center justify-center p-8 text-center gap-4"
+            >
+              <div className="max-w-md flex flex-col items-center gap-3">
+                <Badge variant="neutral" size="sm">
+                  Connection Closed
+                </Badge>
+                <h2 className="text-lg font-semibold text-chalk">
+                  This connection is no longer active
+                </h2>
+                <p className="text-sm text-silver leading-relaxed">
+                  Private messaging for this match has closed. Other active connections remain accessible in your list.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                  <Button variant="secondary" size="md" onClick={() => router.push('/matches')}>
+                    Back to Matches
+                  </Button>
+                  {matches[0] && (
+                    <Button variant="primary" size="md" onClick={() => selectConversation(matches[0])}>
+                      Open Active Chat
+                    </Button>
+                  )}
+                </div>
+              </div>
             </div>
           ) : (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <p style={{ color: 'var(--color-text-secondary)' }}>Select a conversation to start chatting.</p>
+            <div className="md:col-span-8 xl:col-span-9 flex items-center justify-center p-8 text-sm text-silver">
+              Select a conversation to start chatting.
             </div>
           )}
         </div>
       )}
 
-      {/* AUDIO CALL MODAL (LiveKit WebRTC) */}
-      {activeModal === 'call' && activeMatch && (
-        <div className="dialog-overlay" onClick={() => setActiveModal(null)}>
-          <div className="dialog-modal" onClick={(e) => e.stopPropagation()} style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--color-surface-subtle)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '16px',
-              }}
+      {/* REPORT MODAL */}
+      <Dialog
+        isOpen={Boolean(activeModal === 'report' && activeMatch)}
+        onClose={() => setActiveModal(null)}
+        title="Report Conversation"
+        description="Confidential report reviewed by student safety operators."
+        maxWidth="md"
+        footer={
+          <>
+            <Button variant="secondary" size="md" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="md"
+              isLoading={isSubmittingSafety}
+              onClick={submitReport}
             >
-              <PhoneIcon size={28} color="var(--color-brand-primary)" />
-            </div>
-
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, marginBottom: '8px' }}>
-              Call with {activeMatch.candidate.displayName}
-            </h3>
-
-            <p style={{ fontSize: '13.5px', lineHeight: '21px', color: 'var(--color-text-secondary)', marginBottom: '20px' }}>
-              Calls require explicit mutual invitation and acceptance before connecting.
-            </p>
-
-            <div className="banner-trust" style={{ marginBottom: '24px', textAlign: 'left' }}>
-              <LockIcon size={16} color="var(--color-brand-primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <span>
-                <strong>No Default Recording</strong>: Voice calls are real-time WebRTC sessions and never recorded without separate informed consent.
-              </span>
-            </div>
-
-            {callStatus ? (
-              <div style={{ marginBottom: '20px' }}>
-                <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-brand-primary)', marginBottom: '14px' }}>
-                  {callStatus}
-                </p>
-                <button onClick={handleEndCall} className="btn btn-danger" style={{ width: '100%' }}>
-                  End Audio Call
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="btn btn-secondary"
-                  style={{ flex: 1 }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleStartCall}
-                  className="btn btn-primary"
-                  style={{ flex: 1 }}
-                >
-                  Invite to Call
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* MINI-GAMES MODAL */}
-      {activeModal === 'game' && activeMatch && (
-        <div className="dialog-overlay" onClick={() => setActiveModal(null)}>
-          <div className="dialog-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, marginBottom: '8px' }}>
-              Cooperative Mini-Games
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '20px' }}>
-              Low-pressure turn-based games designed for BS students across distance.
-            </p>
-
-            {!gameActive ? (
-              <div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
-                  <div
-                    onClick={() => setGameSelection('word_scramble')}
-                    style={{
-                      padding: '14px 16px',
-                      borderRadius: 'var(--radius-lg)',
-                      border: gameSelection === 'word_scramble' ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-border-default)',
-                      backgroundColor: gameSelection === 'word_scramble' ? 'var(--color-brand-primary-subtle)' : 'var(--color-surface)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 2px 0' }}>🧩 Word Scramble</h4>
-                    <p style={{ fontSize: '12px', margin: 0, color: 'var(--color-text-secondary)' }}>
-                      Unscramble campus and computer science terms cooperatively.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setGameSelection('iitm_trivia')}
-                    style={{
-                      padding: '14px 16px',
-                      borderRadius: 'var(--radius-lg)',
-                      border: gameSelection === 'iitm_trivia' ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-border-default)',
-                      backgroundColor: gameSelection === 'iitm_trivia' ? 'var(--color-brand-primary-subtle)' : 'var(--color-surface)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 2px 0' }}>🏛️ IITM BS Trivia</h4>
-                    <p style={{ fontSize: '12px', margin: 0, color: 'var(--color-text-secondary)' }}>
-                      Curriculum, Chennai landmarks, and term project history.
-                    </p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                    Cancel
-                  </button>
-                  <button onClick={() => setGameActive(true)} className="btn btn-primary">
-                    Start {gameSelection === 'word_scramble' ? 'Word Scramble' : 'Trivia'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '16px 0' }}>
-                <span className="index-stamp" style={{ color: 'var(--color-accent-warm)', display: 'block', marginBottom: '8px' }}>
-                  Turn 1 • Team Score: {gameScore} pts
-                </span>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '32px', letterSpacing: '6px', margin: '14px 0', color: 'var(--color-brand-primary)' }}>
-                  A G R D N T E I
-                </h2>
-                <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '20px' }}>
-                  Hint: Fundamental optimization algorithm in machine learning.
-                </p>
-
-                <button
-                  onClick={() => {
-                    setGameScore((prev) => prev + 10);
-                    alert('Correct! Answer was GRADIENT. +10 Team Points!');
-                    setGameActive(false);
-                    setActiveModal(null);
-                  }}
-                  className="btn btn-primary"
-                  style={{ width: '100%' }}
-                >
-                  Solve: GRADIENT
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* VIRTUAL DATE PROPOSAL MODAL */}
-      {activeModal === 'date' && activeMatch && (
-        <div className="dialog-overlay" onClick={() => setActiveModal(null)}>
-          <div className="dialog-modal" onClick={(e) => e.stopPropagation()} style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--color-surface-subtle)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '16px',
-              }}
+              Submit Report
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {[
+            'Inappropriate content or messages',
+            'Impersonation or false student identity',
+            'Commercial solicitation or spam',
+            'Boundary violation or harassment',
+          ].map((reason) => (
+            <label
+              key={reason}
+              className={`flex items-center gap-3 px-4 py-3 min-h-[44px] rounded-[8px] border cursor-pointer text-sm ${
+                reportReason === reason
+                  ? 'border-iris bg-slate text-chalk'
+                  : 'border-edge bg-coal text-silver hover:bg-iron'
+              }`}
             >
-              <CalendarIcon size={28} color="var(--color-brand-primary)" />
-            </div>
+              <input
+                type="radio"
+                name="reportReason"
+                checked={reportReason === reason}
+                onChange={() => setReportReason(reason)}
+                className="accent-iris"
+              />
+              <span>{reason}</span>
+            </label>
+          ))}
 
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, marginBottom: '8px' }}>
-              Virtual Coffee Date
-            </h3>
-            <p style={{ fontSize: '13.5px', lineHeight: '21px', color: 'var(--color-text-secondary)', marginBottom: '20px' }}>
-              Propose a scheduled video chat session with {activeMatch.candidate.displayName}.
-            </p>
-
-            <div className="card-subtle" style={{ textAlign: 'left', marginBottom: '24px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '4px' }}>Proposed Time</div>
-              <div style={{ fontSize: '14px', color: 'var(--color-text-primary)' }}>This Saturday, 5:00 PM IST</div>
-              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                Both partners must accept to confirm the calendar invitation.
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={() => setActiveModal(null)} className="btn btn-secondary" style={{ flex: 1 }}>
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setDateProposed(true);
-                  setActiveModal(null);
-                  setSafetyFeedback('Virtual coffee invitation sent to partner.');
-                  setTimeout(() => setSafetyFeedback(null), 3000);
-                }}
-                className="btn btn-primary"
-                style={{ flex: 1 }}
-              >
-                Send Proposal
-              </button>
-            </div>
-          </div>
+          <textarea
+            rows={3}
+            value={reportNotes}
+            onChange={(e) => setReportNotes(e.target.value)}
+            placeholder="Additional context (optional)..."
+            className="w-full p-3.5 rounded-[8px] bg-stage border border-edge text-sm text-chalk placeholder:text-silver/60 focus-visible:outline-2 focus-visible:outline-iris resize-none"
+          />
         </div>
-      )}
+      </Dialog>
 
-      {/* RELATIONSHIP MODE MODAL (Bilateral Dual Opt-in) */}
-      {activeModal === 'relationship' && activeMatch && (
-        <div className="dialog-overlay" onClick={() => setActiveModal(null)}>
-          <div className="dialog-modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <div
-                style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--color-brand-primary-subtle)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '16px',
-                }}
-              >
-                <HeartHandshakeIcon size={32} color="var(--color-brand-primary)" />
-              </div>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, marginBottom: '8px' }}>
-                Relationship Mode
-              </h3>
-              <p style={{ fontSize: '13px', lineHeight: '20px', color: 'var(--color-text-secondary)' }}>
-                Built for couples who wish to transition from discovery to an intentional, shared private space.
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
-              <div className="card-subtle">
-                <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '3px' }}>Dual Affirmative Consent</h4>
-                <p style={{ fontSize: '12px', margin: 0, color: 'var(--color-text-secondary)' }}>
-                  Requires two independent actions. Discovery is automatically paused for both partners.
-                </p>
-              </div>
-
-              <div className="card-subtle">
-                <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '3px' }}>Independent Unilateral Exit</h4>
-                <p style={{ fontSize: '12px', margin: 0, color: 'var(--color-text-secondary)' }}>
-                  Either partner may leave at any time without permission or lock-in. No coercive retention.
-                </p>
-              </div>
-
-              <div className="card-subtle">
-                <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '3px' }}>Zero Surveillance Guarantee</h4>
-                <p style={{ fontSize: '12px', margin: 0, color: 'var(--color-text-secondary)' }}>
-                  SayMyName strictly prohibits partner GPS location tracking, ambient recording, or monitoring tools.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={() => setActiveModal(null)} className="btn btn-secondary" style={{ flex: 1 }}>
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setActiveModal(null);
-                  setSafetyFeedback('Relationship Mode proposal sent. Awaiting partner affirmative confirmation.');
-                  setTimeout(() => setSafetyFeedback(null), 3500);
-                }}
-                className="btn btn-primary"
-                style={{ flex: 1 }}
-              >
-                Propose Dual Opt-In
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CONFIDENTIAL SAFETY REPORT MODAL */}
-      {activeModal === 'report' && activeMatch && (
-        <div className="dialog-overlay" onClick={() => setActiveModal(null)}>
-          <div className="dialog-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, marginBottom: '8px' }}>
-              Report Conversation
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '20px' }}>
-              Confidential report reviewed by student safety operators under strict safety protocols.
-            </p>
-
-            <form onSubmit={submitReport}>
-              <div style={{ marginBottom: '16px' }}>
-                <span className="index-stamp" style={{ display: 'block', marginBottom: '6px' }}>Reason for Report</span>
-                {[
-                  'Inappropriate content or messages',
-                  'Impersonation or false student identity',
-                  'Commercial solicitation or spam',
-                  'Boundary violation or harassment',
-                ].map((reason) => (
-                  <label
-                    key={reason}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      padding: '8px 12px',
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: reportReason === reason ? 'var(--color-brand-primary-subtle)' : 'transparent',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      marginBottom: '4px',
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="reportReason"
-                      checked={reportReason === reason}
-                      onChange={() => setReportReason(reason)}
-                      style={{ accentColor: 'var(--color-brand-primary)' }}
-                    />
-                    <span>{reason}</span>
-                  </label>
-                ))}
-              </div>
-
-              <div style={{ marginBottom: '20px' }}>
-                <span className="index-stamp" style={{ display: 'block', marginBottom: '6px' }}>Additional Context (Optional)</span>
-                <textarea
-                  className="input-field"
-                  rows={3}
-                  value={reportNotes}
-                  onChange={(e) => setReportNotes(e.target.value)}
-                  placeholder="Provide details..."
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-danger">
-                  Submit Report
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* UNIVERSAL BLOCK MODAL */}
-      {activeModal === 'block' && activeMatch && (
-        <div className="dialog-overlay" onClick={() => setActiveModal(null)}>
-          <div className="dialog-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, color: 'var(--color-status-danger)', marginBottom: '8px' }}>
-              Block {activeMatch.candidate.displayName}?
-            </h3>
-            <p style={{ fontSize: '14px', lineHeight: '22px', color: 'var(--color-text-secondary)', marginBottom: '24px' }}>
-              Universal immediate server-side block. All communication will cease, and all mutual visibility will be permanently severed.
-            </p>
-
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                Cancel
-              </button>
-              <button type="button" onClick={confirmBlock} className="btn btn-danger">
-                Confirm Block
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* BLOCK MODAL */}
+      <Dialog
+        isOpen={Boolean(activeModal === 'block' && activeMatch)}
+        onClose={() => setActiveModal(null)}
+        title={activeMatch ? `Block ${activeMatch.candidate.displayName}?` : 'Block user?'}
+        description="Blocking executes immediately on the server: messaging ends and mutual visibility is closed."
+        maxWidth="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="md" onClick={() => setActiveModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="md"
+              isLoading={isSubmittingSafety}
+              onClick={confirmBlock}
+            >
+              Confirm Block
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-silver leading-relaxed">
+          You can review or manage blocked accounts later from Profile Account &amp; Security controls.
+        </p>
+      </Dialog>
     </div>
   );
 }
 
 export default function ChatsPage() {
   return (
-    <React.Suspense fallback={<div style={{ textAlign: 'center', padding: '40px' }}>Loading conversation...</div>}>
+    <React.Suspense
+      fallback={
+        <div className="container-app pt-10 text-sm text-silver">
+          Loading conversations...
+        </div>
+      }
+    >
       <ChatsContent />
     </React.Suspense>
   );

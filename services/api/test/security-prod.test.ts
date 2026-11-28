@@ -5,6 +5,7 @@ import { ReviewerGuard } from '../src/modules/verification/reviewer.guard';
 import { assertProductionAutoVerificationDisabled } from '../src/modules/verification/verification.adapters';
 import { IdentityService } from '../src/modules/identity/identity.service';
 import { VerificationService } from '../src/modules/verification/verification.service';
+import { resolveDiscoveryCursorSecret } from '../src/modules/dating/discovery-cursor';
 
 describe('Production Fail-Closed Security Safeguards', () => {
   test('CryptoService rejects weak or default JWT secret in production', () => {
@@ -106,6 +107,34 @@ describe('Production Fail-Closed Security Safeguards', () => {
     } finally {
       if (prevKey === undefined) delete process.env.REVIEWER_API_KEY;
       else process.env.REVIEWER_API_KEY = prevKey;
+    }
+  });
+
+  test('resolveDiscoveryCursorSecret accepts JWT_ACCESS_SECRET in production and rejects dev defaults', () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevCursor = process.env.DISCOVERY_CURSOR_SECRET;
+    const prevAccess = process.env.JWT_ACCESS_SECRET;
+    const prevJwt = process.env.JWT_SECRET;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.DISCOVERY_CURSOR_SECRET;
+      delete process.env.JWT_SECRET;
+      process.env.JWT_ACCESS_SECRET = 'prod-grade-secret-minimum-32-characters-long';
+      assert.strictEqual(
+        resolveDiscoveryCursorSecret(),
+        'prod-grade-secret-minimum-32-characters-long',
+      );
+
+      process.env.JWT_ACCESS_SECRET = 'dev-synthetic-access-secret-do-not-use-in-prod';
+      assert.throws(() => resolveDiscoveryCursorSecret(), /Discovery cursor signing key/);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevCursor === undefined) delete process.env.DISCOVERY_CURSOR_SECRET;
+      else process.env.DISCOVERY_CURSOR_SECRET = prevCursor;
+      if (prevAccess === undefined) delete process.env.JWT_ACCESS_SECRET;
+      else process.env.JWT_ACCESS_SECRET = prevAccess;
+      if (prevJwt === undefined) delete process.env.JWT_SECRET;
+      else process.env.JWT_SECRET = prevJwt;
     }
   });
 });

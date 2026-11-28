@@ -1,15 +1,25 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Terms of Use',
+  description:
+    'Independent platform status, strict 18+ and non-campus BS eligibility criteria, member conduct rules, and pre-launch governance for SayMyName.in.',
+  alternates: {
+    canonical: '/terms',
+  },
+};
 
 export default function TermsPage() {
   return (
     <div className="bg-void text-chalk font-ui">
       <div className="container-standard py-12 sm:py-16">
         <div className="mb-8 pb-6 border-b border-edge">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-iris font-semibold mb-2">
-            Terms of Use
+          <p className="text-[13px] text-iris font-medium mb-2">
+            Terms of use
           </p>
-          <h1 className="text-3xl font-semibold text-chalk mb-2">
+          <h1 className="text-3xl font-semibold text-chalk tracking-[-0.02em] mb-2">
             Platform Eligibility &amp; Member Conduct
           </h1>
           <p className="text-sm text-silver">
