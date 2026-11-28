@@ -1,6 +1,16 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
 import { Button } from '../../components/ui';
+
+export const metadata: Metadata = {
+  title: 'Safety Architecture & Consent Rules',
+  description:
+    'Learn how SayMyName enforces server-side eligibility checks, mutual-match messaging gates, instant block and unmatch isolation, coarse city/state privacy, and private portrait media links.',
+  alternates: {
+    canonical: '/safety',
+  },
+};
 
 const ENFORCED_CONTROLS = [
   {
@@ -54,10 +64,10 @@ export default function SafetyPage() {
     <div className="bg-void text-chalk font-ui">
       <div className="container-standard py-12 sm:py-16">
         <div className="mb-10 pb-8 border-b border-edge">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-iris font-semibold mb-2">
-            Trust, Safety &amp; Consent · Document 01 §3
+          <p className="text-[13px] text-iris font-medium mb-2">
+            Trust, safety &amp; consent rules
           </p>
-          <h1 className="text-3xl sm:text-4xl font-semibold text-chalk mb-3">
+          <h1 className="text-3xl sm:text-4xl font-semibold text-chalk tracking-[-0.02em] mb-3">
             Safety Architecture &amp; Consent Rules
           </h1>
           <p className="text-sm sm:text-base text-silver leading-relaxed max-w-2xl">

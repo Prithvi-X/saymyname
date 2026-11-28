@@ -540,7 +540,7 @@ function ChatsContent() {
           api.getConversations(),
         ]);
         if (cancelled) return;
-        if (!resolvedAuthId && meRes?.id) {
+        if (!resolvedAuthId && meRes && 'id' in meRes && meRes.id) {
           selfAccountIdRef.current = meRes.id;
           setSelfAccountId(meRes.id);
         }
