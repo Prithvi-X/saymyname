@@ -12,6 +12,9 @@ export interface DialogProps {
   maxWidth?: 'sm' | 'md' | 'lg';
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
  * SayMyName Accessible Dialog / Modal (Document 10 — Solid Surface Architecture)
  * - Backdrop: Void #0B0D10 at 85% opacity (solid dim, no heavy backdrop blur)
@@ -38,15 +41,14 @@ export const Dialog: React.FC<DialogProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
 
     const focusTimer = window.setTimeout(() => {
       const panel = panelRef.current;
       if (!panel) return;
-      const focusable = panel.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
+      const focusable = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
       if (focusable.length > 0) {
         focusable[0].focus();
       } else {
@@ -62,11 +64,13 @@ export const Dialog: React.FC<DialogProps> = ({
       }
       if (e.key === 'Tab' && panelRef.current) {
         const focusable = Array.from(
-          panelRef.current.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-          ),
+          panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
         );
-        if (focusable.length === 0) return;
+        if (focusable.length === 0) {
+          e.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
         if (e.shiftKey && document.activeElement === first) {

@@ -9,7 +9,16 @@
  * - Zero unconfigured cloud fallback URLs (never fails over silently to another environment)
  */
 
-import { AccountLifecycleState, ProgrammeFamily } from '@saymyname/contracts';
+import {
+  AccountLifecycleState,
+  GameCatalogItemDto,
+  GameSessionDto,
+  ProgrammeFamily,
+  RelationshipJournalDto,
+  RelationshipMilestoneDto,
+  RelationshipStatusDto,
+  VirtualDateDto,
+} from '@saymyname/contracts';
 
 export function isPrivateIdentifier(value?: string | null): boolean {
   if (!value) return true;
@@ -203,12 +212,50 @@ export interface MatchProfile {
 export interface ChatMessage {
   id: string;
   conversationId: string;
+  sequenceNo: number;
   senderId: string;
   senderName: string;
+  messageType: 'text' | 'voice_note' | 'system_event';
   text: string;
+  mediaId?: string | null;
+  mediaUrl?: string | null;
+  mimeType?: string | null;
+  durationSeconds?: number | null;
+  fileSizeBytes?: number | null;
   createdAt: string;
+  createdAtIso?: string;
   isOwn: boolean;
-  deliveryState: 'sent' | 'delivered' | 'read';
+  deliveryState: 'sent' | 'delivered';
+  clientAssignedUuid?: string | null;
+  localStatus?: 'sending' | 'failed';
+}
+
+export interface ConversationListItem {
+  conversationId: string;
+  matchId: string;
+  matchedAt: string;
+  lastMessageAt: string | null;
+  lastMessage: {
+    id: string;
+    sequenceNo: number;
+    messageType: 'text' | 'voice_note' | 'system_event';
+    previewText: string;
+    isOwn: boolean;
+    createdAt: string;
+  } | null;
+  unreadCount: number;
+  latestSequenceNo: number;
+  ownLastReadSeq: number;
+  profile: DiscoveryCandidate;
+}
+
+export interface ConversationMessagesHistory {
+  messages: ChatMessage[];
+  nextCursor: string | null;
+  hasOlder: boolean;
+  latestSequenceNo: number;
+  ownLastReadSeq: number;
+  conversationStatus: 'active' | 'closed';
 }
 
 export interface VerificationCaseSummary {
@@ -342,6 +389,7 @@ class ApiClient {
     return this.request<{
       message: string;
       account: any;
+      profile?: any;
       lifecycleState: AccountLifecycleState;
     }>('/api/auth/login', {
       method: 'POST',
@@ -405,6 +453,24 @@ class ApiClient {
         body: JSON.stringify({}),
       },
     );
+  }
+
+  async deleteAccount(payload: {
+    confirmPhrase: string;
+    password?: string;
+    reason?: string;
+  }) {
+    return this.request<{
+      deleted: boolean;
+      accountId: string;
+      deletedAt: string;
+      scheduledPurgeAt: string;
+      graceDays: number;
+      message: string;
+    }>('/api/bff/v1/identity/me', {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+    });
   }
 
   // --- Verification & Eligibility (/api/bff/v1/*) ---
@@ -848,28 +914,115 @@ class ApiClient {
     );
   }
 
-  // --- Bilateral Messaging ---
+  // --- Bilateral Messaging (Phase 3.5: Conversations, Pagination, Realtime, Voice Notes) ---
 
-  async getMessages(conversationId: string): Promise<ChatMessage[]> {
-    const res = await this.request<any[]>(
-      `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/messages`,
-    );
-    if (!Array.isArray(res)) return [];
-    return res.map((msg) => ({
+  private mapChatMessage(msg: any, fallbackConversationId: string): ChatMessage {
+    const rawIso =
+      typeof msg.createdAt === 'string' && msg.createdAt.includes('T')
+        ? msg.createdAt
+        : new Date().toISOString();
+    const deliveryState: 'sent' | 'delivered' =
+      msg.deliveryState === 'delivered' || msg.deliveryState === 'read'
+        ? 'delivered'
+        : 'sent';
+    return {
       id: msg.id,
-      conversationId: msg.conversationId || conversationId,
+      conversationId: msg.conversationId || fallbackConversationId,
+      sequenceNo: Number(msg.sequenceNo || 0),
       senderId: msg.isOwn ? 'self' : 'partner',
       senderName: msg.senderName || (msg.isOwn ? 'You' : 'Match'),
+      messageType: msg.messageType || 'text',
       text: msg.bodyText || msg.text || '',
+      mediaId: msg.mediaId ?? null,
+      mediaUrl: msg.mediaUrl ?? null,
+      mimeType: msg.mimeType ?? null,
+      durationSeconds:
+        typeof msg.durationSeconds === 'number' ? msg.durationSeconds : null,
+      fileSizeBytes:
+        typeof msg.fileSizeBytes === 'number' ? msg.fileSizeBytes : null,
       createdAt: msg.createdAt
-        ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        ? new Date(msg.createdAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
         : '',
+      createdAtIso: rawIso,
       isOwn: Boolean(msg.isOwn),
-      deliveryState: msg.deliveryState || 'delivered',
+      deliveryState,
+      clientAssignedUuid: msg.clientAssignedUuid ?? null,
+    };
+  }
+
+  async getConversations(): Promise<ConversationListItem[]> {
+    const res = await this.request<any[]>('/api/bff/v1/messaging/conversations');
+    if (!Array.isArray(res)) return [];
+    return res.map((c) => ({
+      conversationId: c.conversationId,
+      matchId: c.matchId,
+      matchedAt: c.matchedAt || new Date().toISOString(),
+      lastMessageAt: c.lastMessageAt ?? null,
+      lastMessage: c.lastMessage
+        ? {
+            id: c.lastMessage.id,
+            sequenceNo: Number(c.lastMessage.sequenceNo || 0),
+            messageType: c.lastMessage.messageType || 'text',
+            previewText: c.lastMessage.previewText || c.lastMessage.bodyText || '',
+            isOwn: Boolean(c.lastMessage.isOwn),
+            createdAt: c.lastMessage.createdAt,
+          }
+        : null,
+      unreadCount: Number(c.unreadCount || 0),
+      latestSequenceNo: Number(c.latestSequenceNo || 0),
+      ownLastReadSeq: Number(c.ownLastReadSeq || 0),
+      profile: this.mapCandidate(c.profile || {}),
     }));
   }
 
-  async sendMessage(conversationId: string, text: string): Promise<ChatMessage> {
+  async issueRealtimeWsTicket(): Promise<{
+    ticket: string;
+    wsPath: string;
+    wsUrl: string;
+    expiresInSeconds: number;
+  }> {
+    return this.request('/api/auth/ws-ticket', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async getMessageHistory(
+    conversationId: string,
+    params?: { beforeSeq?: number; afterSeq?: number; limit?: number },
+  ): Promise<ConversationMessagesHistory> {
+    const qs = new URLSearchParams();
+    if (typeof params?.beforeSeq === 'number') qs.set('beforeSeq', String(params.beforeSeq));
+    if (typeof params?.afterSeq === 'number') qs.set('afterSeq', String(params.afterSeq));
+    if (typeof params?.limit === 'number') qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await this.request<any>(
+      `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/history${suffix}`,
+    );
+    const rawList = Array.isArray(res?.messages) ? res.messages : [];
+    return {
+      messages: rawList.map((m: any) => this.mapChatMessage(m, conversationId)),
+      nextCursor: typeof res?.nextCursor === 'string' ? res.nextCursor : null,
+      hasOlder: Boolean(res?.hasOlder),
+      latestSequenceNo: Number(res?.latestSequenceNo || 0),
+      ownLastReadSeq: Number(res?.ownLastReadSeq || 0),
+      conversationStatus: res?.conversationStatus === 'closed' ? 'closed' : 'active',
+    };
+  }
+
+  async getMessages(conversationId: string): Promise<ChatMessage[]> {
+    const history = await this.getMessageHistory(conversationId, { limit: 50 });
+    return history.messages;
+  }
+
+  async sendMessage(
+    conversationId: string,
+    text: string,
+    options?: { clientAssignedUuid?: string; idempotencyKey?: string },
+  ): Promise<ChatMessage> {
     const trimmed = text.trim();
     if (!trimmed) throw new Error('Message cannot be empty');
     if (trimmed.length > 1000) {
@@ -880,22 +1033,401 @@ class ApiClient {
       `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/messages`,
       {
         method: 'POST',
-        body: JSON.stringify({ bodyText: trimmed }),
+        headers: options?.idempotencyKey
+          ? { 'Idempotency-Key': options.idempotencyKey }
+          : undefined,
+        body: JSON.stringify({
+          bodyText: trimmed,
+          ...(options?.clientAssignedUuid
+            ? { clientAssignedUuid: options.clientAssignedUuid }
+            : {}),
+        }),
       },
     );
 
-    return {
-      id: res.id || `msg-${Date.now()}`,
+    return this.mapChatMessage(
+      {
+        ...res,
+        isOwn: true,
+        senderName: res.senderName || 'You',
+        bodyText: res.bodyText || trimmed,
+        deliveryState: res.deliveryState || 'sent',
+      },
       conversationId,
-      senderId: 'self',
-      senderName: res.senderName || 'You',
-      text: res.bodyText || trimmed,
-      createdAt: res.createdAt
-        ? new Date(res.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isOwn: true,
-      deliveryState: 'sent',
+    );
+  }
+
+  async markInboxSeen(
+    conversationId: string,
+    upToSequenceNo: number,
+  ): Promise<{ conversationId: string; ownLastReadSeq: number; unreadCount: number }> {
+    return this.request(
+      `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/inbox-seen`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ upToSequenceNo }),
+      },
+    );
+  }
+
+  async ackMessageDelivery(
+    conversationId: string,
+    upToSequenceNo: number,
+  ): Promise<{ conversationId: string; acknowledgedSeq: number; transitionedCount: number }> {
+    return this.request(
+      `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/delivery-ack`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ upToSequenceNo }),
+      },
+    );
+  }
+
+  async presignMessagingVoiceNote(
+    conversationId: string,
+    payload: {
+      filename: string;
+      mimeType: string;
+      durationSeconds: number;
+      fileSizeBytes?: number;
+    },
+  ): Promise<{
+    uploadUrl: string | null;
+    adapterMode: string;
+    mediaRefId: string;
+    uploadToken: string;
+    expiresInSeconds: number;
+    maxBytes: number;
+    maxDurationSeconds: number;
+  }> {
+    return this.request(
+      `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/voice-notes/presign`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  }
+
+  async uploadBlobToPresignedUrl(
+    uploadUrl: string,
+    blob: Blob,
+    contentType: string,
+  ): Promise<void> {
+    const res = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: blob,
+    });
+    if (!res.ok) {
+      throw new Error(`Private voice-note upload failed with status ${res.status}.`);
+    }
+  }
+
+  async sendMessagingVoiceNote(
+    conversationId: string,
+    payload: {
+      mediaRefId: string;
+      uploadToken: string;
+      durationSeconds: number;
+      clientAssignedUuid?: string;
+    },
+    idempotencyKey?: string,
+  ): Promise<ChatMessage> {
+    const res = await this.request<any>(
+      `/api/bff/v1/messaging/conversations/${encodeURIComponent(conversationId)}/voice-notes`,
+      {
+        method: 'POST',
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+        body: JSON.stringify(payload),
+      },
+    );
+    return this.mapChatMessage({ ...res, isOwn: true, messageType: 'voice_note' }, conversationId);
+  }
+
+  async getAuthorizedVoiceNoteUrl(mediaId: string): Promise<{
+    mediaId: string;
+    url: string | null;
+    mimeType: string;
+    durationSeconds: number | null;
+    expiresInSeconds: number | null;
+  }> {
+    return {
+      mediaId,
+      url: `/api/bff/v1/messaging/media/${encodeURIComponent(mediaId)}/stream`,
+      mimeType: 'audio/webm',
+      durationSeconds: null,
+      expiresInSeconds: null,
     };
+  }
+
+  // --- Phase 4.1 Audio Calling (LiveKit 1:1 Audio-Only via BFF) ---
+
+  async inviteAudioCall(conversationId: string): Promise<{
+    callSession: {
+      id: string;
+      conversationId: string;
+      callerId: string;
+      receiverId: string;
+      callStatus: string;
+      livekitRoomId: string;
+      expiresAt?: string | null;
+      endedReason?: string | null;
+    };
+    expiresAt: string;
+  }> {
+    return this.request('/api/bff/v1/calling/invite', {
+      method: 'POST',
+      body: JSON.stringify({ conversationId }),
+    });
+  }
+
+  async getActiveAudioCall(conversationId: string): Promise<{
+    activeCall: {
+      id: string;
+      conversationId: string;
+      callerId: string;
+      receiverId: string;
+      callStatus: string;
+      livekitRoomId: string;
+      expiresAt?: string | null;
+      endedReason?: string | null;
+    } | null;
+  }> {
+    return this.request(
+      `/api/bff/v1/calling/conversations/${encodeURIComponent(conversationId)}/active`,
+    );
+  }
+
+  async getAudioCallSession(callId: string): Promise<{
+    id: string;
+    conversationId: string;
+    callerId: string;
+    receiverId: string;
+    callStatus: string;
+    livekitRoomId: string;
+    expiresAt?: string | null;
+    endedReason?: string | null;
+  }> {
+    return this.request(`/api/bff/v1/calling/${encodeURIComponent(callId)}`);
+  }
+
+  async respondAudioCall(
+    callId: string,
+    action: 'accept' | 'decline' | 'busy' | 'cancel',
+  ): Promise<{
+    callSessionId: string;
+    livekitRoomId: string;
+    token: string;
+    callStatus: string;
+    livekitUrl?: string;
+    expiresAt?: string;
+    participantIdentity?: string;
+  }> {
+    return this.request(`/api/bff/v1/calling/${encodeURIComponent(callId)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    });
+  }
+
+  async fetchAudioCallToken(callId: string): Promise<{
+    callSessionId: string;
+    livekitRoomId: string;
+    token: string;
+    callStatus: string;
+    livekitUrl?: string;
+    expiresAt?: string;
+    participantIdentity?: string;
+  }> {
+    return this.request(`/api/bff/v1/calling/${encodeURIComponent(callId)}/token`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async updateAudioCallState(
+    callId: string,
+    state: 'ringing' | 'connecting' | 'active' | 'reconnecting',
+  ) {
+    return this.request(`/api/bff/v1/calling/${encodeURIComponent(callId)}/state`, {
+      method: 'POST',
+      body: JSON.stringify({ state }),
+    });
+  }
+
+  async endAudioCall(callId: string): Promise<{
+    success: boolean;
+    durationSeconds: number;
+    callStatus: string;
+  }> {
+    return this.request(`/api/bff/v1/calling/${encodeURIComponent(callId)}/end`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  // --- Together Space: Mini-Games, Virtual Dates & Relationship Mode (Phase 4.2) ---
+
+  async getGameCatalog(): Promise<GameCatalogItemDto[]> {
+    return this.request('/api/bff/v1/together/games');
+  }
+
+  async listGameSessions(conversationId: string): Promise<GameSessionDto[]> {
+    return this.request(
+      `/api/bff/v1/together/games/sessions?conversationId=${encodeURIComponent(conversationId)}`,
+    );
+  }
+
+  async inviteGame(payload: {
+    conversationId: string;
+    gameKey: 'word_scramble' | 'iitm_trivia' | 'twenty_questions';
+  }): Promise<GameSessionDto> {
+    return this.request('/api/bff/v1/together/games/invite', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async respondGame(sessionId: string, action: 'accept' | 'decline'): Promise<GameSessionDto> {
+    return this.request(
+      `/api/bff/v1/together/games/${encodeURIComponent(sessionId)}/respond`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      },
+    );
+  }
+
+  async submitGameMove(
+    sessionId: string,
+    payload: { moveType: string; moveData: Record<string, any> },
+  ): Promise<GameSessionDto> {
+    return this.request(
+      `/api/bff/v1/together/games/${encodeURIComponent(sessionId)}/move`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  }
+
+  async endGameSession(sessionId: string): Promise<GameSessionDto> {
+    return this.request(
+      `/api/bff/v1/together/games/${encodeURIComponent(sessionId)}/end`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
+    );
+  }
+
+  async listVirtualDates(conversationId: string): Promise<VirtualDateDto[]> {
+    return this.request(
+      `/api/bff/v1/together/virtual-dates?conversationId=${encodeURIComponent(conversationId)}`,
+    );
+  }
+
+  async proposeVirtualDate(payload: {
+    conversationId: string;
+    scheduledFor: string;
+    timezone: string;
+    activityType: 'coffee_chat' | 'study_session' | 'game_night' | 'music_share' | 'campus_walk';
+    proposalNotes?: string;
+  }): Promise<VirtualDateDto> {
+    return this.request('/api/bff/v1/together/virtual-dates/propose', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async respondVirtualDate(dateId: string, action: 'accept' | 'cancel'): Promise<VirtualDateDto> {
+    return this.request(
+      `/api/bff/v1/together/virtual-dates/${encodeURIComponent(dateId)}/respond`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      },
+    );
+  }
+
+  async getRelationshipStatus(matchId: string): Promise<RelationshipStatusDto> {
+    return this.request(`/api/bff/v1/together/relationship/${encodeURIComponent(matchId)}/status`);
+  }
+
+  async proposeRelationship(matchId: string): Promise<{
+    proposed: boolean;
+    bilateralActivated: boolean;
+    message?: string;
+    space?: RelationshipStatusDto['space'];
+  }> {
+    return this.request('/api/bff/v1/together/relationship/propose', {
+      method: 'POST',
+      body: JSON.stringify({ matchId }),
+    });
+  }
+
+  async respondRelationship(
+    matchId: string,
+    action: 'accept' | 'decline',
+  ): Promise<{
+    accepted: boolean;
+    bilateralActivated: boolean;
+    message?: string;
+    space?: RelationshipStatusDto['space'];
+  }> {
+    return this.request('/api/bff/v1/together/relationship/respond', {
+      method: 'POST',
+      body: JSON.stringify({ matchId, action }),
+    });
+  }
+
+  async leaveRelationship(matchId: string): Promise<{
+    success: boolean;
+    message: string;
+    disbandedAt: string;
+  }> {
+    return this.request('/api/bff/v1/together/relationship/leave', {
+      method: 'POST',
+      body: JSON.stringify({ matchId }),
+    });
+  }
+
+  async listRelationshipMilestones(matchId: string): Promise<RelationshipMilestoneDto[]> {
+    return this.request(
+      `/api/bff/v1/together/relationship/${encodeURIComponent(matchId)}/milestones`,
+    );
+  }
+
+  async createRelationshipMilestone(
+    matchId: string,
+    payload: { title: string; milestoneDate: string; description?: string },
+  ): Promise<RelationshipMilestoneDto> {
+    return this.request(
+      `/api/bff/v1/together/relationship/${encodeURIComponent(matchId)}/milestones`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  }
+
+  async listRelationshipJournal(matchId: string): Promise<RelationshipJournalDto[]> {
+    return this.request(
+      `/api/bff/v1/together/relationship/${encodeURIComponent(matchId)}/journal`,
+    );
+  }
+
+  async createRelationshipJournal(
+    matchId: string,
+    payload: { entryText: string; entryDate: string },
+  ): Promise<RelationshipJournalDto> {
+    return this.request(
+      `/api/bff/v1/together/relationship/${encodeURIComponent(matchId)}/journal`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
   }
 
   // --- Safety & Moderation ---
@@ -912,6 +1444,7 @@ class ApiClient {
     reportCategory: ReportCategory,
     description?: string,
     idempotencyKey?: string,
+    context?: { conversationId?: string; messageId?: string },
   ) {
     return this.request<{
       success: boolean;
@@ -921,7 +1454,13 @@ class ApiClient {
     }>('/api/bff/v1/safety/report', {
       method: 'POST',
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
-      body: JSON.stringify({ targetProfileId, reportCategory, description }),
+      body: JSON.stringify({
+        targetProfileId,
+        reportCategory,
+        description,
+        ...(context?.conversationId ? { conversationId: context.conversationId } : {}),
+        ...(context?.messageId ? { messageId: context.messageId } : {}),
+      }),
     });
   }
 

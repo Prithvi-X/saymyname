@@ -7,6 +7,7 @@ import {
   AccountInvalidationReason,
   MatchAuthorizationService,
 } from '../safety/match-authorization.service';
+import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
 import {
   RegisterDto,
   LoginDto,
@@ -16,6 +17,7 @@ import {
   AgeCheckDto,
   VerifyStudentDto,
   RefreshTokenDto,
+  DeleteAccountDto,
 } from './dto/identity.dto';
 import { AccountLifecycleState } from '@saymyname/contracts';
 import {
@@ -39,6 +41,7 @@ export class IdentityService {
     private readonly crypto: CryptoService,
     private readonly verificationService: VerificationService,
     @Optional() matchAuthService?: MatchAuthorizationService,
+    @Optional() private readonly realtimeBus?: RealtimeEventBusService,
   ) {
     this.matchAuth = matchAuthService ?? new MatchAuthorizationService(this.prisma);
   }
@@ -182,7 +185,7 @@ export class IdentityService {
 
     const otp = this.generateVerificationCode();
     const codeHash = this.crypto.hashChallengeCode(otp, email, 'email_verification');
-    const passwordHash = this.crypto.hashPassword(dto.password);
+    const passwordHash = await this.crypto.hashPasswordAsync(dto.password);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS);
 
@@ -468,9 +471,9 @@ export class IdentityService {
       );
     }
 
-    // Run PBKDF2 timing-equal check even when missing/passwordless to normalize timing
+    // Run PBKDF2 timing-equal check off the event loop even when missing/passwordless to normalize timing
     const hashToCheck = account?.passwordHash || DUMMY_PASSWORD_HASH;
-    const passwordMatches = this.crypto.verifyPassword(dto.password, hashToCheck);
+    const passwordMatches = await this.crypto.verifyPasswordAsync(dto.password, hashToCheck);
 
     if (!account || !account.passwordHash || !passwordMatches) {
       throw new UnauthorizedException(
@@ -501,16 +504,29 @@ export class IdentityService {
       account.eligibility,
       account.profile,
     );
+    const rawName = account.profile?.displayName || account.displayName;
+    const sanitizedName = !rawName || isPrivateIdentifierLike(rawName) ? null : rawName;
 
     return {
       message: 'Signed in successfully.',
       account: {
         id: account.id,
         email: account.email,
+        displayName: sanitizedName,
         accountStatus: account.accountStatus,
         emailVerified: true,
+        hasPassword: true,
         eligibility: account.eligibility,
       },
+      profile: account.profile
+        ? {
+            id: account.profile.id,
+            displayName: sanitizedName || account.profile.displayName,
+            profileStatus: account.profile.profileStatus,
+            isPublished: account.profile.isPublished,
+            isPaused: account.profile.isPaused,
+          }
+        : null,
       lifecycleState,
       ...session,
     };
@@ -601,7 +617,7 @@ export class IdentityService {
       throw new UnauthorizedException('Invalid or expired password reset token.');
     }
 
-    const newHash = this.crypto.hashPassword(dto.newPassword);
+    const newHash = await this.crypto.hashPasswordAsync(dto.newPassword);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.passwordResetToken.update({
@@ -838,14 +854,15 @@ export class IdentityService {
         })
         .catch(() => null);
 
-      const { invalidatedCount } = await this.matchAuth.invalidateActiveMatchesForAccount(
-        tx,
-        accountId,
-        {
-          reasonCode,
-          actorId: params.actorId || accountId,
-        },
-      );
+      const { invalidatedCount, closedConversations } =
+        await this.matchAuth.invalidateActiveMatchesForAccount(
+          tx,
+          accountId,
+          {
+            reasonCode,
+            actorId: params.actorId || accountId,
+          },
+        );
 
       await tx.auditEvent
         .create({
@@ -863,8 +880,80 @@ export class IdentityService {
         accountId,
         reasonCode,
         invalidatedMatches: invalidatedCount,
+        closedConversations,
+      };
+    }).then((result) => {
+      for (const conv of result.closedConversations || []) {
+        this.realtimeBus?.publishMatchEnded({
+          matchId: conv.matchId,
+          conversationId: conv.conversationId,
+          participantAccountIds: conv.participantAccountIds,
+          reason: 'connection_unavailable',
+        });
+      }
+      this.realtimeBus?.publishAccountRevoked(accountId);
+      return {
+        accountId: result.accountId,
+        reasonCode: result.reasonCode,
+        invalidatedMatches: result.invalidatedMatches,
       };
     });
+  }
+
+  /**
+   * 6b. Step-up self-service account deletion (Doc 04 §6 / D-P35-03 / ADR-025).
+   * Immediately revokes sessions, matches, calls, discovery visibility, and schedules 30-day hard purge.
+   */
+  async deleteAccount(accountId: string, dto: DeleteAccountDto) {
+    const account = await this.prisma.account
+      .findUnique({
+        where: { id: accountId },
+        select: {
+          id: true,
+          passwordHash: true,
+          accountStatus: true,
+          deletedAt: true,
+        },
+      })
+      .catch(() => null);
+
+    if (!account || account.deletedAt) {
+      throw new UnauthorizedException('Account is already deleted or unavailable.');
+    }
+
+    if ((dto.confirmPhrase || '').trim().toUpperCase() !== 'DELETE MY ACCOUNT') {
+      throw new BadRequestException('Type "DELETE MY ACCOUNT" to confirm account deletion.');
+    }
+
+    if (account.passwordHash) {
+      if (!dto.password || dto.password.length === 0) {
+        throw new BadRequestException('Current password confirmation is required to delete your account.');
+      }
+      const passwordMatches = await this.crypto.verifyPasswordAsync(
+        dto.password,
+        account.passwordHash,
+      );
+      if (!passwordMatches) {
+        throw new UnauthorizedException('Current password did not match.');
+      }
+    }
+
+    const revoked = await this.suspendOrRestrictAccount(accountId, {
+      status: 'deleted',
+      actorId: accountId,
+    });
+    const now = new Date();
+    const scheduledPurgeAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    return {
+      deleted: true,
+      accountId: revoked.accountId,
+      deletedAt: now.toISOString(),
+      scheduledPurgeAt: scheduledPurgeAt.toISOString(),
+      graceDays: 30,
+      message:
+        'Your account is closed, all active matches and sessions have ended, and personal data is scheduled for permanent purge after the 30-day safety window.',
+    };
   }
 
   /**
@@ -877,13 +966,13 @@ export class IdentityService {
         include: {
           eligibility: true,
           profile: {
-            include: {
-              photos: {
-                where: { deletedAt: null },
-                orderBy: { displayOrder: 'asc' },
-              },
-              interests: { include: { interest: true } },
-              promptAnswers: { include: { prompt: true } },
+            select: {
+              id: true,
+              displayName: true,
+              profileStatus: true,
+              isPublished: true,
+              isPaused: true,
+              publishedAt: true,
             },
           },
         },
