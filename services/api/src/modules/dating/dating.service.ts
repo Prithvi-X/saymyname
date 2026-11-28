@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   ConflictException,
   ServiceUnavailableException,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
@@ -37,6 +38,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 @Injectable()
 export class DatingService {
+  private readonly logger = new Logger(DatingService.name);
   private readonly eligibility: DiscoveryEligibilityService;
   private readonly matchAuth: MatchAuthorizationService;
 
@@ -54,7 +56,10 @@ export class DatingService {
   private async runInTx<T>(fn: (tx: any) => Promise<T>): Promise<T> {
     const prismaAny = this.prisma as any;
     if (typeof prismaAny.$transaction === 'function') {
-      return prismaAny.$transaction((tx: any) => fn(tx));
+      return prismaAny.$transaction((tx: any) => fn(tx), {
+        maxWait: 5000,
+        timeout: 15000,
+      });
     }
     return fn(prismaAny);
   }
@@ -72,6 +77,14 @@ export class DatingService {
     ) {
       throw err;
     }
+    this.logger.error(
+      JSON.stringify({
+        component: 'DatingService',
+        code: err?.code || null,
+        name: err?.name || 'Error',
+        message: String(err?.message || 'Unknown error').slice(0, 200),
+      }),
+    );
     throw new ServiceUnavailableException(
       'Discovery service is temporarily unavailable. Please retry in a moment.',
     );
@@ -168,17 +181,36 @@ export class DatingService {
     );
   }
 
+  private async buildMatchedProfilePreview(targetProfile: any | null) {
+    if (!targetProfile) return null;
+    const hydrated = this.profilesService
+      ? await this.profilesService.hydrateProfileMedia(targetProfile)
+      : targetProfile;
+    const approvedPhotos = (hydrated.photos || []).filter(
+      (p: any) => !p.deletedAt && (p.moderationStatus === undefined || p.moderationStatus === 'approved'),
+    );
+    const primaryPhoto = approvedPhotos.find((p: any) => p.isPrimary) || approvedPhotos[0] || null;
+    return {
+      profileId: targetProfile.id,
+      displayName: this.eligibility.sanitizeDisplayName(targetProfile.displayName),
+      programmeFamily:
+        targetProfile.account?.eligibility?.programmeFamily || targetProfile.programmeFamily,
+      primaryPhotoUrl: primaryPhoto?.photoUrl ?? null,
+    };
+  }
+
   private async ensureMutualMatchForPair(
     tx: any,
     actorAccountId: string,
     targetAccountId: string,
-    targetProfile: any | null,
-  ): Promise<{ matchId: string | null; conversationId: string | null; matchedProfile: any | null }> {
-    if (await this.hasMutualBlock(tx, actorAccountId, targetAccountId)) {
+    options?: { skipBlockCheck?: boolean },
+  ): Promise<{ matchId: string | null; conversationId: string | null }> {
+    if (!options?.skipBlockCheck && (await this.hasMutualBlock(tx, actorAccountId, targetAccountId))) {
       throw new ForbiddenException('Interaction unavailable because a safety block is active.');
     }
 
     const [userLowId, userHighId] = [actorAccountId, targetAccountId].sort();
+    let createdWithMembers = false;
     let matchRecord = await tx.match.findUnique({
       where: { userLowId_userHighId: { userLowId, userHighId } },
       include: { conversation: true },
@@ -204,6 +236,7 @@ export class DatingService {
           update: {},
           include: { conversation: true },
         });
+        createdWithMembers = true;
       } catch (raceErr: any) {
         if (!this.isUniqueConstraintError(raceErr)) {
           throw raceErr;
@@ -229,6 +262,7 @@ export class DatingService {
           },
         });
         matchRecord.conversation = conv;
+        createdWithMembers = true;
       } catch (raceErr: any) {
         if (!this.isUniqueConstraintError(raceErr)) throw raceErr;
         matchRecord = await tx.match.findUnique({
@@ -239,47 +273,31 @@ export class DatingService {
     }
 
     if (
+      !createdWithMembers &&
       matchRecord &&
       matchRecord.status === 'active' &&
       matchRecord.conversation?.id &&
       typeof tx.conversationMember?.upsert === 'function'
     ) {
-      for (const memberId of [userLowId, userHighId]) {
-        await tx.conversationMember.upsert({
-          where: {
-            conversationId_accountId: {
-              conversationId: matchRecord.conversation.id,
-              accountId: memberId,
+      await Promise.all(
+        [userLowId, userHighId].map((memberId) =>
+          tx.conversationMember.upsert({
+            where: {
+              conversationId_accountId: {
+                conversationId: matchRecord.conversation.id,
+                accountId: memberId,
+              },
             },
-          },
-          create: { conversationId: matchRecord.conversation.id, accountId: memberId },
-          update: {},
-        });
-      }
-    }
-
-    let matchedProfile: any = null;
-    if (matchRecord && matchRecord.status === 'active' && targetProfile) {
-      const hydrated = this.profilesService
-        ? await this.profilesService.hydrateProfileMedia(targetProfile)
-        : targetProfile;
-      const approvedPhotos = (hydrated.photos || []).filter(
-        (p: any) => !p.deletedAt && (p.moderationStatus === undefined || p.moderationStatus === 'approved'),
+            create: { conversationId: matchRecord.conversation.id, accountId: memberId },
+            update: {},
+          }),
+        ),
       );
-      const primaryPhoto = approvedPhotos.find((p: any) => p.isPrimary) || approvedPhotos[0] || null;
-      matchedProfile = {
-        profileId: targetProfile.id,
-        displayName: this.eligibility.sanitizeDisplayName(targetProfile.displayName),
-        programmeFamily:
-          targetProfile.account?.eligibility?.programmeFamily || targetProfile.programmeFamily,
-        primaryPhotoUrl: primaryPhoto?.photoUrl ?? null,
-      };
     }
 
     return {
       matchId: matchRecord?.id || null,
       conversationId: matchRecord?.conversation?.id || null,
-      matchedProfile,
     };
   }
 
@@ -828,7 +846,7 @@ export class DatingService {
     const cleanKey = idempotencyKey?.trim() || null;
 
     try {
-      return await this.runInTx(async (tx) => {
+      const txResult = await this.runInTx(async (tx) => {
         const { targetAccountId, targetProfile } = await this.resolveInteractionTarget(
           tx,
           accountId,
@@ -846,7 +864,7 @@ export class DatingService {
 
         const cached = await this.checkIdempotency(tx, scopedKey, requestHash);
         if (cached) {
-          return cached;
+          return { responseBody: cached, previewTargetProfile: null };
         }
 
         const now = new Date();
@@ -910,20 +928,18 @@ export class DatingService {
         let isMutualMatch = false;
         let matchId: string | null = null;
         let conversationId: string | null = null;
-        let matchedProfile: any = null;
 
         if (reciprocalLike) {
           const matchResult = await this.ensureMutualMatchForPair(
             tx,
             accountId,
             targetAccountId,
-            targetProfile,
+            { skipBlockCheck: true },
           );
           if (matchResult.matchId) {
             isMutualMatch = true;
             matchId = matchResult.matchId;
             conversationId = matchResult.conversationId;
-            matchedProfile = matchResult.matchedProfile;
           }
         }
 
@@ -933,12 +949,22 @@ export class DatingService {
           matchId,
           conversationId,
           message: isMutualMatch ? 'It is a mutual match!' : 'Like sent successfully.',
-          matchedProfile,
+          matchedProfile: null as any,
         };
 
         await this.saveIdempotency(tx, scopedKey, accountId, requestHash, responseBody);
-        return responseBody;
+        return {
+          responseBody,
+          previewTargetProfile: isMutualMatch ? targetProfile : null,
+        };
       });
+
+      if (txResult.previewTargetProfile) {
+        txResult.responseBody.matchedProfile = await this.buildMatchedProfilePreview(
+          txResult.previewTargetProfile,
+        );
+      }
+      return txResult.responseBody;
     } catch (err) {
       this.wrapStorageFailure(err);
     }
@@ -1295,7 +1321,7 @@ export class DatingService {
     const cleanKey = idempotencyKey?.trim() || null;
 
     try {
-      return await this.runInTx(async (tx) => {
+      const txResult = await this.runInTx(async (tx) => {
         const now = new Date();
         const { viewerCheck } = await this.loadViewerAccessState(tx, accountId, now);
         if (!viewerCheck.eligible) {
@@ -1314,7 +1340,7 @@ export class DatingService {
 
         const cached = await this.checkIdempotency(tx, scopedKey, requestHash);
         if (cached) {
-          return cached;
+          return { responseBody: cached, previewTargetProfile: null };
         }
 
         const preLike = await tx.like.findUnique({ where: { id: likeId } });
@@ -1367,7 +1393,7 @@ export class DatingService {
               tx,
               accountId,
               senderAccountId,
-              senderProfile,
+              { skipBlockCheck: true },
             );
             const idempotentMatchRes = {
               likeId: incomingLike.id,
@@ -1375,10 +1401,13 @@ export class DatingService {
               matchId: ensureRes.matchId,
               conversationId: ensureRes.conversationId,
               message: 'It is a mutual match!',
-              matchedProfile: ensureRes.matchedProfile,
+              matchedProfile: null as any,
             };
             await this.saveIdempotency(tx, scopedKey, accountId, requestHash, idempotentMatchRes);
-            return idempotentMatchRes;
+            return {
+              responseBody: idempotentMatchRes,
+              previewTargetProfile: senderProfile,
+            };
           }
 
           throw new ConflictException({
@@ -1428,7 +1457,7 @@ export class DatingService {
           tx,
           accountId,
           senderAccountId,
-          senderProfile,
+          { skipBlockCheck: true },
         );
 
         const responseBody = {
@@ -1437,12 +1466,22 @@ export class DatingService {
           matchId: matchResult.matchId,
           conversationId: matchResult.conversationId,
           message: matchResult.matchId ? 'It is a mutual match!' : 'Like sent successfully.',
-          matchedProfile: matchResult.matchedProfile,
+          matchedProfile: null as any,
         };
 
         await this.saveIdempotency(tx, scopedKey, accountId, requestHash, responseBody);
-        return responseBody;
+        return {
+          responseBody,
+          previewTargetProfile: matchResult.matchId ? senderProfile : null,
+        };
       });
+
+      if (txResult.previewTargetProfile) {
+        txResult.responseBody.matchedProfile = await this.buildMatchedProfilePreview(
+          txResult.previewTargetProfile,
+        );
+      }
+      return txResult.responseBody;
     } catch (err) {
       this.wrapStorageFailure(err);
     }
