@@ -17,11 +17,19 @@ export function getDiscoveryUtcDay(now: Date = new Date()): string {
 }
 
 export function resolveDiscoveryCursorSecret(): string {
-  const secret = process.env.DISCOVERY_CURSOR_SECRET || process.env.JWT_SECRET;
+  const secret =
+    process.env.DISCOVERY_CURSOR_SECRET ||
+    process.env.JWT_ACCESS_SECRET ||
+    process.env.JWT_SECRET;
   const isProd = process.env.NODE_ENV === 'production';
 
   if (isProd) {
-    if (!secret || secret.length < 32 || secret.includes('dev-secret')) {
+    if (
+      !secret ||
+      secret.length < 32 ||
+      secret.includes('dev-secret') ||
+      secret.includes('dev-synthetic')
+    ) {
       throw new ServiceUnavailableException(
         'Discovery cursor signing key is not safely configured.',
       );
