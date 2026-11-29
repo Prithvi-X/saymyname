@@ -16,7 +16,7 @@ export const REPORT_REASONS = [
 
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
-export const MAX_TEXT_MESSAGE_LENGTH = 1000;
+export const MAX_TEXT_MESSAGE_LENGTH = 1100;
 export const VOICE_NOTE_MAX_DURATION_SEC = 60;
 export const VOICE_NOTE_DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 

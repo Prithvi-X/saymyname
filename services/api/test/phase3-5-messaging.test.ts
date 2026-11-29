@@ -16,6 +16,7 @@ import { RealtimeEventBusService } from '../src/modules/realtime/realtime-event-
 import { RealtimeTicketService } from '../src/modules/realtime/realtime-ticket.service';
 import { MessagingGateway } from '../src/modules/realtime/messaging.gateway';
 import { MessagingOutboxRelayService } from '../src/modules/realtime/messaging-outbox-relay.service';
+import { MAX_TEXT_MESSAGE_LENGTH } from '@saymyname/validation';
 
 function createRealWavBuffer(durationSec = 1): Buffer {
   // Real 8kHz mono 16-bit PCM WAV binary generated cleanly without external fixtures
@@ -781,8 +782,12 @@ describe('Phase 3.5: Chats, Realtime WebSockets, Voice Notes & Privacy', () => {
       () => h.messaging.sendMessage(uA.accountId, convId, { bodyText: '   \n\t  ' }),
       (e: any) => e.status === 400,
     );
+    assert.strictEqual(MAX_TEXT_MESSAGE_LENGTH, 1100);
     await assert.rejects(
-      () => h.messaging.sendMessage(uA.accountId, convId, { bodyText: 'x'.repeat(1001) }),
+      () =>
+        h.messaging.sendMessage(uA.accountId, convId, {
+          bodyText: 'x'.repeat(MAX_TEXT_MESSAGE_LENGTH + 1),
+        }),
       (e: any) => e.status === 400,
     );
 

@@ -1,7 +1,7 @@
 # SayMyName.in — Project Decision Register
 
 **Governing Authority:** Document 01 (Product Constitution), Document 04 (§14 Open Decision Register), Document 05 (§17 ADRs), Document 08 (§15.4 Decision Register Fields), Document 09 (§9.2 Approval Boundaries)  
-**Last Updated:** 2026-11-26
+**Last Updated:** 2026-11-29
 **Scope:** Phase 1 Constitutional Baseline through Phase 3.5.2 (Authentication, Verification, Onboarding, Discover, Likes, Matches, Realtime Messaging Hardening & Policy Closure)
 
 ---
@@ -147,15 +147,17 @@
 > **Governance Rule:** Provisional runtime safeguards in `packages/validation` and `services/api` are **non-binding engineering defaults**, NOT approved policy. These items remain blocked from final production sign-off until explicitly approved by Product + Legal reviewers.
 
 ### `D-P35-01` (`Doc 06 OD-07`) — Text Message Maximum Length
-- **Status:** `NEEDS HUMAN DECISION` (Proposed Default Only)
-- **Context & Conflict:** Document 06 `OD-07` leaves the canonical limit `OPEN`; Document 06 §17 OpenAPI schema notes `maxLength: 4000`; earlier `@saymyname/validation` defined `2,000`, while runtime messaging endpoints & web UI enforce provisional `MAX_TEXT_MESSAGE_LENGTH = 1000` (with env/constant flexibility).
+- **Status:** **APPROVED — 1,100 characters** (`MAX_TEXT_MESSAGE_LENGTH = 1100`, approved 2026-11-29)
+- **Context & Conflict:** Document 06 `OD-07` left the canonical limit `OPEN`; Document 06 §17 OpenAPI schema noted `maxLength: 4000`; earlier `@saymyname/validation` defined `2,000`, and Phase 3.5 enforced a provisional `1,000`-character runtime default.
 - **Options Considered:**
-  - *Option A (Proposed Provisional Default):* Lock at **1,000 characters** across contracts, DB checks, API, and Web/Mobile UI. Minimizes abusive wall-of-text spam, keeps bubble layout scannable on 375px mobile viewports, and preserves zero breaking UI changes.
-  - *Option B:* Lock at **2,000 characters** (matches pre-Phase-3.5 `@saymyname/validation` limit; better for long-form intentional dating notes).
-  - *Option C:* Lock at **4,000 characters** (matches Document 06 §17 OpenAPI draft maximum).
+  - *Option A:* Lock at **1,000 characters**.
+  - *Option B:* Lock at **1,100 characters** (selected balance between intentional conversational depth and compact bubble layout across mobile viewports).
+  - *Option C:* Lock at **2,000** or **4,000 characters**.
+- **Approved Decision:** **APPROVED — 1,100 characters** enforced centrally via `MAX_TEXT_MESSAGE_LENGTH = 1100` in `@saymyname/validation` and consumed by API DTO/service validation and Web chat UI.
+- **Approver:** Human Project Owner
+- **Date:** 2026-11-29
 - **Last Responsible Moment:** Prior to Phase 4 / Public Beta freeze & OpenAPI contract publication.
-- **Approver Required:** Product Owner
-- **Affected Docs & Code:** Doc 04 §6, Doc 06 `OD-07` & §17, `packages/validation/src/messaging.ts`, `apps/web/app/(app)/chats/page.tsx`
+- **Affected Docs & Code:** Doc 04 §6, Doc 06 `OD-07` & §17, `packages/validation/src/messaging.ts`, `services/api/src/modules/messaging/`, `apps/web/app/(app)/chats/page.tsx`
 
 ### `D-P35-02` (`Doc 04 D04-12` / `Doc 06 OD-07`) — Voice-Note File Size Cap & Format Limits
 - **Status:** **APPROVED — Option A (60s max duration / 5 MB default cap)** (`ADR-025`, approved 2026-11-27)
@@ -193,4 +195,4 @@
 - Reconciled cleanly with [`PHASE3_5_SECURITY_BOUNDARIES_AND_DEPENDENCIES.md`](file:///i:/saymyname/docs/implementation/PHASE3_5_SECURITY_BOUNDARIES_AND_DEPENDENCIES.md), [`PHASE4_1_CALLING_ARCHITECTURE_AND_SCOPE.md`](file:///i:/saymyname/docs/implementation/PHASE4_1_CALLING_ARCHITECTURE_AND_SCOPE.md), [`PHASE4_1_MATCH22_SFU_EVICTION.md`](file:///i:/saymyname/docs/implementation/PHASE4_1_MATCH22_SFU_EVICTION.md), and [`ADR-024`](file:///i:/saymyname/docs/decisions/ADR-024-livekit-audio-calling-and-sfu-eviction.md).
 - Updated `MATCH-22` status from `PARTIAL` to **IMPLEMENTED & VERIFIED (Local Docker LiveKit SFU + Headless Edge WebRTC E2E)**: Unmatch, Block, Account Suspension, Verification Revocation, and SFU outage retry/recovery verified end-to-end on branch `phase-4-1-calling-safety`.
 - **Mandatory LiveKit Server Config Decision (`ADR-024`):** Production / Staging LiveKit deployments MUST enforce `room.auto_create: false` so `roomCreate: false` participant grants cannot recreate deleted rooms with unexpired short-lived (`<= 300s`) tokens. LiveKit Cloud production credentials remain **NOT AUTHORIZED / NOT TESTED**.
-- Confirmed `D-P35-01`, `D-P35-02`, and `D-P35-03` remain strictly **`NEEDS HUMAN DECISION`** with zero unauthorized approvals and zero background deletion workers activated.
+- Confirmed `D-P35-01`..`D-P35-03` have now received human sign-off (`D-P35-01` approved at `1,100` chars on `2026-11-29`; `D-P35-02` & `D-P35-03` approved via `ADR-025` on `2026-11-27`).
