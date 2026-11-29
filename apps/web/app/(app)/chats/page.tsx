@@ -34,6 +34,7 @@ import {
 } from '../../../lib/discover-state';
 import { formatMatchDate, getUnmatchDialogContent } from '../../../lib/matches-state';
 import {
+  applyMessageToConversationsList,
   clearConversationDraft,
   extractSafeUrlsAndSegments,
   filterConversationsByQuery,
@@ -55,6 +56,7 @@ import {
   IntervalEmptyComposition,
   Skeleton,
 } from '../../../components/ui';
+import { ThresholdMark } from '../../../components/brand';
 import {
   DisconnectReason,
   Room,
@@ -139,7 +141,7 @@ function SafeMessageBody({
             rel="noopener noreferrer"
             className={`underline underline-offset-2 ${
               isOwn
-                ? 'text-[#0B0D10] hover:opacity-80'
+                ? 'text-[#ACA8DF] hover:text-chalk'
                 : 'text-iris hover:text-[#ACA8DF]'
             }`}
           >
@@ -199,10 +201,10 @@ function ChatsContent() {
 
   // Composer & Pending/Failed Sends
   const [draftText, setDraftText] = useState('');
-  const [sendingText, setSendingText] = useState(false);
   const [threadError, setThreadError] = useState<string | null>(null);
   const [safetyFeedback, setSafetyFeedback] = useState<string | null>(null);
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
+  const [firstUnreadMessageId, setFirstUnreadMessageId] = useState<string | null>(null);
 
   // Voice Note Recording State (never auto-records or auto-sends)
   const [voiceStage, setVoiceStage] = useState<VoiceRecorderStage>('idle');
@@ -270,7 +272,10 @@ function ChatsContent() {
   const conversationsRef = useRef<ConversationListItem[]>(conversations);
   conversationsRef.current = conversations;
   const threadRequestTokenRef = useRef(0);
+  const optimisticSeqRef = useRef(0);
   const threadContainerRef = useRef<HTMLDivElement | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const togetherDropdownRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const preserveScrollOffsetRef = useRef<{
     active: boolean;
@@ -350,6 +355,37 @@ function ChatsContent() {
   useEffect(() => {
     callMutedRef.current = callMuted;
   }, [callMuted]);
+
+  useEffect(() => {
+    const el = composerTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(128, Math.max(44, el.scrollHeight));
+    el.style.height = `${nextHeight}px`;
+  }, [draftText, activeConvId]);
+
+  useEffect(() => {
+    if (!togetherHubOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        togetherDropdownRef.current &&
+        !togetherDropdownRef.current.contains(e.target as Node)
+      ) {
+        setTogetherHubOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTogetherHubOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [togetherHubOpen]);
 
   const stopCallTimer = useCallback(() => {
     if (callTimerRef.current) {
@@ -475,6 +511,13 @@ function ChatsContent() {
           return;
         }
         setCachedQuery(`chats:history:${convId}`, history.messages);
+        const firstUnread = history.messages.find(
+          (m) =>
+            !m.isOwn &&
+            typeof m.sequenceNo === 'number' &&
+            m.sequenceNo > Number(history.ownLastReadSeq || 0),
+        );
+        setFirstUnreadMessageId(firstUnread?.id || null);
         setMessages((prev) => {
           const failedOrSendingLocal = prev.filter(
             (m) =>
@@ -492,13 +535,24 @@ function ChatsContent() {
           history.latestSequenceNo ||
           history.messages[history.messages.length - 1]?.sequenceNo ||
           0;
-        if (maxSeq > 0) {
-          void api.markInboxSeen(convId, maxSeq).catch(() => null);
+        const latestMsg = history.messages[history.messages.length - 1];
+        if (latestMsg) {
+          setConversations((prev) => {
+            const next = applyMessageToConversationsList(prev, convId, latestMsg, {
+              clearUnread: true,
+            });
+            setCachedQuery('chats:conversations', next);
+            return next;
+          });
+        } else if (maxSeq > 0) {
           setConversations((prev) =>
             prev.map((c) =>
               c.conversationId === convId ? { ...c, unreadCount: 0 } : c,
             ),
           );
+        }
+        if (maxSeq > 0) {
+          void api.markInboxSeen(convId, maxSeq).catch(() => null);
         }
       } catch (err: any) {
         if (requestToken !== threadRequestTokenRef.current) return;
@@ -878,7 +932,11 @@ function ChatsContent() {
       setTogetherRelationshipStatus(null);
       return;
     }
-    setMessages([]);
+    const warmCached = getCachedQuery<ChatMessage[]>(`chats:history:${activeConvId}`, 60_000);
+    if (!warmCached) {
+      setMessages([]);
+    }
+    setFirstUnreadMessageId(null);
     setHasOlderHistory(false);
     setNextCursorSeq(null);
     discardVoiceDraft();
@@ -945,21 +1003,42 @@ function ChatsContent() {
         });
         if (activeConvRef.current !== convId) return;
         if (delta.messages.length > 0) {
-          setMessages((prev) =>
-            mergeChronologicalMessages(prev, delta.messages),
-          );
+          setMessages((prev) => {
+            const next = mergeChronologicalMessages(prev, delta.messages);
+            setCachedQuery(`chats:history:${convId}`, next.filter((m) => !m.localStatus));
+            return next;
+          });
+          const latestMsg = delta.messages[delta.messages.length - 1];
           const newMax =
             delta.latestSequenceNo ||
-            delta.messages[delta.messages.length - 1]?.sequenceNo ||
+            latestMsg?.sequenceNo ||
             latestConfirmedSeq;
           if (newMax > 0) {
             void api.markInboxSeen(convId, newMax).catch(() => null);
           }
-          if (!shouldStickBottomRef.current) {
-            setHasUnreadBelow(true);
+          if (latestMsg) {
+            if (!shouldStickBottomRef.current) {
+              setHasUnreadBelow(true);
+              const incomingUnread = delta.messages.find((m) => !m.isOwn);
+              if (incomingUnread) {
+                setFirstUnreadMessageId((curr) => curr || incomingUnread.id);
+              }
+            } else {
+              setFirstUnreadMessageId(null);
+            }
+            if (conversationsRef.current.some((c) => c.conversationId === convId)) {
+              setConversations((prev) => {
+                const next = applyMessageToConversationsList(prev, convId, latestMsg, {
+                  clearUnread: true,
+                });
+                setCachedQuery('chats:conversations', next);
+                return next;
+              });
+            } else {
+              void refreshConversationsList().catch(() => null);
+            }
           }
         }
-        void refreshConversationsList().catch(() => null);
       } catch (err: any) {
         if (err?.status === 403 || err?.status === 404) {
           markEndedStateForConversation(convId);
@@ -1308,6 +1387,7 @@ function ChatsContent() {
     shouldStickBottomRef.current = nearBottom;
     if (nearBottom) {
       setHasUnreadBelow(false);
+      setFirstUnreadMessageId(null);
     }
   };
 
@@ -1351,6 +1431,14 @@ function ChatsContent() {
     setDraftText(readConversationDraft(conv.conversationId));
     setTogetherHubOpen(false);
     setMobileShowThread(true);
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.conversationId === conv.conversationId ? { ...c, unreadCount: 0 } : c,
+      ),
+    );
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setTimeout(() => composerTextareaRef.current?.focus(), 0);
+    }
   };
 
   const submitTextMessageWithUuid = async (
@@ -1359,13 +1447,14 @@ function ChatsContent() {
     clientAssignedUuid: string,
   ) => {
     shouldStickBottomRef.current = true;
-    setSendingText(true);
+    setFirstUnreadMessageId(null);
     setThreadError(null);
 
+    const pendingOrder = Number.MAX_SAFE_INTEGER - 100_000 + (++optimisticSeqRef.current);
     const pendingMsg: ChatMessage = {
       id: `pending-${clientAssignedUuid}`,
       conversationId: targetConvId,
-      sequenceNo: Number.MAX_SAFE_INTEGER - 1,
+      sequenceNo: pendingOrder,
       senderId: 'self',
       senderName: 'You',
       messageType: 'text',
@@ -1389,15 +1478,23 @@ function ChatsContent() {
         idempotencyKey: clientAssignedUuid,
       });
       if (activeConvRef.current === targetConvId) {
-        setMessages((prev) =>
-          mergeChronologicalMessages(
+        setMessages((prev) => {
+          const next = mergeChronologicalMessages(
             prev.filter((m) => m.clientAssignedUuid !== clientAssignedUuid),
             [confirmed],
-          ),
-        );
+          );
+          setCachedQuery(`chats:history:${targetConvId}`, next.filter((m) => !m.localStatus));
+          return next;
+        });
       }
       clearConversationDraft(targetConvId);
-      void refreshConversationsList().catch(() => null);
+      setConversations((prev) => {
+        const next = applyMessageToConversationsList(prev, targetConvId, confirmed, {
+          clearUnread: true,
+        });
+        setCachedQuery('chats:conversations', next);
+        return next;
+      });
     } catch (err: any) {
       if (err?.status === 403 || err?.status === 404) {
         setMessages((prev) =>
@@ -1416,14 +1513,12 @@ function ChatsContent() {
           err?.message || 'Message could not be confirmed. You can retry safely.',
         );
       }
-    } finally {
-      setSendingText(false);
     }
   };
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!activeConvId || sendingText || connectionEndedNotice) return;
+    if (!activeConvId || connectionEndedNotice) return;
 
     const trimmed = draftText.trim();
     if (!trimmed) return;
@@ -1438,11 +1533,11 @@ function ChatsContent() {
     const clientUuid = createClientUuid();
     setDraftText('');
     clearConversationDraft(convId);
-    await submitTextMessageWithUuid(convId, trimmed, clientUuid);
+    void submitTextMessageWithUuid(convId, trimmed, clientUuid);
   };
 
   const handleRetryFailedMessage = async (failedMsg: ChatMessage) => {
-    if (!activeConvId || !failedMsg.clientAssignedUuid || sendingText) return;
+    if (!activeConvId || !failedMsg.clientAssignedUuid || failedMsg.localStatus === 'sending') return;
     await submitTextMessageWithUuid(
       activeConvId,
       failedMsg.text,
@@ -1619,10 +1714,21 @@ function ChatsContent() {
 
       if (activeConvRef.current === convId) {
         shouldStickBottomRef.current = true;
-        setMessages((prev) => mergeChronologicalMessages(prev, [confirmed]));
+        setFirstUnreadMessageId(null);
+        setMessages((prev) => {
+          const next = mergeChronologicalMessages(prev, [confirmed]);
+          setCachedQuery(`chats:history:${convId}`, next.filter((m) => !m.localStatus));
+          return next;
+        });
       }
       discardVoiceDraft();
-      void refreshConversationsList().catch(() => null);
+      setConversations((prev) => {
+        const next = applyMessageToConversationsList(prev, convId, confirmed, {
+          clearUnread: true,
+        });
+        setCachedQuery('chats:conversations', next);
+        return next;
+      });
     } catch (err: any) {
       if (err?.status === 403 || err?.status === 404) {
         discardVoiceDraft();
@@ -1748,9 +1854,9 @@ function ChatsContent() {
 
   if (loadingInbox) {
     return (
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 md:pb-8 font-ui">
+      <div className="container-app pt-5 pb-24 sm:pt-7 md:pb-8 font-ui">
         <div className="rounded-[12px] border border-edge bg-coal overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[580px]">
-          <div className="md:col-span-4 border-r border-edge p-5 flex flex-col gap-3">
+          <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-edge p-5 flex flex-col gap-3">
             <Skeleton width="45%" height="20px" />
             <Skeleton width="100%" height="64px" rounded="control" />
             <Skeleton width="100%" height="64px" rounded="control" />
@@ -1767,9 +1873,9 @@ function ChatsContent() {
 
   return (
     <div
-      className={`max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-6 pb-[72px] md:pb-6 font-ui flex flex-col gap-2.5 sm:gap-3 ${
+      className={`container-app pt-3.5 pb-[76px] sm:pt-6 md:pb-8 font-ui flex flex-col gap-3 ${
         !inboxError && conversations.length > 0
-          ? 'h-[calc(100dvh-67px)] overflow-hidden md:h-auto md:overflow-visible'
+          ? 'h-[calc(100dvh-68px)] overflow-hidden md:h-auto md:overflow-visible'
           : ''
       }`}
     >
@@ -1909,22 +2015,23 @@ function ChatsContent() {
           )}
         </div>
       ) : (
-        <div className="rounded-[12px] border border-edge bg-coal smn-surface-elevated overflow-hidden flex flex-col md:flex-row flex-1 min-h-0 md:flex-none md:h-[calc(100vh-118px)] md:min-h-[580px]">
+        <div className="rounded-[12px] border border-edge bg-coal overflow-hidden grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 md:flex-none md:h-[calc(100dvh-124px)] md:min-h-[580px]">
           {/* Left Rail: Conversations Inbox */}
           <aside
             aria-label="Conversation channels"
             className={`${
               mobileShowThread ? 'hidden md:flex' : 'flex'
-            } w-full md:w-[300px] lg:w-[336px] shrink-0 border-b md:border-b-0 md:border-r border-edge bg-stage/95 flex-col min-h-0`}
+            } md:col-span-4 lg:col-span-4 border-b md:border-b-0 md:border-r border-edge bg-coal flex-col min-h-0`}
           >
             <div className="px-4 sm:px-5 py-4 border-b border-edge flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-ash">
-                    Private Channels
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-silver">
+                    <span className="w-1.5 h-1.5 rounded-[1px] bg-iris shrink-0" aria-hidden="true" />
+                    Private messages
                   </span>
-                  <h1 className="text-lg font-semibold text-chalk tracking-tight mt-0.5">
-                    Conversations
+                  <h1 className="text-xl font-semibold text-chalk tracking-tight mt-0.5">
+                    Chats
                   </h1>
                 </div>
                 <Badge variant="neutral" size="sm">
@@ -1939,14 +2046,14 @@ function ChatsContent() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter conversations..."
                   aria-label="Filter conversations"
-                  className="w-full h-9 px-3 rounded-[6px] bg-coal border border-edge text-xs text-chalk placeholder:text-ash focus:outline-none focus:border-iris"
+                  className="w-full h-11 px-3.5 rounded-[8px] bg-stage border border-edge text-sm text-chalk placeholder:text-ash focus-visible:outline-2 focus-visible:outline-iris focus:border-iris transition-colors"
                 />
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-edge/40">
+            <div className="flex-1 overflow-y-auto divide-y divide-edge/50">
               {filteredConversations.length === 0 ? (
-                <div className="p-5 text-xs text-ash text-center">
+                <div className="p-6 text-sm text-ash text-center">
                   No conversations match &ldquo;{searchQuery}&rdquo;.
                 </div>
               ) : (
@@ -1961,10 +2068,10 @@ function ChatsContent() {
                       type="button"
                       data-testid={`conversation-item-${c.conversationId}`}
                       onClick={() => selectConversation(c)}
-                      className={`w-full text-left px-4 py-3.5 flex items-center gap-3 transition-colors border-l-[3px] ${
+                      className={`w-full text-left px-4 py-3.5 min-h-[68px] flex items-center gap-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-iris focus-visible:outline-offset-[-2px] ${
                         isSelected
-                          ? 'bg-iron/90 border-iris'
-                          : 'bg-transparent border-transparent hover:bg-coal/80'
+                          ? 'bg-slate'
+                          : 'bg-coal hover:bg-iron'
                       }`}
                     >
                       {photo ? (
@@ -1981,15 +2088,15 @@ function ChatsContent() {
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-chalk truncate">
+                          <span className="text-[15px] font-semibold text-chalk truncate">
                             {c.profile.displayName}
                           </span>
-                          <span className="text-[10px] text-ash shrink-0">
+                          <span className="text-xs text-ash shrink-0">
                             {formatMatchDate(c.lastMessageAt || c.matchedAt)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
-                          <p className="text-xs text-silver truncate">
+                          <p className="text-[13px] text-silver truncate">
                             {c.lastMessage
                               ? `${c.lastMessage.isOwn ? 'You: ' : ''}${c.lastMessage.previewText}`
                               : 'Mutual match unlocked'}
@@ -1998,7 +2105,7 @@ function ChatsContent() {
                             <span
                               data-testid={`unread-badge-${c.conversationId}`}
                               aria-label={`${c.unreadCount} unread messages`}
-                              className="px-1.5 py-0.5 rounded-[4px] bg-iris text-[#0B0D10] text-[10px] font-bold font-mono shrink-0"
+                              className="min-w-[22px] h-5 px-1.5 inline-flex items-center justify-center rounded-[4px] bg-iris text-[#0B0D10] text-xs font-semibold font-mono shrink-0"
                             >
                               {c.unreadCount}
                             </span>
@@ -2016,9 +2123,10 @@ function ChatsContent() {
           {connectionEndedNotice ? (
             <div
               data-testid="ended-conversation-notice"
-              className="flex-1 flex flex-col items-center justify-center p-6 sm:p-10 bg-void/70 text-center"
+              className="md:col-span-8 flex-1 flex flex-col items-center justify-center p-6 sm:p-10 bg-void/70 text-center"
             >
               <div className="max-w-md flex flex-col items-center gap-3">
+                <ThresholdMark variant="separated" size="sm" />
                 <Badge variant="neutral" size="sm">
                   Connection Closed
                 </Badge>
@@ -2053,7 +2161,7 @@ function ChatsContent() {
               aria-label={`Conversation with ${activePartner.displayName}`}
               className={`${
                 mobileShowThread ? 'flex' : 'hidden md:flex'
-              } flex-1 flex-col min-w-0 min-h-0 bg-coal`}
+              } md:col-span-8 flex-col min-w-0 min-h-0 bg-coal`}
             >
               {/* Thread Header (zero online/last-seen/typing exposure) */}
               <div className="px-3.5 sm:px-6 py-3 border-b border-edge bg-stage/75 flex flex-wrap items-center justify-between gap-2.5">
@@ -2061,7 +2169,7 @@ function ChatsContent() {
                   <button
                     type="button"
                     onClick={() => setMobileShowThread(false)}
-                    className="md:hidden inline-flex items-center gap-1 px-2.5 h-9 rounded-[6px] border border-edge bg-iron text-xs font-medium text-chalk shrink-0"
+                    className="md:hidden inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] rounded-[6px] border border-edge bg-iron text-[13px] font-medium text-chalk shrink-0 focus-visible:outline-2 focus-visible:outline-iris"
                     aria-label="Back to conversations list"
                   >
                     &larr; Chats
@@ -2071,10 +2179,10 @@ function ChatsContent() {
                     <img
                       src={activePartner.photos[0].photoUrl}
                       alt={activePartner.displayName}
-                      className="w-10 h-10 rounded-[8px] object-cover border border-edge shrink-0"
+                      className="w-11 h-11 rounded-[8px] object-cover border border-edge shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-[8px] bg-iron border border-edge text-chalk flex items-center justify-center font-semibold text-sm shrink-0">
+                    <div className="w-11 h-11 rounded-[8px] bg-iron border border-edge text-chalk flex items-center justify-center font-semibold text-sm shrink-0">
                       {getInitials(activePartner.displayName)}
                     </div>
                   )}
@@ -2084,7 +2192,7 @@ function ChatsContent() {
                       <button
                         type="button"
                         onClick={() => setActiveModal('profile')}
-                        className="text-left text-base font-semibold text-chalk hover:text-iris truncate transition-colors"
+                        className="text-left text-base font-semibold text-chalk hover:text-iris truncate transition-colors focus-visible:outline-2 focus-visible:outline-iris rounded-[4px]"
                       >
                         {formatCandidateHeading(
                           activePartner.displayName,
@@ -2118,7 +2226,7 @@ function ChatsContent() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-ash truncate">
+                    <p className="text-xs text-silver truncate">
                       {formatProgrammeLabel(activePartner.programmeFamily)}
                     </p>
                   </div>
@@ -2129,11 +2237,11 @@ function ChatsContent() {
                   <button
                     type="button"
                     onClick={() => setActiveModal('profile')}
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] border border-edge/80 bg-iron/70 text-silver hover:text-chalk hover:border-[#465261] transition-colors"
+                    className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-edge bg-iron text-silver hover:text-chalk hover:bg-slate transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                     aria-label="Inspect partner profile"
                     title="View Match Profile"
                   >
-                    <InfoIcon size={15} />
+                    <InfoIcon size={16} />
                   </button>
 
                   <Button
@@ -2141,20 +2249,23 @@ function ChatsContent() {
                     size="sm"
                     onClick={() => setActiveModal('call')}
                     disabled={isNonTerminalCallUiPhase(callUiPhase)}
-                    leftIcon={<PhoneIcon size={14} />}
+                    leftIcon={<PhoneIcon size={15} />}
+                    className="min-h-[44px]"
                     title="Audio Call (Requires Mutual Acceptance)"
                     data-testid="open-chat-call-btn"
                   >
                     <span className="hidden sm:inline">Call</span>
                   </Button>
 
-                  <div className="relative">
+                  <div ref={togetherDropdownRef} className="relative">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setTogetherHubOpen((prev) => !prev)}
-                      leftIcon={<GameIcon size={14} />}
-                      className="border border-edge bg-iron/80 text-chalk"
+                      aria-expanded={togetherHubOpen}
+                      aria-haspopup="menu"
+                      leftIcon={<GameIcon size={15} />}
+                      className="min-h-[44px] border border-edge bg-iron text-chalk hover:bg-slate"
                       title="Together Space"
                       data-testid="open-together-hub-btn"
                     >
@@ -2162,21 +2273,25 @@ function ChatsContent() {
                     </Button>
 
                     {togetherHubOpen && (
-                      <div className="absolute right-0 mt-2 w-60 rounded-[10px] border border-edge bg-coal shadow-2xl z-40 overflow-hidden divide-y divide-edge">
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2 w-64 rounded-[10px] border border-edge bg-coal z-40 overflow-hidden divide-y divide-edge"
+                      >
                         <button
                           type="button"
+                          role="menuitem"
                           onClick={() => {
                             setTogetherHubOpen(false);
                             setActiveModal('game');
                           }}
-                          className="w-full px-4 py-3 text-left hover:bg-iron transition-colors flex items-center gap-3"
+                          className="w-full px-4 py-3.5 min-h-[44px] text-left hover:bg-iron transition-colors flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-iris"
                         >
                           <GameIcon size={16} color="#E18A62" />
                           <div>
-                            <div className="text-xs font-semibold text-chalk">
+                            <div className="text-[13px] font-semibold text-chalk">
                               Word Games &amp; Trivia
                             </div>
-                            <div className="text-[11px] text-ash">
+                            <div className="text-xs text-silver">
                               Cooperative mini-games
                             </div>
                           </div>
@@ -2184,18 +2299,19 @@ function ChatsContent() {
 
                         <button
                           type="button"
+                          role="menuitem"
                           onClick={() => {
                             setTogetherHubOpen(false);
                             setActiveModal('date');
                           }}
-                          className="w-full px-4 py-3 text-left hover:bg-iron transition-colors flex items-center gap-3"
+                          className="w-full px-4 py-3.5 min-h-[44px] text-left hover:bg-iron transition-colors flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-iris"
                         >
                           <CalendarIcon size={16} color="#8580C4" />
                           <div>
-                            <div className="text-xs font-semibold text-chalk">
+                            <div className="text-[13px] font-semibold text-chalk">
                               Virtual Date
                             </div>
-                            <div className="text-[11px] text-ash">
+                            <div className="text-xs text-silver">
                               Scheduled coffee session
                             </div>
                           </div>
@@ -2203,18 +2319,19 @@ function ChatsContent() {
 
                         <button
                           type="button"
+                          role="menuitem"
                           onClick={() => {
                             setTogetherHubOpen(false);
                             setActiveModal('relationship');
                           }}
-                          className="w-full px-4 py-3 text-left hover:bg-iron transition-colors flex items-center gap-3"
+                          className="w-full px-4 py-3.5 min-h-[44px] text-left hover:bg-iron transition-colors flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-iris"
                         >
                           <HeartHandshakeIcon size={16} color="#8580C4" />
                           <div>
-                            <div className="text-xs font-semibold text-iris">
+                            <div className="text-[13px] font-semibold text-iris">
                               Relationship Mode
                             </div>
-                            <div className="text-[11px] text-ash">
+                            <div className="text-xs text-silver">
                               Mutual shared space
                             </div>
                           </div>
@@ -2226,7 +2343,7 @@ function ChatsContent() {
                   <button
                     type="button"
                     onClick={() => setActiveModal('unmatch')}
-                    className="inline-flex items-center justify-center px-2.5 h-9 rounded-[6px] border border-edge/80 bg-iron/60 text-xs font-medium text-silver hover:text-chalk hover:border-[#465261] transition-colors"
+                    className="inline-flex items-center justify-center px-2.5 sm:px-3 min-h-[44px] rounded-[8px] border border-edge bg-iron text-xs sm:text-[13px] font-medium text-silver hover:text-chalk hover:bg-slate transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                     aria-label="Unmatch"
                     title="Unmatch without blocking"
                     data-testid="open-chat-unmatch-btn"
@@ -2237,29 +2354,29 @@ function ChatsContent() {
                   <button
                     type="button"
                     onClick={() => openReportDialog(null)}
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] border border-edge/80 bg-iron/60 text-ash hover:text-warning hover:border-warning/50 transition-colors"
+                    className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-edge bg-iron text-silver hover:text-warning hover:border-warning/50 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                     aria-label="Report conversation"
                     title="Report Conversation"
                   >
-                    <FlagIcon size={14} />
+                    <FlagIcon size={15} />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setActiveModal('block')}
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-[6px] border border-edge/80 bg-iron/60 text-ash hover:text-danger hover:border-danger/50 transition-colors"
+                    className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-edge bg-iron text-silver hover:text-danger hover:border-danger/50 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                     aria-label="Block user"
                     title="Block User"
                   >
-                    <ShieldIcon size={14} />
+                    <ShieldIcon size={15} />
                   </button>
                 </div>
               </div>
 
               {/* Privacy Notice & Realtime Status Strip */}
-              <div className="px-4 sm:px-6 py-2 bg-iron/50 border-b border-edge/70 text-[11px] text-silver flex flex-wrap items-center justify-between gap-2">
+              <div className="px-4 sm:px-6 py-2 bg-iron/50 border-b border-edge/70 text-xs text-silver flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <LockIcon size={12} color="#8580C4" />
+                  <LockIcon size={13} color="#8580C4" />
                   <span>
                     Mutual Match Active &middot; No default call recording, ad targeting, or forced read receipts.
                   </span>
@@ -2268,7 +2385,7 @@ function ChatsContent() {
                   <span
                     data-testid="realtime-status-pill"
                     role="status"
-                    className={`px-2 py-0.5 rounded-[4px] border text-[10px] font-medium ${
+                    className={`px-2.5 py-0.5 rounded-[4px] border text-xs font-medium ${
                       realtimeStatus === 'offline'
                         ? 'bg-[#2E1417] border-danger/50 text-danger'
                         : 'bg-stage border-edge text-silver'
@@ -2347,23 +2464,26 @@ function ChatsContent() {
                   ) : messages.length === 0 ? (
                     <div
                       data-testid="new-conversation-threshold"
-                      className="my-auto rounded-[12px] border border-edge bg-coal/90 p-5 sm:p-6 flex flex-col gap-4"
+                      className="my-auto rounded-[12px] border border-edge bg-coal p-6 flex flex-col gap-4"
                     >
-                      <div className="flex items-start justify-between gap-3 pb-3 border-b border-edge/80">
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-iris">
-                            <SparklesIcon size={12} />
-                            <span>Mutual Match Established</span>
-                          </span>
-                          <h2 className="text-lg font-semibold text-chalk mt-1">
-                            Begin chatting with {activePartner.displayName}
-                          </h2>
-                          <p className="text-xs text-silver mt-0.5">
-                            {formatProgrammeLabel(activePartner.programmeFamily)}
-                            {activePartner.currentTerm
-                              ? ` · ${activePartner.currentTerm}`
-                              : ''}
-                          </p>
+                      <div className="flex items-start justify-between gap-3 pb-3 border-b border-edge">
+                        <div className="flex items-start gap-3">
+                          <ThresholdMark variant="aligned" size="sm" />
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-iris">
+                              <SparklesIcon size={13} />
+                              <span>Mutual match established</span>
+                            </span>
+                            <h2 className="text-lg font-semibold text-chalk mt-0.5">
+                              Begin chatting with {activePartner.displayName}
+                            </h2>
+                            <p className="text-xs text-silver mt-0.5">
+                              {formatProgrammeLabel(activePartner.programmeFamily)}
+                              {activePartner.currentTerm
+                                ? ` · ${activePartner.currentTerm}`
+                                : ''}
+                            </p>
+                          </div>
                         </div>
                         <Badge variant="verified" size="sm">
                           Verified
@@ -2371,18 +2491,18 @@ function ChatsContent() {
                       </div>
 
                       {activePartner.bio?.trim() && (
-                        <p className="text-xs text-silver leading-relaxed border-l-2 border-edge pl-3">
+                        <p className="text-sm text-silver leading-relaxed rounded-[8px] bg-iron border border-edge px-4 py-3">
                           {activePartner.bio}
                         </p>
                       )}
 
                       {activePartner.interests &&
                         activePartner.interests.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap gap-2">
                             {activePartner.interests.slice(0, 5).map((item) => (
                               <span
                                 key={item}
-                                className="px-2 py-0.5 rounded-[4px] bg-iron border border-edge text-[11px] text-silver"
+                                className="px-2.5 py-1 rounded-[6px] bg-iron border border-edge text-xs text-silver"
                               >
                                 {item}
                               </span>
@@ -2391,7 +2511,7 @@ function ChatsContent() {
                         )}
 
                       <div className="flex flex-col gap-2 pt-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ash">
+                        <span className="text-[13px] font-medium text-silver">
                           Draft an opening note (never auto-sent)
                         </span>
                         <div className="flex flex-col gap-2">
@@ -2405,8 +2525,9 @@ function ChatsContent() {
                                   activeConversation.conversationId,
                                   starter,
                                 );
+                                setTimeout(() => composerTextareaRef.current?.focus(), 0);
                               }}
-                              className="text-left px-3.5 py-2.5 rounded-[8px] bg-iron/80 border border-edge hover:border-iris/60 text-xs text-chalk transition-colors"
+                              className="text-left px-4 py-3 min-h-[44px] rounded-[8px] bg-iron border border-edge hover:border-iris text-[13px] text-chalk transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                             >
                               &ldquo;{starter}&rdquo;
                             </button>
@@ -2424,7 +2545,11 @@ function ChatsContent() {
                         m.createdAtIso || m.createdAt,
                       );
                       const showDateSeparator = idx === 0 || prevDay !== currDay;
-                      const grouped = !showDateSeparator && shouldGroupWithPrevious(prev, m);
+                      const showUnreadDivider = firstUnreadMessageId === m.id;
+                      const grouped =
+                        !showDateSeparator &&
+                        !showUnreadDivider &&
+                        shouldGroupWithPrevious(prev, m);
                       const isVoice = m.messageType === 'voice_note';
 
                       return (
@@ -2432,13 +2557,26 @@ function ChatsContent() {
                           {showDateSeparator && (
                             <div
                               data-testid="date-separator"
-                              className="flex items-center justify-center my-2"
+                              className="flex items-center justify-center my-2.5"
                             >
-                              <span className="px-2.5 py-0.5 rounded-[4px] bg-stage border border-edge text-[10px] font-semibold uppercase tracking-[0.12em] text-ash">
+                              <span className="px-3 py-1 rounded-[4px] bg-stage border border-edge text-xs font-medium text-silver">
                                 {getMessageDateSeparatorLabel(
                                   m.createdAtIso || m.createdAt,
                                 )}
                               </span>
+                            </div>
+                          )}
+
+                          {showUnreadDivider && (
+                            <div
+                              data-testid="unread-divider"
+                              className="flex items-center gap-3 my-2"
+                            >
+                              <div className="h-px flex-1 bg-iris/40" />
+                              <span className="text-xs font-medium text-iris shrink-0">
+                                New messages
+                              </span>
+                              <div className="h-px flex-1 bg-iris/40" />
                             </div>
                           )}
 
@@ -2457,17 +2595,17 @@ function ChatsContent() {
                                   onClick={() => openReportDialog(m.id)}
                                   aria-label={`Report ${isVoice ? 'voice note' : 'message'}`}
                                   title={`Report this ${isVoice ? 'voice note' : 'message'}`}
-                                  className="order-2 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1 rounded-[4px] text-ash hover:text-warning transition-opacity"
+                                  className="order-2 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-2 rounded-[6px] text-ash hover:text-warning transition-opacity focus-visible:outline-2 focus-visible:outline-iris"
                                 >
-                                  <FlagIcon size={12} />
+                                  <FlagIcon size={13} />
                                 </button>
                               )}
 
                               <div
-                                className={`px-3.5 sm:px-4 py-2.5 text-sm leading-relaxed ${
+                                className={`px-4 py-2.5 text-[15px] leading-relaxed ${
                                   m.isOwn
-                                    ? 'bg-iris text-[#0B0D10] font-medium rounded-[10px] rounded-br-[2px]'
-                                    : 'bg-iron border border-edge text-chalk rounded-[10px] rounded-bl-[2px]'
+                                    ? 'smn-bubble-own rounded-[12px] rounded-br-[4px]'
+                                    : 'bg-iron border border-edge text-chalk rounded-[12px] rounded-bl-[4px]'
                                 } ${
                                   m.localStatus === 'failed'
                                     ? 'ring-1 ring-danger/80'
@@ -2495,7 +2633,7 @@ function ChatsContent() {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 mt-1 text-[10px] text-ash font-mono">
+                            <div className="flex items-center gap-2 mt-1 text-xs text-ash font-mono">
                               <span>{m.createdAt}</span>
                               {m.isOwn && (
                                 <span data-testid={`msg-status-${m.id}`}>
@@ -2509,14 +2647,14 @@ function ChatsContent() {
                                 </span>
                               )}
                               {m.localStatus === 'failed' && (
-                                <span className="inline-flex items-center gap-2 font-ui">
+                                <span className="inline-flex items-center gap-2.5 font-ui">
                                   <button
                                     type="button"
                                     onClick={() => handleRetryFailedMessage(m)}
                                     data-testid={`retry-msg-${m.id}`}
                                     className="text-iris hover:underline font-semibold inline-flex items-center gap-1"
                                   >
-                                    <RefreshIcon size={11} />
+                                    <RefreshIcon size={12} />
                                     Retry
                                   </button>
                                   <button
@@ -2526,7 +2664,7 @@ function ChatsContent() {
                                         m.clientAssignedUuid,
                                       )
                                     }
-                                    className="text-ash hover:text-chalk"
+                                    className="text-silver hover:text-chalk"
                                   >
                                     Discard
                                   </button>
@@ -2543,13 +2681,13 @@ function ChatsContent() {
                     <div
                       role="alert"
                       data-testid="thread-error-banner"
-                      className="mt-2 px-3.5 py-2.5 rounded-[8px] bg-[#2E1417] border border-danger/50 text-xs text-danger flex items-center justify-between gap-2"
+                      className="mt-2 px-4 py-3 rounded-[8px] bg-[#2E1417] border border-danger/50 text-xs text-danger flex items-center justify-between gap-2"
                     >
                       <span>{threadError}</span>
                       <button
                         type="button"
                         onClick={() => setThreadError(null)}
-                        className="text-[11px] underline shrink-0"
+                        className="text-xs underline shrink-0"
                       >
                         Dismiss
                       </button>
@@ -2561,7 +2699,7 @@ function ChatsContent() {
               </div>
 
               {hasUnreadBelow && (
-                <div className="px-4 py-1.5 bg-stage/90 border-t border-edge flex justify-center">
+                <div className="px-4 py-2 bg-stage/90 border-t border-edge flex justify-center">
                   <button
                     type="button"
                     onClick={() => {
@@ -2571,10 +2709,11 @@ function ChatsContent() {
                         el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
                       }
                       setHasUnreadBelow(false);
+                      setFirstUnreadMessageId(null);
                     }}
-                    className="px-3 py-1 rounded-[6px] bg-iron border border-iris/50 text-xs text-chalk hover:bg-coal"
+                    className="px-4 py-2 min-h-[36px] rounded-[6px] bg-iron border border-iris/50 text-xs font-medium text-chalk hover:bg-slate transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                   >
-                    Jump to latest messages
+                    New messages &darr;
                   </button>
                 </div>
               )}
@@ -2695,16 +2834,16 @@ function ChatsContent() {
                 </div>
               )}
 
-              {/* Message Composer (accessible multiline input, mobile safe-area friendly) */}
+              {/* Message Composer (auto-expanding multiline input, unblocked optimistic send) */}
               <form
                 onSubmit={handleSend}
-                className="px-3 sm:px-5 py-3 border-t border-edge bg-stage/95 flex items-end gap-2 sm:gap-3"
+                className="px-3.5 sm:px-5 py-3 border-t border-edge bg-stage/95 flex items-end gap-2.5 sm:gap-3"
               >
                 <button
                   type="button"
                   onClick={beginVoiceRecorderPrompt}
                   disabled={voiceStage !== 'idle'}
-                  className="w-10 h-10 rounded-[8px] bg-iron border border-edge text-silver hover:text-chalk hover:border-[#465261] disabled:opacity-45 flex items-center justify-center shrink-0 transition-colors"
+                  className="w-11 h-11 rounded-[8px] bg-iron border border-edge text-silver hover:text-chalk hover:bg-slate disabled:opacity-45 flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                   title="Record Voice Note (60-second limit)"
                   aria-label="Voice note"
                   data-testid="open-voice-note-btn"
@@ -2714,6 +2853,7 @@ function ChatsContent() {
 
                 <div className="flex-1 min-w-0 relative">
                   <textarea
+                    ref={composerTextareaRef}
                     rows={1}
                     value={draftText}
                     onChange={(e) => {
@@ -2730,25 +2870,29 @@ function ChatsContent() {
                     placeholder={`Message ${activePartner.displayName}...`}
                     maxLength={MAX_TEXT_MESSAGE_LENGTH}
                     aria-label={`Message ${activePartner.displayName}`}
-                    className="w-full min-h-[40px] max-h-[112px] py-2 pl-3 sm:pl-3.5 pr-3 sm:pr-16 rounded-[8px] bg-stage border border-edge text-[13px] sm:text-sm text-chalk placeholder:text-ash placeholder:truncate focus:outline-none focus:border-iris transition-colors resize-none leading-snug"
+                    className="w-full min-h-[44px] max-h-[128px] py-2.5 pl-3.5 pr-3.5 sm:pr-20 rounded-[8px] bg-stage border border-edge text-sm text-chalk placeholder:text-silver/60 placeholder:truncate focus-visible:outline-2 focus-visible:outline-iris focus:border-iris transition-colors resize-none leading-snug"
                   />
-                  <span
-                    className={`hidden sm:inline absolute right-3 bottom-2.5 text-[10px] font-mono ${
-                      draftText.length > 900 ? 'text-danger' : 'text-ash'
-                    }`}
-                  >
-                    {draftText.length}/{MAX_TEXT_MESSAGE_LENGTH}
-                  </span>
+                  {draftText.length >= 800 && (
+                    <span
+                      className={`hidden sm:inline absolute right-3 bottom-2.5 text-xs font-mono tabular-nums ${
+                        draftText.length >= MAX_TEXT_MESSAGE_LENGTH - 50
+                          ? 'text-danger'
+                          : 'text-silver'
+                      }`}
+                    >
+                      {draftText.length}/{MAX_TEXT_MESSAGE_LENGTH}
+                    </span>
+                  )}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={!draftText.trim() || sendingText}
-                  className="h-10 px-3.5 sm:px-4 rounded-[8px] bg-iris text-[#0B0D10] hover:bg-[#9894D1] disabled:opacity-45 disabled:cursor-not-allowed font-semibold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                  disabled={!draftText.trim()}
+                  className="h-11 px-4 rounded-[8px] bg-iris text-[#0B0D10] hover:bg-[#9894D1] disabled:opacity-45 disabled:cursor-not-allowed font-semibold text-[13px] inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
                   aria-label="Send message"
                 >
                   <SendIcon size={15} />
-                  <span>{sendingText ? 'Sending' : 'Send'}</span>
+                  <span>Send</span>
                 </button>
               </form>
             </section>
@@ -2960,7 +3104,7 @@ function ChatsContent() {
           {REPORT_CATEGORY_OPTIONS.map((opt) => (
             <label
               key={opt.value}
-              className={`flex items-start gap-3 px-3.5 py-2.5 rounded-[8px] border cursor-pointer text-xs ${
+              className={`flex items-start gap-3 px-4 py-3 min-h-[44px] rounded-[8px] border cursor-pointer text-sm ${
                 reportCategory === opt.value
                   ? 'border-iris bg-iris/[0.12] text-chalk'
                   : 'border-edge bg-iron text-silver hover:border-[#465261]'
@@ -2971,11 +3115,11 @@ function ChatsContent() {
                 name="chatReportCategory"
                 checked={reportCategory === opt.value}
                 onChange={() => setReportCategory(opt.value)}
-                className="accent-iris mt-0.5"
+                className="accent-iris mt-1"
               />
               <div>
                 <div className="font-medium text-chalk">{opt.label}</div>
-                <div className="text-[11px] text-ash">{opt.description}</div>
+                <div className="text-xs text-silver">{opt.description}</div>
               </div>
             </label>
           ))}
@@ -2986,7 +3130,7 @@ function ChatsContent() {
             onChange={(e) => setReportNotes(e.target.value)}
             maxLength={1000}
             placeholder="Additional context (optional)..."
-            className="w-full p-3 rounded-[8px] bg-stage border border-edge text-xs text-chalk placeholder:text-ash focus:outline-none focus:border-iris resize-none mt-1"
+            className="w-full p-3.5 rounded-[8px] bg-stage border border-edge text-sm text-chalk placeholder:text-silver/60 focus-visible:outline-2 focus-visible:outline-iris focus:border-iris resize-none mt-1"
           />
         </div>
       </Dialog>

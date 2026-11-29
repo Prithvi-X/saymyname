@@ -124,38 +124,36 @@ export const VoiceNotePlayer: React.FC<VoiceNotePlayerProps> = ({
   return (
     <div
       data-testid="voice-note-player"
-      className={`flex flex-col gap-1.5 min-w-[210px] sm:min-w-[248px] ${
-        isOwn ? 'text-[#0B0D10]' : 'text-chalk'
-      }`}
+      className="flex flex-col gap-1.5 min-w-[210px] sm:min-w-[248px] text-chalk"
     >
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={togglePlay}
           disabled={unavailable || loadingUrl}
           aria-label={playing ? 'Pause voice note' : 'Play voice note'}
-          className={`w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 ${
+          className={`w-11 h-11 rounded-[8px] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-iris ${
             isOwn
-              ? 'bg-[#0B0D10]/15 hover:bg-[#0B0D10]/25 text-[#0B0D10] focus-visible:outline-[#0B0D10]'
-              : 'bg-stage border border-edge hover:border-iris text-chalk focus-visible:outline-iris'
+              ? 'bg-iris/20 border border-iris/40 hover:bg-iris/30 text-chalk'
+              : 'bg-stage border border-edge hover:border-iris text-chalk'
           } disabled:opacity-45`}
         >
           {loadingUrl ? (
             <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
           ) : playing ? (
-            <PauseIcon size={14} />
+            <PauseIcon size={15} />
           ) : (
-            <PlayIcon size={14} />
+            <PlayIcon size={15} />
           )}
         </button>
 
         <div className="flex-1 min-w-0 flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-medium">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium">
             <span className="inline-flex items-center gap-1">
               <MicIcon size={12} />
               <span>Voice Note</span>
             </span>
-            <span className="font-mono text-[10px]">
+            <span className="font-mono text-xs text-silver tabular-nums">
               {playing || currentTime > 0
                 ? `${formatVoiceDuration(currentTime)} / ${formatVoiceDuration(resolvedDuration)}`
                 : formatVoiceDuration(resolvedDuration)}
@@ -179,8 +177,8 @@ export const VoiceNotePlayer: React.FC<VoiceNotePlayerProps> = ({
                 audioRef.current.currentTime = nextSec;
               }
             }}
-            className="w-full h-1.5 cursor-pointer accent-current"
-            style={{ accentColor: isOwn ? '#0B0D10' : '#8580C4' }}
+            className="w-full h-2 cursor-pointer accent-current"
+            style={{ accentColor: '#8580C4' }}
           />
           <div className="sr-only">{progressPct}% played</div>
         </div>
@@ -189,9 +187,7 @@ export const VoiceNotePlayer: React.FC<VoiceNotePlayerProps> = ({
       {errorText && (
         <span
           role="status"
-          className={`text-[11px] ${
-            isOwn ? 'text-[#4B1118]' : 'text-danger'
-          }`}
+          className="text-xs text-[#F6B0B0]"
         >
           {errorText}
         </span>

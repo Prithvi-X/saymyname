@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
+  applyMessageToConversationsList,
   extractSafeUrlsAndSegments,
   filterConversationsByQuery,
   formatVoiceDuration,
@@ -167,5 +168,71 @@ describe('Chats State, Deduplication, Privacy & Audio Helpers (Phase 3.5)', () =
     const c = makeMsg({ id: 'c', isOwn: false, createdAtIso: '2026-11-26T01:03:00Z' });
     assert.equal(shouldGroupWithPrevious(a, b), true);
     assert.equal(shouldGroupWithPrevious(b, c), false);
+  });
+
+  test('applyMessageToConversationsList updates preview, sequence, unread count, and re-sorts locally', () => {
+    const convs: ConversationListItem[] = [
+      {
+        conversationId: 'c1',
+        matchId: 'm1',
+        matchedAt: '2026-11-25T10:00:00Z',
+        lastMessageAt: '2026-11-26T00:00:00Z',
+        lastMessage: null,
+        unreadCount: 2,
+        latestSequenceNo: 1,
+        ownLastReadSeq: 0,
+        profile: {
+          profileId: 'p1',
+          displayName: 'Ananya',
+          age: 20,
+          ageVisible: true,
+          programmeFamily: ProgrammeFamily.DATA_SCIENCE_APPLICATIONS,
+          bio: '',
+          photos: [],
+          interests: [],
+          promptAnswers: [],
+        },
+      },
+      {
+        conversationId: 'c2',
+        matchId: 'm2',
+        matchedAt: '2026-11-25T10:00:00Z',
+        lastMessageAt: '2026-11-26T02:00:00Z',
+        lastMessage: null,
+        unreadCount: 0,
+        latestSequenceNo: 1,
+        ownLastReadSeq: 1,
+        profile: {
+          profileId: 'p2',
+          displayName: 'Rohan',
+          age: 21,
+          ageVisible: true,
+          programmeFamily: ProgrammeFamily.ELECTRONIC_SYSTEMS,
+          bio: '',
+          photos: [],
+          interests: [],
+          promptAnswers: [],
+        },
+      },
+    ];
+
+    const updated = applyMessageToConversationsList(
+      convs,
+      'c1',
+      makeMsg({
+        id: 'm-new',
+        conversationId: 'c1',
+        sequenceNo: 2,
+        text: 'Latest reply',
+        isOwn: true,
+        createdAtIso: '2026-11-26T05:00:00Z',
+      }),
+      { clearUnread: true },
+    );
+
+    assert.equal(updated[0].conversationId, 'c1');
+    assert.equal(updated[0].unreadCount, 0);
+    assert.equal(updated[0].latestSequenceNo, 2);
+    assert.equal(updated[0].lastMessage?.previewText, 'Latest reply');
   });
 });

@@ -366,34 +366,43 @@ export class MessagingService {
     }, 0);
 
     const now = new Date();
+    const deliveryUpdates: Promise<unknown>[] = [];
     if (typeof prismaAny.message?.updateMany === 'function') {
-      await prismaAny.message
-        .updateMany({
-          where: {
-            conversationId,
-            senderAccountId: { not: accountId },
-            sequenceNo: { lte: BigInt(maxSeq) },
-            deliveryState: 'sent',
-          },
-          data: {
-            deliveryState: 'delivered',
-            deliveredAt: now,
-          },
-        })
-        .catch(() => null);
+      deliveryUpdates.push(
+        prismaAny.message
+          .updateMany({
+            where: {
+              conversationId,
+              senderAccountId: { not: accountId },
+              sequenceNo: { lte: BigInt(maxSeq) },
+              deliveryState: 'sent',
+            },
+            data: {
+              deliveryState: 'delivered',
+              deliveredAt: now,
+            },
+          })
+          .catch(() => null),
+      );
     }
 
     if (typeof prismaAny.conversationMember?.updateMany === 'function') {
-      await prismaAny.conversationMember
-        .updateMany({
-          where: {
-            conversationId,
-            accountId,
-            lastDeliveredSeq: { lt: BigInt(maxSeq) },
-          },
-          data: { lastDeliveredSeq: BigInt(maxSeq) },
-        })
-        .catch(() => null);
+      deliveryUpdates.push(
+        prismaAny.conversationMember
+          .updateMany({
+            where: {
+              conversationId,
+              accountId,
+              lastDeliveredSeq: { lt: BigInt(maxSeq) },
+            },
+            data: { lastDeliveredSeq: BigInt(maxSeq) },
+          })
+          .catch(() => null),
+      );
+    }
+
+    if (deliveryUpdates.length > 0) {
+      await Promise.all(deliveryUpdates);
     }
 
     for (const r of incomingSent) {
@@ -514,13 +523,55 @@ export class MessagingService {
         }
       }
 
+      const unreadCountByConvId = new Map<string, number>();
+      let batchedUnreadLoaded = false;
+      const validConvIds = eligibleEntries
+        .map((e) => e.conversation.id)
+        .filter((id): id is string => typeof id === 'string' && UUID_PATTERN.test(id));
+
+      if (
+        validConvIds.length > 0 &&
+        UUID_PATTERN.test(accountId) &&
+        typeof prismaAny.$queryRawUnsafe === 'function'
+      ) {
+        try {
+          const unreadRows = await prismaAny.$queryRawUnsafe(
+            `
+            SELECT m.conversation_id AS "conversationId", COUNT(*)::int AS "unreadCount"
+            FROM messaging.messages m
+            INNER JOIN messaging.conversation_members cm
+              ON cm.conversation_id = m.conversation_id AND cm.account_id = $1::uuid
+            WHERE m.conversation_id = ANY($2::uuid[])
+              AND m.sender_account_id <> $1::uuid
+              AND m.sequence_no > cm.last_read_seq
+            GROUP BY m.conversation_id
+            `,
+            accountId,
+            validConvIds,
+          );
+          if (Array.isArray(unreadRows)) {
+            for (const row of unreadRows) {
+              if (row?.conversationId) {
+                unreadCountByConvId.set(
+                  String(row.conversationId),
+                  Number(row.unreadCount || 0),
+                );
+              }
+            }
+            batchedUnreadLoaded = true;
+          }
+        } catch {
+          batchedUnreadLoaded = false;
+        }
+      }
+
       const summaries = await Promise.all(
         eligibleEntries.map(async (entry) => {
           const { member, conversation, match, partnerAccountId, lastMsg } = entry;
           const ownLastReadSeq = Number(member.lastReadSeq ?? 0);
-          let unreadCount = 0;
+          let unreadCount = unreadCountByConvId.get(conversation.id) ?? 0;
 
-          if (typeof prismaAny.message?.count === 'function') {
+          if (!batchedUnreadLoaded && typeof prismaAny.message?.count === 'function') {
             unreadCount = await prismaAny.message
               .count({
                 where: {
@@ -626,33 +677,52 @@ export class MessagingService {
 
     let orderedRows: any[] = [];
     let hasOlder = false;
+    let resolvedMember: any = null;
+    const memPromise: Promise<any> =
+      typeof prismaAny.conversationMember?.findUnique === 'function'
+        ? prismaAny.conversationMember
+            .findUnique({
+              where: {
+                conversationId_accountId: { conversationId, accountId },
+              },
+              select: { lastReadSeq: true },
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
 
     if (hasAfterSeq) {
       const afterVal = BigInt(Math.max(0, Math.floor(Number(query.afterSeq))));
-      const rows = await prismaAny.message.findMany({
-        where: {
-          conversationId,
-          sequenceNo: { gt: afterVal },
-        },
-        include: { media: true },
-        orderBy: { sequenceNo: 'asc' },
-        take: limit,
-      });
+      const [rows, mem] = await Promise.all([
+        prismaAny.message.findMany({
+          where: {
+            conversationId,
+            sequenceNo: { gt: afterVal },
+          },
+          include: { media: true },
+          orderBy: { sequenceNo: 'asc' },
+          take: limit,
+        }),
+        memPromise,
+      ]);
       orderedRows = rows || [];
       hasOlder = false;
+      resolvedMember = mem;
     } else {
       const beforeVal = hasBeforeSeq
         ? BigInt(Math.max(1, Math.floor(Number(query.beforeSeq))))
         : undefined;
-      const descRows = await prismaAny.message.findMany({
-        where: {
-          conversationId,
-          ...(beforeVal !== undefined ? { sequenceNo: { lt: beforeVal } } : {}),
-        },
-        include: { media: true },
-        orderBy: { sequenceNo: 'desc' },
-        take: limit + 1,
-      });
+      const [descRows, mem] = await Promise.all([
+        prismaAny.message.findMany({
+          where: {
+            conversationId,
+            ...(beforeVal !== undefined ? { sequenceNo: { lt: beforeVal } } : {}),
+          },
+          include: { media: true },
+          orderBy: { sequenceNo: 'desc' },
+          take: limit + 1,
+        }),
+        memPromise,
+      ]);
 
       const raw = descRows || [];
       // Compatibility with unit mocks whose findMany ignores orderBy/desc
@@ -661,6 +731,7 @@ export class MessagingService {
       );
       hasOlder = sortedDesc.length > limit;
       orderedRows = sortedDesc.slice(0, limit).reverse();
+      resolvedMember = mem;
     }
 
     await this.markIncomingDeliveredAndNotify(
@@ -674,21 +745,15 @@ export class MessagingService {
       orderedRows.map((m) => this.toSanitizedMessageDto(m, accountId)),
     );
 
-    let ownLastReadSeq = 0;
-    if (typeof prismaAny.conversationMember?.findUnique === 'function') {
-      const mem = await prismaAny.conversationMember
-        .findUnique({
-          where: {
-            conversationId_accountId: { conversationId, accountId },
-          },
-          select: { lastReadSeq: true },
-        })
-        .catch(() => null);
-      ownLastReadSeq = Number(mem?.lastReadSeq ?? 0);
-    }
+    const ownLastReadSeq = Number(resolvedMember?.lastReadSeq ?? 0);
+
+    // Avoid an extra round-trip when the fetched slice already terminates at the latest message
+    const fetchedIncludesTip =
+      (!hasAfterSeq && !hasBeforeSeq) ||
+      (hasAfterSeq && orderedRows.length > 0 && orderedRows.length < limit);
 
     const latestRow =
-      typeof prismaAny.message?.findFirst === 'function'
+      !fetchedIncludesTip && typeof prismaAny.message?.findFirst === 'function'
         ? await prismaAny.message
             .findFirst({
               where: { conversationId },

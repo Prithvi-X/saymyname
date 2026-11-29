@@ -66,7 +66,7 @@ export function AudioCallOverlay({
       aria-label="Audio call controls"
       data-testid="audio-call-banner"
       data-call-phase={phase}
-      className="mx-3 sm:mx-6 mt-3 rounded-[12px] border border-edge bg-coal/95 shadow-xl px-4 py-3.5"
+      className="mx-3 sm:mx-6 mt-3 rounded-[10px] border border-edge bg-iron px-4 py-3.5"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         {/* Partner identity + audio status */}
@@ -75,10 +75,10 @@ export function AudioCallOverlay({
             <img
               src={partnerAvatarUrl}
               alt={partnerName}
-              className="w-10 h-10 rounded-full object-cover border border-edge shrink-0"
+              className="w-11 h-11 rounded-[8px] object-cover border border-edge shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-steel border border-edge flex items-center justify-center text-xs font-semibold text-chalk shrink-0">
+            <div className="w-11 h-11 rounded-[8px] bg-slate border border-edge flex items-center justify-center text-sm font-semibold text-chalk shrink-0">
               {partnerInitials}
             </div>
           )}
@@ -86,9 +86,9 @@ export function AudioCallOverlay({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] border text-[11px] font-semibold uppercase tracking-wide ${badgeStyles}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] border text-xs font-medium ${badgeStyles}`}
               >
-                <PhoneIcon size={11} />
+                <PhoneIcon size={12} />
                 {copy.badge}
               </span>
               {(phase === 'connected' || phase === 'muted') && (
@@ -99,8 +99,8 @@ export function AudioCallOverlay({
                   {formatCallDuration(elapsedSeconds)}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 text-[11px] text-ash">
-                <LockIcon size={11} color="#8580C4" />
+              <span className="inline-flex items-center gap-1 text-xs text-silver">
+                <LockIcon size={12} color="#8580C4" />
                 Audio-only · No recording
               </span>
             </div>

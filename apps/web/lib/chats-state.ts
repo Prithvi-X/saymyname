@@ -1,4 +1,4 @@
-import { formatRelativeDayLabel } from '@saymyname/validation';
+import { formatRelativeDayLabel, MAX_TEXT_MESSAGE_LENGTH } from '@saymyname/validation';
 import type { ChatMessage, ConversationListItem } from './api';
 
 export interface TextLinkSegment {
@@ -198,13 +198,60 @@ export function readConversationDraft(conversationId: string): string {
   }
 }
 
+export function applyMessageToConversationsList(
+  items: ConversationListItem[],
+  conversationId: string,
+  message: ChatMessage,
+  options: { incrementUnread?: boolean; clearUnread?: boolean } = {},
+): ConversationListItem[] {
+  let matched = false;
+  const previewText =
+    message.messageType === 'voice_note'
+      ? `Voice note (${Math.max(1, Number(message.durationSeconds || 1))}s)`
+      : message.text || '';
+  const createdAtIso = message.createdAtIso || new Date().toISOString();
+
+  const updated = items.map((item) => {
+    if (item.conversationId !== conversationId) return item;
+    matched = true;
+    const nextUnread = options.clearUnread
+      ? 0
+      : options.incrementUnread && !message.isOwn
+        ? (item.unreadCount || 0) + 1
+        : item.unreadCount || 0;
+    return {
+      ...item,
+      lastMessageAt: createdAtIso,
+      latestSequenceNo: Math.max(
+        Number(item.latestSequenceNo || 0),
+        Number(message.sequenceNo || 0),
+      ),
+      unreadCount: nextUnread,
+      lastMessage: {
+        id: message.id,
+        sequenceNo: Number(message.sequenceNo || 0),
+        messageType: message.messageType,
+        bodyText: previewText,
+        previewText,
+        isOwn: message.isOwn,
+        createdAt: createdAtIso,
+      },
+    };
+  });
+
+  return matched ? sortConversationsDeterministically(updated) : items;
+}
+
 export function saveConversationDraft(conversationId: string, text: string): void {
   if (typeof window === 'undefined' || !conversationId) return;
   try {
     if (!text) {
       window.localStorage.removeItem(`${DRAFT_PREFIX}${conversationId}`);
     } else {
-      window.localStorage.setItem(`${DRAFT_PREFIX}${conversationId}`, text.slice(0, 1000));
+      window.localStorage.setItem(
+        `${DRAFT_PREFIX}${conversationId}`,
+        text.slice(0, MAX_TEXT_MESSAGE_LENGTH),
+      );
     }
   } catch {
     // Ignore storage quota issues cleanly

@@ -1587,4 +1587,62 @@ describe('Phase 3.5: Chats, Realtime WebSockets, Voice Notes & Privacy', () => {
       await h.cleanup();
     }
   });
+
+  test('getConversations batches unread counts via single query and getMessageHistory skips redundant tip lookup', async () => {
+    const h = createPhase35Harness();
+    try {
+      const uA = h.seedUser(1, 'Ananya');
+      const uB = h.seedUser(2, 'Rohan');
+      const uC = h.seedUser(3, 'Kabir');
+
+      await h.dating.sendLike(uA.accountId, { targetProfileId: uB.profileId });
+      const mAB = await h.dating.sendLike(uB.accountId, { targetProfileId: uA.profileId });
+
+      await h.dating.sendLike(uA.accountId, { targetProfileId: uC.profileId });
+      const mAC = await h.dating.sendLike(uC.accountId, { targetProfileId: uA.profileId });
+
+      await h.messaging.sendMessage(uB.accountId, mAB.conversationId!, { bodyText: 'Hey 1' });
+      await h.messaging.sendMessage(uB.accountId, mAB.conversationId!, { bodyText: 'Hey 2' });
+      await h.messaging.sendMessage(uC.accountId, mAC.conversationId!, { bodyText: 'Yo 1' });
+
+      let rawCalls = 0;
+      let countCalls = 0;
+      const origCount = h.prisma.message.count;
+      h.prisma.message.count = async (...args: any[]) => {
+        countCalls++;
+        return origCount(...args);
+      };
+      (h.prisma as any).$queryRawUnsafe = async (_sql: string, accountId: string, convIds: string[]) => {
+        rawCalls++;
+        assert.strictEqual(accountId, uA.accountId);
+        assert.strictEqual(convIds.length, 2);
+        return [
+          { conversationId: mAB.conversationId!, unreadCount: 2 },
+          { conversationId: mAC.conversationId!, unreadCount: 1 },
+        ];
+      };
+
+      const convs = await h.messaging.getConversations(uA.accountId);
+      assert.strictEqual(rawCalls, 1);
+      assert.strictEqual(countCalls, 0);
+      assert.strictEqual(convs.find((c) => c.conversationId === mAB.conversationId!)?.unreadCount, 2);
+      assert.strictEqual(convs.find((c) => c.conversationId === mAC.conversationId!)?.unreadCount, 1);
+
+      let findFirstCalls = 0;
+      const origFindFirst = h.prisma.message.findFirst;
+      h.prisma.message.findFirst = async (...args: any[]) => {
+        findFirstCalls++;
+        return origFindFirst(...args);
+      };
+      const delta = await h.messaging.getMessageHistory(uA.accountId, mAB.conversationId!, {
+        afterSeq: 1,
+        limit: 50,
+      });
+      assert.strictEqual(delta.messages.length, 1);
+      assert.strictEqual(delta.latestSequenceNo, 2);
+      assert.strictEqual(findFirstCalls, 0);
+    } finally {
+      await h.cleanup();
+    }
+  });
 });
