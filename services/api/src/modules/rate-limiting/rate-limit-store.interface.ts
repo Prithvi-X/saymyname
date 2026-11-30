@@ -7,7 +7,8 @@ export interface RateLimitConsumeResult {
   retryAfterSec: number;
 }
 
-export interface RateLimitFailureCounterResult {
+export interface RateLimitFailureSlotResult {
+  allowed: boolean;
   count: number;
   resetEpochSec: number;
   retryAfterSec: number;
@@ -33,17 +34,14 @@ export interface RateLimitStore {
     nowMs?: number,
   ): Promise<RateLimitConsumeResult>;
 
-  getFailureCount(
+  tryAcquireFailureSlot(
     key: string,
+    limit: number,
     windowSec: number,
     nowMs?: number,
-  ): Promise<RateLimitFailureCounterResult>;
+  ): Promise<RateLimitFailureSlotResult>;
 
-  incrementFailure(
-    key: string,
-    windowSec: number,
-    nowMs?: number,
-  ): Promise<RateLimitFailureCounterResult>;
+  releaseFailureSlot(key: string): Promise<void>;
 
   resetKey(key: string): Promise<void>;
 

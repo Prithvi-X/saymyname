@@ -1,6 +1,6 @@
 import {
   RateLimitConsumeResult,
-  RateLimitFailureCounterResult,
+  RateLimitFailureSlotResult,
   RateLimitStore,
   RateLimitStoreHealth,
 } from '../rate-limit-store.interface';
@@ -58,53 +58,61 @@ export class MemoryRateLimitStore implements RateLimitStore {
     };
   }
 
-  async getFailureCount(
+  async tryAcquireFailureSlot(
     key: string,
+    limit: number,
     windowSec: number,
     nowMs: number = Date.now(),
-  ): Promise<RateLimitFailureCounterResult> {
-    const existing = this.buckets.get(key);
-    if (!existing || existing.expiresAtMs <= nowMs) {
-      if (existing) this.buckets.delete(key);
-      return {
-        count: 0,
-        resetEpochSec: Math.ceil((nowMs + Math.max(1, windowSec) * 1000) / 1000),
-        retryAfterSec: 0,
-      };
-    }
-
-    return {
-      count: existing.count,
-      resetEpochSec: Math.ceil(existing.expiresAtMs / 1000),
-      retryAfterSec: Math.max(1, Math.ceil((existing.expiresAtMs - nowMs) / 1000)),
-    };
-  }
-
-  async incrementFailure(
-    key: string,
-    windowSec: number,
-    nowMs: number = Date.now(),
-  ): Promise<RateLimitFailureCounterResult> {
+  ): Promise<RateLimitFailureSlotResult> {
     this.pruneIfNeeded(nowMs);
     const windowMs = Math.max(1, windowSec) * 1000;
     const existing = this.buckets.get(key);
 
     if (!existing || existing.expiresAtMs <= nowMs) {
+      if (limit <= 0) {
+        return {
+          allowed: false,
+          count: 0,
+          resetEpochSec: Math.ceil((nowMs + windowMs) / 1000),
+          retryAfterSec: Math.max(1, Math.ceil(windowMs / 1000)),
+        };
+      }
       const expiresAtMs = nowMs + windowMs;
       this.buckets.set(key, { count: 1, expiresAtMs });
       return {
+        allowed: true,
         count: 1,
         resetEpochSec: Math.ceil(expiresAtMs / 1000),
-        retryAfterSec: Math.max(1, Math.ceil((expiresAtMs - nowMs) / 1000)),
+        retryAfterSec: 0,
+      };
+    }
+
+    if (existing.count >= limit) {
+      return {
+        allowed: false,
+        count: existing.count,
+        resetEpochSec: Math.ceil(existing.expiresAtMs / 1000),
+        retryAfterSec: Math.max(1, Math.ceil((existing.expiresAtMs - nowMs) / 1000)),
       };
     }
 
     existing.count += 1;
     return {
+      allowed: true,
       count: existing.count,
       resetEpochSec: Math.ceil(existing.expiresAtMs / 1000),
-      retryAfterSec: Math.max(1, Math.ceil((existing.expiresAtMs - nowMs) / 1000)),
+      retryAfterSec: 0,
     };
+  }
+
+  async releaseFailureSlot(key: string): Promise<void> {
+    const existing = this.buckets.get(key);
+    if (!existing) return;
+    if (existing.count <= 1) {
+      this.buckets.delete(key);
+      return;
+    }
+    existing.count -= 1;
   }
 
   async resetKey(key: string): Promise<void> {
@@ -135,7 +143,6 @@ export class MemoryRateLimitStore implements RateLimitStore {
         return;
       }
     }
-    // Evict oldest insertion entries if map remains saturated under synthetic flood
     const toDelete = this.buckets.size - Math.floor(MAX_MEMORY_BUCKETS * 0.8);
     let deleted = 0;
     for (const bucketKey of this.buckets.keys()) {

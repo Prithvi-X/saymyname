@@ -8,12 +8,15 @@ Configure these before deploying `security/api-rate-limiting` to staging or prod
 - `RATE_LIMIT_ENABLED="true"` (cannot be `"false"` in `NODE_ENV=production`)
 - `RATE_LIMIT_STORE="redis"` (`"memory"` is rejected at startup in `NODE_ENV=production`)
 - `RATE_LIMIT_REDIS_URL` (or `REDIS_URL`) — managed Redis connection URI (e.g., `rediss://...` for TLS)
-- `RATE_LIMIT_HMAC_SECRET` — **required >= 32 chars**, distinct from `JWT_ACCESS_SECRET` (generate with `openssl rand -hex 32`)
-- `RATE_LIMIT_PROXY_SECRET` — shared secret (`>= 24 chars`, `openssl rand -hex 32`) shared ONLY with the Vercel Web BFF
-- `TRUSTED_PROXY_HOPS="1"` — set to exact number of trusted reverse proxies appending to `X-Forwarded-For` on Render for direct API requests (WebSockets/mobile/direct calls)
+- `RATE_LIMIT_HMAC_SECRET` — **required `>= 32` chars**, distinct from `JWT_ACCESS_SECRET` (generate with `openssl rand -hex 32`)
+- `RATE_LIMIT_PROXY_SECRET` — **required `>= 32` chars** shared secret (`openssl rand -hex 32`) shared ONLY with the Vercel Web BFF
+- `TRUSTED_PROXY_HOPS` — integer hop count for direct non-BFF API requests arriving through Render ingress. **Verify the actual right-hand hop count on a live staging Render deployment** before setting (`0` by default fails closed to `socket.remoteAddress`; if Render + Cloudflare append 2 hops rather than 1, verify whether `1` or `2` strips internal edge proxies accurately without reading client-injected left-side `X-Forwarded-For` entries). Direct API requests never trust raw `X-Real-IP`, `CF-Connecting-IP`, or `X-Vercel-Forwarded-For` headers without HMAC BFF signatures.
 
 ### Vercel Web App (`apps/web`)
-- `RATE_LIMIT_PROXY_SECRET` — must match the API server secret exactly so `x-smn-client-ip` signatures verify cleanly.
+- `RATE_LIMIT_PROXY_SECRET` — **required `>= 32` chars**, matching the API server secret exactly so `x-smn-client-ip` signatures verify cleanly.
+- `BFF_TRUSTED_IP_SOURCE` — explicit platform trust mode (`vercel` | `cloudflare` | `proxy` | `none`):
+  - On Vercel (`VERCEL="1"`), defaults cleanly to `vercel` (reads edge-set `x-vercel-forwarded-for` / `x-real-ip` and ignores spoofable `cf-connecting-ip` and raw `x-forwarded-for`).
+  - Only set `cloudflare` when Vercel/origin strictly accepts traffic authenticated behind Cloudflare; only set `proxy` + `BFF_TRUSTED_PROXY_HOPS` for reverse-proxy deployments; defaults to `none` otherwise (ignoring all forwarding headers).
 
 ---
 

@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 import {
   RateLimitConsumeResult,
-  RateLimitFailureCounterResult,
+  RateLimitFailureSlotResult,
   RateLimitStore,
   RateLimitStoreHealth,
 } from '../rate-limit-store.interface';
@@ -25,16 +25,45 @@ end
 return { current, pttl }
 `;
 
-const READ_COUNTER_LUA = `
+/**
+ * Atomic check-and-increment login failure slot reservation to eliminate concurrent check-then-act races.
+ * Once current >= limit, rejects without incrementing further or running PBKDF2.
+ */
+const TRY_ACQUIRE_FAILURE_LUA = `
+local limit = tonumber(ARGV[1])
+local ttlMs = tonumber(ARGV[2])
 local current = tonumber(redis.call('GET', KEYS[1]) or '0')
-if current == 0 then
-  return { 0, tonumber(ARGV[1]) }
+if current >= limit then
+  local pttl = redis.call('PTTL', KEYS[1])
+  if pttl < 0 then
+    redis.call('PEXPIRE', KEYS[1], ttlMs)
+    pttl = ttlMs
+  end
+  return { 0, current, pttl }
+end
+local nextVal = redis.call('INCR', KEYS[1])
+if nextVal == 1 then
+  redis.call('PEXPIRE', KEYS[1], ttlMs)
+  return { 1, nextVal, ttlMs }
 end
 local pttl = redis.call('PTTL', KEYS[1])
 if pttl < 0 then
-  return { 0, tonumber(ARGV[1]) }
+  redis.call('PEXPIRE', KEYS[1], ttlMs)
+  pttl = ttlMs
 end
-return { current, pttl }
+return { 1, nextVal, pttl }
+`;
+
+/**
+ * Decrements one reserved failure slot on valid password verification without wiping distributed abuse counters.
+ */
+const RELEASE_FAILURE_SLOT_LUA = `
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+if current <= 1 then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+return redis.call('DECR', KEYS[1])
 `;
 
 export interface RedisRateLimitStoreOptions {
@@ -90,7 +119,6 @@ export class RedisRateLimitStore implements RateLimitStore {
       this.logger.log('Redis rate-limit store connected and ready');
     });
     client.on('error', (err: Error) => {
-      // Avoid logging connection string / credentials — message only
       this.lastErrorSummary = err?.message || 'Redis connection error';
     });
   }
@@ -128,44 +156,36 @@ export class RedisRateLimitStore implements RateLimitStore {
     };
   }
 
-  async getFailureCount(
+  async tryAcquireFailureSlot(
     key: string,
+    limit: number,
     windowSec: number,
     nowMs: number = Date.now(),
-  ): Promise<RateLimitFailureCounterResult> {
+  ): Promise<RateLimitFailureSlotResult> {
     const client = this.getReadyClient();
     const windowMs = Math.max(1, windowSec) * 1000;
-    const raw = (await client.eval(READ_COUNTER_LUA, 1, key, String(windowMs))) as [
-      number | string,
-      number | string,
-    ];
-    const count = Number(raw?.[0] ?? 0);
-    const pttlMs = Math.max(1, Number(raw?.[1] ?? windowMs));
+    const raw = (await client.eval(
+      TRY_ACQUIRE_FAILURE_LUA,
+      1,
+      key,
+      String(limit),
+      String(windowMs),
+    )) as [number | string, number | string, number | string];
+
+    const allowed = Number(raw?.[0] ?? 0) === 1;
+    const count = Number(raw?.[1] ?? 0);
+    const pttlMs = Math.max(1, Number(raw?.[2] ?? windowMs));
     return {
+      allowed,
       count,
       resetEpochSec: Math.ceil((nowMs + pttlMs) / 1000),
-      retryAfterSec: count > 0 ? Math.max(1, Math.ceil(pttlMs / 1000)) : 0,
+      retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil(pttlMs / 1000)),
     };
   }
 
-  async incrementFailure(
-    key: string,
-    windowSec: number,
-    nowMs: number = Date.now(),
-  ): Promise<RateLimitFailureCounterResult> {
+  async releaseFailureSlot(key: string): Promise<void> {
     const client = this.getReadyClient();
-    const windowMs = Math.max(1, windowSec) * 1000;
-    const raw = (await client.eval(CONSUME_LUA, 1, key, String(windowMs))) as [
-      number | string,
-      number | string,
-    ];
-    const count = Number(raw?.[0] ?? 1);
-    const pttlMs = Math.max(1, Number(raw?.[1] ?? windowMs));
-    return {
-      count,
-      resetEpochSec: Math.ceil((nowMs + pttlMs) / 1000),
-      retryAfterSec: Math.max(1, Math.ceil(pttlMs / 1000)),
-    };
+    await client.eval(RELEASE_FAILURE_SLOT_LUA, 1, key);
   }
 
   async resetKey(key: string): Promise<void> {

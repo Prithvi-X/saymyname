@@ -5,6 +5,7 @@ import type { Request } from 'express';
 
 const DEV_SYNTHETIC_HMAC_SECRET = 'dev-synthetic-rate-limit-hmac-secret-do-not-use-in-prod';
 const BFF_SIGNATURE_MAX_AGE_MS = 120_000;
+export const RATE_LIMIT_PROXY_SECRET_MIN_LENGTH = 32;
 
 export function normalizeIpAddress(raw: string | undefined | null): string | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -143,10 +144,10 @@ export class RateLimitKeyService {
           .split(',')
           .map((part) => normalizeIpAddress(part))
           .filter((ip): ip is string => Boolean(ip));
-        if (parsedHops.length > 0) {
-          // Proxy appends client IP to the right; index from right prevents left-side client spoofing.
-          const targetIdx = Math.max(0, parsedHops.length - trustedHops);
-          return parsedHops[targetIdx];
+        // Only trust rightmost hop indexing when chain has at least trustedHops entries;
+        // if fewer entries exist than configured trusted hops, fall back safely to peer socket IP.
+        if (parsedHops.length >= trustedHops) {
+          return parsedHops[parsedHops.length - trustedHops];
         }
       }
     }
@@ -162,7 +163,7 @@ export class RateLimitKeyService {
 
   private verifyBffSignedClientIp(headers: Request['headers']): string | null {
     const proxySecret = process.env.RATE_LIMIT_PROXY_SECRET?.trim();
-    if (!proxySecret || proxySecret.length < 16) {
+    if (!proxySecret || proxySecret.length < RATE_LIMIT_PROXY_SECRET_MIN_LENGTH) {
       return null;
     }
 
@@ -255,10 +256,10 @@ export class RateLimitKeyService {
         )}`;
       }
       case 'reviewer': {
-        if (params.reviewerId) {
-          return `${prefix}:rev:${this.hashIdentifier('rev', params.reviewerId)}`;
+        if (!params.reviewerId) {
+          return null;
         }
-        return `${prefix}:ip:${this.hashIdentifier('ip', params.clientIp)}`;
+        return `${prefix}:rev:${this.hashIdentifier('rev', params.reviewerId)}`;
       }
       default:
         return null;

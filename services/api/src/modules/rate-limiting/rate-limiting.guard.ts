@@ -5,6 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import * as crypto from 'crypto';
 import type { Request, Response } from 'express';
 import { CryptoService } from '../identity/security/crypto.service';
 import {
@@ -52,13 +53,7 @@ export class RateLimitGuard implements CanActivate {
     const policyName: RateLimitPolicyName =
       declaredPolicy || (accountId ? 'default_authenticated' : 'default_anonymous');
 
-    const rawReviewerId = req.headers['x-smn-reviewer-id'];
-    const reviewerId =
-      typeof rawReviewerId === 'string'
-        ? rawReviewerId.trim() || null
-        : Array.isArray(rawReviewerId)
-          ? rawReviewerId[0]?.trim() || null
-          : null;
+    const reviewerId = this.resolveVerifiedReviewerIdentity(req);
 
     const bodyEmail =
       req.body && typeof req.body === 'object' && typeof (req.body as any).email === 'string'
@@ -105,5 +100,38 @@ export class RateLimitGuard implements CanActivate {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Derives reviewer rate-limit identity strictly from constant-time verified x-smn-reviewer-key
+   * credential, never from client-supplied x-smn-reviewer-id headers.
+   */
+  private resolveVerifiedReviewerIdentity(req: Request): string | null {
+    const configuredKey = process.env.REVIEWER_API_KEY || '';
+    if (configuredKey.length < 16) {
+      return null;
+    }
+
+    const rawHeader = req.headers['x-smn-reviewer-key'];
+    const suppliedKey = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+    if (!suppliedKey || typeof suppliedKey !== 'string') {
+      return null;
+    }
+
+    const expectedBuf = Buffer.from(configuredKey, 'utf8');
+    const suppliedBuf = Buffer.from(suppliedKey, 'utf8');
+    if (
+      expectedBuf.length !== suppliedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, suppliedBuf)
+    ) {
+      return null;
+    }
+
+    const credentialDigest = crypto
+      .createHash('sha256')
+      .update(suppliedKey)
+      .digest('hex')
+      .slice(0, 32);
+    return `verified_reviewer_key:${credentialDigest}`;
   }
 }
