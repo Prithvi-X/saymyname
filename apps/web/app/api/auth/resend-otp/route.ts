@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getBackendBaseUrl, verifyOriginAndCsrf } from '../../../../lib/server-bff';
+import {
+  getBackendBaseUrl,
+  verifyOriginAndCsrf,
+  buildBffForwardHeaders,
+  copyRateLimitResponseHeaders,
+} from '../../../../lib/server-bff';
 
 export async function POST(request: NextRequest) {
   const csrfErr = verifyOriginAndCsrf(request);
@@ -9,12 +14,14 @@ export async function POST(request: NextRequest) {
   try {
     const res = await fetch(`${getBackendBaseUrl()}/identity/resend-otp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildBffForwardHeaders(request, { 'Content-Type': 'application/json' }),
       body,
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
-    return NextResponse.json(data, { status: res.status });
+    const response = NextResponse.json(data, { status: res.status });
+    copyRateLimitResponseHeaders(res.headers, response.headers);
+    return response;
   } catch {
     return NextResponse.json({ message: 'SayMyName API service is unavailable.' }, { status: 503 });
   }

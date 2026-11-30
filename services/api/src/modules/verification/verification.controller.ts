@@ -14,6 +14,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger
 import { JwtAuthGuard, AuthenticatedRequest } from '../identity/guards/jwt-auth.guard';
 import { VerificationService } from './verification.service';
 import { ReviewerGuard } from './reviewer.guard';
+import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
 import {
   SubmitAgeVerificationDto,
   SubmitStudentVerificationDto,
@@ -29,6 +30,7 @@ export class VerificationController {
   constructor(private readonly verificationService: VerificationService) {}
 
   @Post('age')
+  @RateLimitPolicy('verification_submit')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -38,6 +40,7 @@ export class VerificationController {
   }
 
   @Post('evidence/presign')
+  @RateLimitPolicy('verification_presign')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -49,6 +52,7 @@ export class VerificationController {
   }
 
   @Post('student')
+  @RateLimitPolicy('verification_submit')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -63,6 +67,7 @@ export class VerificationController {
   }
 
   @Get('me')
+  @RateLimitPolicy('verification_read')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List own verification cases (redacted status view)' })
@@ -71,6 +76,7 @@ export class VerificationController {
   }
 
   @Get('pending')
+  @RateLimitPolicy('verification_reviewer')
   @UseGuards(ReviewerGuard)
   @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
   @ApiHeader({ name: 'x-smn-reviewer-id', required: false })
@@ -82,6 +88,7 @@ export class VerificationController {
   }
 
   @Get('evidence/:evidenceId/url')
+  @RateLimitPolicy('verification_reviewer')
   @UseGuards(ReviewerGuard)
   @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
   @ApiHeader({ name: 'x-smn-reviewer-id', required: false })
@@ -96,6 +103,7 @@ export class VerificationController {
   }
 
   @Post(':id/decision')
+  @RateLimitPolicy('verification_reviewer')
   @UseGuards(ReviewerGuard)
   @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
   @ApiHeader({ name: 'x-smn-reviewer-id', required: false })

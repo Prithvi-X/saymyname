@@ -1,5 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as crypto from 'crypto';
+import {
+  normalizeBffIp,
+  resolveVerifiedClientIp,
+  buildBffForwardHeaders,
+  copyRateLimitResponseHeaders,
+} from './bff-rate-limit';
+
+export {
+  normalizeBffIp,
+  resolveVerifiedClientIp,
+  buildBffForwardHeaders,
+  copyRateLimitResponseHeaders,
+};
 
 export const ACCESS_COOKIE = 'smn_access_token';
 export const REFRESH_COOKIE = 'smn_refresh_token';
@@ -221,7 +234,10 @@ type RotatedTokenPair = {
 
 const inFlightRefreshes = new Map<string, Promise<RotatedTokenPair | null>>();
 
-async function refreshSessionTokens(refreshToken: string): Promise<RotatedTokenPair | null> {
+async function refreshSessionTokens(
+  request: NextRequest,
+  refreshToken: string,
+): Promise<RotatedTokenPair | null> {
   const existing = inFlightRefreshes.get(refreshToken);
   if (existing) {
     return existing;
@@ -231,7 +247,7 @@ async function refreshSessionTokens(refreshToken: string): Promise<RotatedTokenP
     try {
       const res = await fetch(`${getBackendBaseUrl()}/identity/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildBffForwardHeaders(request, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({ refreshToken }),
         cache: 'no-store',
       });
@@ -274,7 +290,7 @@ export async function forwardAuthenticatedRequest(
   let refreshExplicitlyRejected = false;
 
   if (!accessToken && refreshToken) {
-    const refreshResult = await refreshSessionTokens(refreshToken);
+    const refreshResult = await refreshSessionTokens(request, refreshToken);
     if (refreshResult?.rejected) {
       refreshExplicitlyRejected = true;
     } else if (refreshResult?.accessToken) {
@@ -294,9 +310,7 @@ export async function forwardAuthenticatedRequest(
   }
 
   const doFetch = async (token: string) => {
-    const headers: Record<string, string> = {
-      ...forwardHeadersBase,
-    };
+    const headers = buildBffForwardHeaders(request, forwardHeadersBase);
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
@@ -322,8 +336,16 @@ export async function forwardAuthenticatedRequest(
     );
   }
 
+<<<<<<< HEAD
   if (backendRes.status === 401 && refreshToken && !rotatedTokens && !refreshExplicitlyRejected) {
     const refreshResult = await refreshSessionTokens(refreshToken);
+    if (refreshResult?.rejected) {
+      refreshExplicitlyRejected = true;
+    } else if (refreshResult?.accessToken) {
+      rotatedTokens = refreshResult;
+=======
+  if (backendRes.status === 401 && refreshToken && !rotatedTokens && !refreshExplicitlyRejected) {
+    const refreshResult = await refreshSessionTokens(request, refreshToken);
     if (refreshResult?.rejected) {
       refreshExplicitlyRejected = true;
     } else if (refreshResult?.accessToken) {
@@ -411,6 +433,8 @@ export async function forwardAuthenticatedRequest(
   } else if (rotatedTokens?.accessToken) {
     setAuthCookies(request, response, rotatedTokens.accessToken, rotatedTokens.refreshToken);
   }
+
+  copyRateLimitResponseHeaders(backendRes.headers, response.headers);
 
   return response;
 }

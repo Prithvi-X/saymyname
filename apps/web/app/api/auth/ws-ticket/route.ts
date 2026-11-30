@@ -4,6 +4,7 @@ import {
   REFRESH_COOKIE,
   verifyOriginAndCsrf,
   forwardAuthenticatedRequest,
+  copyRateLimitResponseHeaders,
 } from '../../../../lib/server-bff';
 
 function derivePublicWsUrl(wsPath: string): string {
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
   );
   nextRes.headers.set('Pragma', 'no-cache');
   nextRes.headers.set('Vary', 'Cookie');
+  copyRateLimitResponseHeaders(forwarded.headers, nextRes.headers);
 
   // Preserve any refreshed HttpOnly / CSRF cookies issued during forwardAuthenticatedRequest
   const setCookie = forwarded.headers.getSetCookie?.() || [];

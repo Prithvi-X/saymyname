@@ -7,7 +7,9 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  Optional,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -39,6 +41,8 @@ import {
 } from './dto/identity.dto';
 import { Delete } from '@nestjs/common';
 import { JwtAuthGuard, AuthenticatedRequest } from './guards/jwt-auth.guard';
+import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
+import { RateLimitKeyService } from '../rate-limiting/rate-limit-key.service';
 
 @ApiTags('Identity, Eligibility & Auth')
 @Controller('identity')
@@ -47,6 +51,7 @@ export class IdentityController {
     private readonly identityService: IdentityService,
     private readonly googleOAuthService: GoogleOAuthService,
     private readonly cryptoService: CryptoService,
+    @Optional() private readonly rateLimitKeyService?: RateLimitKeyService,
   ) {}
 
   private extractClientKey(req: any): string {
@@ -70,6 +75,7 @@ export class IdentityController {
   }
 
   @Post('register')
+  @RateLimitPolicy('auth_register')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Step 1: Register with approved IITM non-campus BS email & password',
@@ -81,17 +87,20 @@ export class IdentityController {
   }
 
   @Post('login')
+  @RateLimitPolicy('auth_login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Member Login: Authenticate using verified institutional email & password',
   })
   @ApiResponse({ status: 200, description: 'Authenticated session returned' })
   @ApiResponse({ status: 401, description: 'Invalid email or password' })
-  login(@Body() dto: LoginDto) {
-    return this.identityService.login(dto);
+  login(@Req() req: Request & { clientIp?: string }, @Body() dto: LoginDto) {
+    const clientIp = req.clientIp || this.rateLimitKeyService?.extractClientIp(req);
+    return this.identityService.login(dto, clientIp);
   }
 
   @Post('verify-otp')
+  @RateLimitPolicy('auth_verify_otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Step 2: Verify 6-digit email OTP against persistent challenge and obtain session',
@@ -103,6 +112,7 @@ export class IdentityController {
   }
 
   @Post('resend-otp')
+  @RateLimitPolicy('auth_resend_otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Resend email verification OTP respecting cooldown' })
   resendOtp(@Body() dto: ResendOtpDto) {
@@ -110,6 +120,7 @@ export class IdentityController {
   }
 
   @Post('forgot-password')
+  @RateLimitPolicy('auth_forgot_password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset link for institutional email' })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
@@ -117,6 +128,7 @@ export class IdentityController {
   }
 
   @Post('reset-password')
+  @RateLimitPolicy('auth_reset_password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete password reset using single-use token' })
   resetPassword(@Body() dto: ResetPasswordDto) {
@@ -124,6 +136,7 @@ export class IdentityController {
   }
 
   @Post('age-check')
+  @RateLimitPolicy('verification_submit')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -137,6 +150,7 @@ export class IdentityController {
   }
 
   @Post('verify-student')
+  @RateLimitPolicy('verification_submit')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -150,6 +164,7 @@ export class IdentityController {
   }
 
   @Post('refresh')
+  @RateLimitPolicy('auth_refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotate session tokens using refresh token' })
   @ApiResponse({ status: 200, description: 'New access and refresh tokens returned' })
@@ -158,6 +173,7 @@ export class IdentityController {
   }
 
   @Post('logout')
+  @RateLimitPolicy('auth_session_read')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -167,6 +183,7 @@ export class IdentityController {
   }
 
   @Post('sessions/revoke-others')
+  @RateLimitPolicy('auth_session_read')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
@@ -176,6 +193,7 @@ export class IdentityController {
   }
 
   @Get('me')
+  @RateLimitPolicy('auth_session_read')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current authenticated account, lifecycle state, and eligibility' })
@@ -185,6 +203,7 @@ export class IdentityController {
   }
 
   @Delete('me')
+  @RateLimitPolicy('auth_delete_account')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
