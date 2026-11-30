@@ -15,8 +15,9 @@ import { LockIcon } from '../../components/icons';
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refreshUser } = useAuth();
+  const { hydrateSessionUser } = useAuth();
   const rawReturn = searchParams.get('returnUrl');
+  const accountDeleted = searchParams.get('deleted') === '1';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,8 +46,18 @@ function LoginFormContent() {
 
     setIsLoading(true);
     try {
-      await api.login({ email: cleanEmail, password });
-      const user = await refreshUser();
+      const loginRes = await api.login({ email: cleanEmail, password });
+      const user = hydrateSessionUser({
+        id: loginRes.account.id,
+        email: loginRes.account.email,
+        displayName: loginRes.account.displayName ?? null,
+        accountStatus: loginRes.account.accountStatus,
+        emailVerified: Boolean(loginRes.account.emailVerified),
+        hasPassword: Boolean(loginRes.account.hasPassword ?? true),
+        lifecycleState: loginRes.lifecycleState,
+        eligibility: loginRes.account.eligibility,
+        profile: loginRes.profile ?? null,
+      });
 
       if (user?.lifecycleState === AccountLifecycleState.ACTIVE_MEMBER) {
         router.push(resolveSafeReturnUrl(rawReturn, '/discover'));
@@ -106,6 +117,12 @@ function LoginFormContent() {
                 Use your approved IIT Madras BS study email and password.
               </p>
             </div>
+
+            {accountDeleted && (
+              <div className="mb-5 p-4 rounded-[8px] bg-sage/10 border border-sage/35 text-sm text-sage leading-relaxed">
+                Your account is closed, active sessions and matches have been revoked, and remaining unheld data is scheduled for purge after the 30-day safety window.
+              </div>
+            )}
 
             {error && (
               <div

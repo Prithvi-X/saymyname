@@ -292,6 +292,68 @@ export interface MessageDto {
   createdAt: string;
 }
 
+export interface SanitizedChatMessageDto {
+  id: string;
+  conversationId: string;
+  sequenceNo: number;
+  senderName: string;
+  isOwn: boolean;
+  messageType: MessageType | 'text' | 'voice_note';
+  bodyText: string | null;
+  mediaId?: string | null;
+  mediaUrl?: string | null;
+  mimeType?: string | null;
+  durationSeconds?: number | null;
+  fileSizeBytes?: number | null;
+  deliveryState: 'sent' | 'delivered';
+  createdAt: string;
+  clientAssignedUuid?: string | null;
+}
+
+export interface MessagesHistoryResponseDto {
+  messages: SanitizedChatMessageDto[];
+  nextCursor: string | null;
+  hasOlder: boolean;
+  latestSequenceNo: number;
+  ownLastReadSeq: number;
+  conversationStatus: 'active' | 'closed';
+}
+
+export interface ConversationSummaryDto {
+  conversationId: string;
+  matchId: string;
+  matchedAt: string;
+  lastMessageAt: string | null;
+  lastMessage: {
+    id: string;
+    sequenceNo: number;
+    messageType: MessageType | 'text' | 'voice_note';
+    previewText: string;
+    isOwn: boolean;
+    createdAt: string;
+  } | null;
+  unreadCount: number;
+  latestSequenceNo: number;
+  ownLastReadSeq: number;
+  profile: DiscoveryCandidateDto;
+}
+
+export interface MessagingVoiceNotePresignResponseDto {
+  uploadUrl: string | null;
+  adapterMode: 'r2_presigned_put' | 'local_stub_non_prod';
+  mediaRefId: string;
+  uploadToken: string;
+  expiresInSeconds: number;
+  maxBytes: number;
+  maxDurationSeconds: number;
+}
+
+export interface MessagingRealtimeTicketDto {
+  ticket: string;
+  wsPath: string;
+  expiresInSeconds: number;
+}
+
 export interface CallSessionDto {
   id: string;
   conversationId: string;
@@ -299,29 +361,30 @@ export interface CallSessionDto {
   receiverId: string;
   callStatus: CallStatus;
   livekitRoomId: string;
+  callType?: 'audio';
   startedAt?: string | null;
+  expiresAt?: string | null;
+  endedAt?: string | null;
+  endedReason?: string | null;
   durationSeconds?: number | null;
-}
-
-export interface VoiceNotePresignRequestDto {
-  filename: string;
-  mimeType: string;
-  durationSeconds: number;
-}
-
-export interface VoiceNotePresignResponseDto {
-  uploadUrl: string;
-  mediaRefId: string;
-  s3Key: string;
-  expiresInSeconds: number;
+  evictionStatus?: string | null;
 }
 
 export interface CallInviteRequestDto {
   conversationId: string;
 }
 
+export interface CallInviteResponseDto {
+  callSession: CallSessionDto;
+  expiresAt: string;
+}
+
 export interface CallRespondRequestDto {
-  action: 'accept' | 'decline' | 'busy';
+  action: 'accept' | 'decline' | 'busy' | 'cancel';
+}
+
+export interface CallStateTransitionRequestDto {
+  state: 'ringing' | 'connecting' | 'active' | 'reconnecting';
 }
 
 export interface CallTokenResponseDto {
@@ -330,6 +393,8 @@ export interface CallTokenResponseDto {
   token: string;
   callStatus: CallStatus;
   livekitUrl?: string;
+  expiresAt?: string;
+  participantIdentity?: string;
 }
 
 export interface GameCatalogItemDto {
@@ -356,6 +421,12 @@ export interface GameMoveRequestDto {
   moveData: Record<string, unknown>;
 }
 
+export interface GameSessionMemberDto {
+  accountId: string;
+  role: string;
+  score: number;
+}
+
 export interface GameSessionDto {
   id: string;
   conversationId: string;
@@ -364,6 +435,8 @@ export interface GameSessionDto {
   sessionStatus: GameSessionStatus;
   currentState: Record<string, unknown>;
   winnerAccountId?: string | null;
+  invitedByAccountId?: string | null;
+  members?: GameSessionMemberDto[];
   startedAt?: string | null;
   completedAt?: string | null;
 }
@@ -416,6 +489,14 @@ export interface RelationshipSpaceDto {
   activatedAt: string;
   activeDays: number;
   disbandedAt?: string | null;
+}
+
+export interface RelationshipStatusDto {
+  matchId: string;
+  proposalStatus: 'none' | 'proposed' | 'active' | 'declined' | 'disbanded';
+  proposedById: string | null;
+  isActive: boolean;
+  space: RelationshipSpaceDto | null;
 }
 
 export interface RelationshipMilestoneDto {

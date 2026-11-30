@@ -163,6 +163,96 @@ export class MatchAuthorizationService {
   }
 
   /**
+   * Batch block lookup for a viewer against multiple counterparty accounts.
+   */
+  async loadBlockedCounterpartyIds(
+    db: any,
+    accountId: string,
+    counterpartyIds: string[],
+  ): Promise<Set<string>> {
+    const blocked = new Set<string>();
+    const uniqueTargets = Array.from(new Set(counterpartyIds.filter(Boolean)));
+    if (!accountId || uniqueTargets.length === 0) return blocked;
+
+    if (this.hasDbLookup(db, 'userBlock', 'findMany')) {
+      const rows = await db.userBlock.findMany({
+        where: {
+          OR: [
+            { blockerId: accountId, blockedId: { in: uniqueTargets } },
+            { blockerId: { in: uniqueTargets }, blockedId: accountId },
+          ],
+        },
+        select: { blockerId: true, blockedId: true },
+      });
+      for (const row of rows || []) {
+        if (row.blockerId === accountId && row.blockedId) blocked.add(row.blockedId);
+        else if (row.blockedId === accountId && row.blockerId) blocked.add(row.blockerId);
+      }
+      return blocked;
+    }
+
+    const checks = await Promise.all(
+      uniqueTargets.map(async (targetId) => ({
+        targetId,
+        isBlocked: await this.hasBidirectionalBlock(db, accountId, targetId),
+      })),
+    );
+    for (const c of checks) {
+      if (c.isBlocked) blocked.add(c.targetId);
+    }
+    return blocked;
+  }
+
+  /**
+   * Batch eligibility/active-account lookup; returns null only for minimal test mocks lacking account delegates.
+   */
+  async loadActiveAccountIdSet(
+    db: any,
+    accountIds: string[],
+    referenceDate: Date = new Date(),
+  ): Promise<Set<string> | null> {
+    const uniqueIds = Array.from(new Set(accountIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return new Set<string>();
+
+    if (this.hasDbLookup(db, 'account', 'findMany')) {
+      const accounts = await db.account.findMany({
+        where: { id: { in: uniqueIds } },
+        include: { eligibility: true },
+      });
+      const active = new Set<string>();
+      for (const acc of accounts || []) {
+        if (this.isAccountDatingActive(acc, referenceDate)) {
+          active.add(acc.id);
+        }
+      }
+      return active;
+    }
+
+    if (this.hasDbLookup(db, 'account', 'findUnique')) {
+      const accounts = await Promise.all(
+        uniqueIds.map((id) =>
+          db.account.findUnique({
+            where: { id },
+            include: { eligibility: true },
+          }),
+        ),
+      );
+      const active = new Set<string>();
+      for (const acc of accounts) {
+        if (acc && this.isAccountDatingActive(acc, referenceDate)) {
+          active.add(acc.id);
+        }
+      }
+      return active;
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      return new Set<string>();
+    }
+    return null;
+  }
+
+  /**
    * Authoritative verification for conversation-scoped operations (Messaging, Calling, Games, Virtual Dates).
    */
   async assertAuthorizedForConversation(
@@ -479,16 +569,72 @@ export class MatchAuthorizationService {
         });
       }
 
+      const nonTerminalCallStatuses = [
+        'inviting',
+        'initiated',
+        'ringing',
+        'accepted',
+        'connecting',
+        'active',
+        'reconnecting',
+      ];
+      const activeCalls: any[] =
+        typeof tx.callSession?.findMany === 'function'
+          ? await tx.callSession
+              .findMany({
+                where: {
+                  conversationId,
+                  callStatus: { in: nonTerminalCallStatuses },
+                },
+              })
+              .catch(() => [])
+          : [];
+
       if (typeof tx.callSession?.updateMany === 'function') {
         await tx.callSession
           .updateMany({
             where: {
               conversationId,
-              callStatus: { in: ['initiated', 'ringing', 'accepted', 'active'] },
+              callStatus: { in: nonTerminalCallStatuses },
             },
-            data: { callStatus: 'ended', endedAt: now },
+            data: {
+              callStatus: 'ended',
+              endedAt: now,
+              endedReason: params.endReason,
+              endedByAccountId: params.endedByAccountId ?? null,
+              evictionStatus: 'pending',
+            },
           })
           .catch(() => null);
+      }
+
+      if (
+        Array.isArray(activeCalls) &&
+        activeCalls.length > 0 &&
+        typeof tx.outboxEvent?.create === 'function'
+      ) {
+        const revokeTokenTs = Math.floor(now.getTime() / 1000);
+        for (const call of activeCalls) {
+          if (!call?.id || !call?.livekitRoomId) continue;
+          await tx.outboxEvent
+            .create({
+              data: {
+                aggregateType: 'call_session',
+                aggregateId: call.id,
+                eventType: 'call.evict',
+                status: 'pending',
+                payload: {
+                  callSessionId: call.id,
+                  conversationId,
+                  livekitRoomId: call.livekitRoomId,
+                  participantAccountIds: [call.callerId, call.receiverId].filter(Boolean),
+                  reason: params.endReason,
+                  revokeTokenTs,
+                },
+              },
+            })
+            .catch(() => null);
+        }
       }
 
       if (typeof tx.gameSession?.updateMany === 'function') {
@@ -526,9 +672,10 @@ export class MatchAuthorizationService {
     if (typeof tx.relationshipSpace?.updateMany === 'function') {
       await tx.relationshipSpace
         .updateMany({
-          where: { matchId: match.id, isActive: true },
+          where: { matchId: match.id, OR: [{ isActive: true }, { proposalStatus: 'proposed' }] },
           data: {
             isActive: false,
+            proposalStatus: 'disbanded',
             disbandedAt: now,
             disbandedById: params.endedByAccountId,
           },
@@ -552,9 +699,16 @@ export class MatchAuthorizationService {
       actorId?: string;
       metadata?: Record<string, unknown>;
     },
-  ): Promise<{ invalidatedCount: number }> {
+  ): Promise<{
+    invalidatedCount: number;
+    closedConversations: Array<{
+      matchId: string;
+      conversationId: string;
+      participantAccountIds: string[];
+    }>;
+  }> {
     if (!this.hasDbLookup(tx, 'match', 'findMany')) {
-      return { invalidatedCount: 0 };
+      return { invalidatedCount: 0, closedConversations: [] };
     }
 
     const activeMatches = await tx.match.findMany({
@@ -566,11 +720,16 @@ export class MatchAuthorizationService {
     });
 
     if (!Array.isArray(activeMatches) || activeMatches.length === 0) {
-      return { invalidatedCount: 0 };
+      return { invalidatedCount: 0, closedConversations: [] };
     }
 
     const now = new Date();
     const actorUuid = params.actorId || accountId;
+    const closedConversations: Array<{
+      matchId: string;
+      conversationId: string;
+      participantAccountIds: string[];
+    }> = [];
 
     for (const match of activeMatches) {
       await this.closeMatchDownstreamState(tx, {
@@ -585,8 +744,15 @@ export class MatchAuthorizationService {
         },
         now,
       });
+      if (match.conversation?.id) {
+        closedConversations.push({
+          matchId: match.id,
+          conversationId: match.conversation.id,
+          participantAccountIds: [match.userLowId, match.userHighId],
+        });
+      }
     }
 
-    return { invalidatedCount: activeMatches.length };
+    return { invalidatedCount: activeMatches.length, closedConversations };
   }
 }

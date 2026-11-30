@@ -11,6 +11,7 @@ import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MatchAuthorizationService } from '../safety/match-authorization.service';
+import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
 import {
   AgeVerificationAdapter,
   StudentEnrolmentAdapter,
@@ -38,6 +39,7 @@ export class VerificationService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() matchAuthService?: MatchAuthorizationService,
+    @Optional() private readonly realtimeBus?: RealtimeEventBusService,
   ) {
     this.matchAuth = matchAuthService ?? new MatchAuthorizationService(this.prisma);
   }
@@ -102,6 +104,11 @@ export class VerificationService {
       : null;
 
     if (evaluation.status === 'rejected') {
+      let revokedForUnder18: Array<{
+        matchId: string;
+        conversationId: string;
+        participantAccountIds: string[];
+      }> = [];
       await this.prisma.$transaction(async (tx) => {
         await tx.accountEligibility.upsert({
           where: { accountId },
@@ -126,11 +133,12 @@ export class VerificationService {
           where: { id: accountId },
           data: { accountStatus: 'pending_verification' },
         });
-        await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
+        const inv = await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
           reasonCode: 'verification_revoked',
           actorId: accountId,
           metadata: { checkType: 'age', decision: 'rejected' },
         });
+        revokedForUnder18 = inv.closedConversations || [];
         await tx.verificationCase.create({
           data: {
             accountId,
@@ -152,6 +160,18 @@ export class VerificationService {
           },
         });
       }).catch(() => null);
+
+      for (const conv of revokedForUnder18) {
+        this.realtimeBus?.publishMatchEnded({
+          matchId: conv.matchId,
+          conversationId: conv.conversationId,
+          participantAccountIds: conv.participantAccountIds,
+          reason: 'connection_unavailable',
+        });
+      }
+      if (revokedForUnder18.length > 0) {
+        this.realtimeBus?.publishAccountRevoked(accountId);
+      }
 
       throw new ForbiddenException(
         `Under-18 access rejected. You are currently ${evaluation.calculatedAge} years old. SayMyName is strictly for verified adults (18+) per Document 01.`,
@@ -186,7 +206,7 @@ export class VerificationService {
         data: { accountStatus: 'pending_verification' },
       });
 
-      await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
+      const inv = await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
         reasonCode: 'verification_revoked',
         actorId: accountId,
         metadata: { checkType: 'age', decision: 'pending' },
@@ -211,8 +231,17 @@ export class VerificationService {
         },
       });
 
-      return { eligibility, vCase };
+      return { eligibility, vCase, revokedConversations: inv.closedConversations || [] };
     }).catch((err) => this.throwVerificationPersistenceError('age verification check', err));
+
+    for (const conv of result.revokedConversations || []) {
+      this.realtimeBus?.publishMatchEnded({
+        matchId: conv.matchId,
+        conversationId: conv.conversationId,
+        participantAccountIds: conv.participantAccountIds,
+        reason: 'connection_unavailable',
+      });
+    }
 
     return {
       message:
@@ -310,10 +339,10 @@ export class VerificationService {
         data: { accountStatus: 'pending_verification' },
       });
 
-      await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
+      const inv = await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
         reasonCode: 'verification_revoked',
         actorId: accountId,
-        metadata: { checkType: 'age', decision: 'pending' },
+        metadata: { checkType: 'student_enrolment', decision: 'pending' },
       });
 
       const vCase = await tx.verificationCase.create({
@@ -355,8 +384,17 @@ export class VerificationService {
         },
       });
 
-      return { eligibility, vCase };
+      return { eligibility, vCase, revokedConversations: inv.closedConversations || [] };
     }).catch((err) => this.throwVerificationPersistenceError('student enrolment check', err));
+
+    for (const conv of result.revokedConversations || []) {
+      this.realtimeBus?.publishMatchEnded({
+        matchId: conv.matchId,
+        conversationId: conv.conversationId,
+        participantAccountIds: conv.participantAccountIds,
+        reason: 'connection_unavailable',
+      });
+    }
 
     return {
       message:
@@ -697,8 +735,14 @@ export class VerificationService {
         select: { id: true, accountStatus: true },
       });
 
+      let revokedConversations: Array<{
+        matchId: string;
+        conversationId: string;
+        participantAccountIds: string[];
+      }> = [];
+
       if (!canDiscover) {
-        await this.matchAuth.invalidateActiveMatchesForAccount(tx, vCase.accountId, {
+        const inv = await this.matchAuth.invalidateActiveMatchesForAccount(tx, vCase.accountId, {
           reasonCode: 'verification_revoked',
           actorId: vCase.accountId,
           metadata: {
@@ -706,6 +750,7 @@ export class VerificationService {
             decision: dto.decision,
           },
         });
+        revokedConversations = inv.closedConversations || [];
       }
 
       await tx.auditEvent.create({
@@ -728,6 +773,25 @@ export class VerificationService {
         eligibility: updatedElig,
         accountStatus: updatedAccount.accountStatus,
         discoveryEligible: canDiscover,
+        revokedConversations,
+      };
+    }).then((result) => {
+      if (!result.discoveryEligible) {
+        for (const conv of result.revokedConversations || []) {
+          this.realtimeBus?.publishMatchEnded({
+            matchId: conv.matchId,
+            conversationId: conv.conversationId,
+            participantAccountIds: conv.participantAccountIds,
+            reason: 'connection_unavailable',
+          });
+        }
+        this.realtimeBus?.publishAccountRevoked(result.case.accountId);
+      }
+      return {
+        case: result.case,
+        eligibility: result.eligibility,
+        accountStatus: result.accountStatus,
+        discoveryEligible: result.discoveryEligible,
       };
     });
   }
