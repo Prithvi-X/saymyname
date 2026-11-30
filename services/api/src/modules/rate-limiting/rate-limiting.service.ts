@@ -231,10 +231,11 @@ export class RateLimitingService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Anti-enumeration login failed-password guard:
-   * Checks IP+email AND global email failure buckets identically regardless of whether account exists.
+   * Atomically reserves login attempt failure slots BEFORE PBKDF2 execution to eliminate
+   * concurrent check-then-act (TOCTOU) bursts across both same-IP and cross-IP requests.
+   * Rejects identical missing and existing emails at the exact same thresholds (anti-enumeration).
    */
-  async assertLoginNotLocked(clientIp: string, rawEmail: string): Promise<void> {
+  async acquireLoginAttemptSlots(clientIp: string, rawEmail: string): Promise<void> {
     if (!this.enabled) return;
     const email = normalizeRateLimitEmail(rawEmail);
     if (!email) return;
@@ -243,31 +244,37 @@ export class RateLimitingService implements OnModuleInit, OnModuleDestroy {
     const emailKey = this.buildLoginFailureEmailKey(email);
 
     try {
-      const [ipEmailState, emailState] = await Promise.all([
-        this.store.getFailureCount(ipEmailKey, DEFAULT_LOGIN_FAILURE_CONFIG.ipEmailWindowSec),
-        this.store.getFailureCount(emailKey, DEFAULT_LOGIN_FAILURE_CONFIG.emailGlobalWindowSec),
-      ]);
-
-      if (ipEmailState.count >= DEFAULT_LOGIN_FAILURE_CONFIG.ipEmailLimit) {
+      const ipEmailSlot = await this.store.tryAcquireFailureSlot(
+        ipEmailKey,
+        DEFAULT_LOGIN_FAILURE_CONFIG.ipEmailLimit,
+        DEFAULT_LOGIN_FAILURE_CONFIG.ipEmailWindowSec,
+      );
+      if (!ipEmailSlot.allowed) {
         this.authFailureBlocksTotal += 1;
         this.recordPolicyMetric('auth_login_failure_lock', false);
         throw new RateLimitExceededException({
           message: 'Too many failed sign-in attempts. Please wait before trying again.',
-          retryAfterSec: ipEmailState.retryAfterSec,
+          retryAfterSec: ipEmailSlot.retryAfterSec,
           limit: DEFAULT_LOGIN_FAILURE_CONFIG.ipEmailLimit,
-          resetEpochSec: ipEmailState.resetEpochSec,
+          resetEpochSec: ipEmailSlot.resetEpochSec,
           policyName: 'auth_login_failure_lock',
         });
       }
 
-      if (emailState.count >= DEFAULT_LOGIN_FAILURE_CONFIG.emailGlobalLimit) {
+      const emailSlot = await this.store.tryAcquireFailureSlot(
+        emailKey,
+        DEFAULT_LOGIN_FAILURE_CONFIG.emailGlobalLimit,
+        DEFAULT_LOGIN_FAILURE_CONFIG.emailGlobalWindowSec,
+      );
+      if (!emailSlot.allowed) {
+        await this.store.releaseFailureSlot(ipEmailKey).catch(() => null);
         this.authFailureBlocksTotal += 1;
         this.recordPolicyMetric('auth_login_failure_lock', false);
         throw new RateLimitExceededException({
           message: 'Too many failed sign-in attempts. Please wait before trying again.',
-          retryAfterSec: emailState.retryAfterSec,
+          retryAfterSec: emailSlot.retryAfterSec,
           limit: DEFAULT_LOGIN_FAILURE_CONFIG.emailGlobalLimit,
-          resetEpochSec: emailState.resetEpochSec,
+          resetEpochSec: emailSlot.resetEpochSec,
           policyName: 'auth_login_failure_lock',
         });
       }
@@ -282,7 +289,16 @@ export class RateLimitingService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async recordLoginFailure(clientIp: string, rawEmail: string): Promise<void> {
+  /**
+   * Releases reserved failure slots when password verification succeeds.
+   * Clears the caller's IP+email bucket on full login while only decrementing 1 from the global
+   * email counter so legitimate logins neither burn global quota nor erase distributed abuse tracking.
+   */
+  async releaseLoginAttemptSlotsOnValidPassword(
+    clientIp: string,
+    rawEmail: string,
+    resetIpEmailBucket: boolean,
+  ): Promise<void> {
     if (!this.enabled) return;
     const email = normalizeRateLimitEmail(rawEmail);
     if (!email) return;
@@ -290,27 +306,24 @@ export class RateLimitingService implements OnModuleInit, OnModuleDestroy {
     const ipEmailKey = this.buildLoginFailureIpEmailKey(clientIp, email);
     const emailKey = this.buildLoginFailureEmailKey(email);
     await Promise.all([
-      this.store.incrementFailure(ipEmailKey, DEFAULT_LOGIN_FAILURE_CONFIG.ipEmailWindowSec),
-      this.store.incrementFailure(emailKey, DEFAULT_LOGIN_FAILURE_CONFIG.emailGlobalWindowSec),
-    ]).catch((err) => {
-      this.storeUnavailableTotal += 1;
-      this.logger.warn(
-        `Failed to record login failure counter: ${err instanceof Error ? err.message : 'unknown'}`,
-      );
-    });
+      resetIpEmailBucket
+        ? this.store.resetKey(ipEmailKey)
+        : this.store.releaseFailureSlot(ipEmailKey),
+      this.store.releaseFailureSlot(emailKey),
+    ]).catch(() => null);
   }
 
-  async resetLoginFailures(clientIp: string, rawEmail: string): Promise<void> {
+  /**
+   * Clears the global email login failure lock after verified single-use password reset completion
+   * so targeted cross-IP account DoS cannot persist past self-service recovery.
+   */
+  async clearEmailLoginLock(rawEmail: string): Promise<void> {
     if (!this.enabled) return;
     const email = normalizeRateLimitEmail(rawEmail);
     if (!email) return;
 
-    const ipEmailKey = this.buildLoginFailureIpEmailKey(clientIp, email);
     const emailKey = this.buildLoginFailureEmailKey(email);
-    await Promise.all([
-      this.store.resetKey(ipEmailKey),
-      this.store.resetKey(emailKey),
-    ]).catch(() => null);
+    await this.store.resetKey(emailKey).catch(() => null);
   }
 
   async checkHealth(): Promise<{

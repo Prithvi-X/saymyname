@@ -11,35 +11,31 @@
 | Workspace | Command | Result | Scope |
 |---|---|---|---|
 | `@saymyname/api` | `npm run --workspace=@saymyname/api build` | **PASS** | Shared packages + Prisma generate + full TypeScript compile |
-| `@saymyname/api` | `npm run --workspace=@saymyname/api test` | **PASS (120 / 120 tests across 18 suites, 0 failed, 0 skipped)** | Unit, NestJS HTTP integration, security/anti-spoofing, real Docker Redis, and full existing regressions |
 | `@saymyname/api` | `npm run --workspace=@saymyname/api typecheck` | **PASS** | `tsc --noEmit` across `services/api` |
+| `@saymyname/api` | `npm run --workspace=@saymyname/api test` | **PASS (120 / 120 tests across 18 suites, 0 failed, 0 skipped)** | Unit, NestJS HTTP integration, pre-PR security corrections, real Docker Redis, and full existing regressions |
 | `@saymyname/web` | `npm run --workspace=@saymyname/web typecheck` | **PASS** | `tsc --noEmit` across `apps/web` |
-| `@saymyname/web` | `node --test apps/web/test/*.test.ts` | **PASS (39 / 39 tests across 7 suites, 0 failed, 0 skipped)** | `bff-rate-limit.test.ts` + all existing Web UI/session/state suites |
+| `@saymyname/web` | `node --test apps/web/test/*.test.ts` | **PASS (41 / 41 tests across 7 suites, 0 failed, 0 skipped)** | `bff-rate-limit.test.ts` (all `BFF_TRUSTED_IP_SOURCE` topology modes + `>= 32`-char secret check + header forwarding) + all existing Web suites |
 | `@saymyname/web` | `npm run --workspace=@saymyname/web build` | **PASS** | Full Next.js 15 production build (`34/34` pages + lint + typecheck) |
 
 ---
 
-## 2. Verified Security & Functional Coverage
+## 2. Verified Pre-PR Security Corrections & Coverage
 
-1. **Client IP Extraction & Anti-Spoofing (`RateLimitKeyService` & Web BFF):**
-   - Verified IPv4, IPv6, IPv4-mapped IPv6 (`::ffff:`), zone ID, bracket/port stripping, and rejection of malformed IP strings.
-   - Confirmed untrusted `X-Forwarded-For`, `X-Real-IP`, unsigned `x-smn-client-ip`, tampered `x-smn-bff-sig`, and expired `x-smn-bff-ts` headers are ignored cleanly (`socket.remoteAddress` fallback or `TRUSTED_PROXY_HOPS` rightmost extraction).
-   - Verified valid HMAC-signed BFF headers (`buildBffForwardHeaders`) isolate end-users behind shared BFF proxy instances.
-   - Verified `copyRateLimitResponseHeaders` forwards `Retry-After` and `RateLimit-*` cleanly across BFF and `/api/auth/*` handlers.
-2. **Production Fail-Closed & Secret Separation:**
-   - Verified `NODE_ENV=production` rejects missing/short `RATE_LIMIT_HMAC_SECRET` and rejects reusing `JWT_ACCESS_SECRET`.
-   - Verified `NODE_ENV=production` rejects `RATE_LIMIT_STORE=memory` at startup and returns `503 Service Unavailable` when Redis is unconfigured or unreachable, while `GET /api/v1/health` reports `{ status: 'ok', rateLimiting: { enabled: true, store: 'redis', ready: false, status: 'unavailable' } }`.
-3. **Brute-Force Lockout, Reset & Anti-Enumeration (`IdentityService.login` & HTTP Pipeline):**
-   - Confirmed failed password attempts lock after `5` wrong attempts per `IP+email` (`15m`) and reset cleanly on successful password login.
-   - Confirmed non-existent and existing accounts hit the exact same lockout threshold and return the identical `429` JSON contract (`code: "RATE_LIMIT_EXCEEDED"`, `Retry-After`, `RateLimit-*`), preventing account enumeration.
-   - Verified per-conversation message limits, account-scoped isolation (throttling Account A leaves Account B unaffected; IP rotation by Account A does not bypass account quotas), unauthenticated invalid-token IP blocking, Reviewer endpoint quotas, concurrent burst atomicity, and health-probe exemption (`@SkipRateLimit()`).
+1. **Verified Reviewer Credential Identity (`RateLimitGuard`):**
+   - Removed unverified `x-smn-reviewer-id` header usage from [`RateLimitGuard`](file:///i:/saymyname-rate-limiting/services/api/src/modules/rate-limiting/rate-limiting.guard.ts).
+   - Reviewer rate-limit identity is derived strictly from constant-time verified `x-smn-reviewer-key` (`REVIEWER_API_KEY`) credential digests; rotating `x-smn-reviewer-id` cannot bypass reviewer quotas, and invalid reviewer credentials return `403` and throttle by IP without touching verified reviewer buckets.
+2. **Topology-Explicit Proxy Trust & Spoofing Rejection (`RateLimitKeyService` & Web BFF):**
+   - Standardized `RATE_LIMIT_PROXY_SECRET` minimum length at **`>= 32` characters** across both backend and Web BFF; shorter secrets fail closed cleanly.
+   - BFF client IP resolution ([`bff-rate-limit.ts`](file:///i:/saymyname-rate-limiting/apps/web/lib/bff-rate-limit.ts)) enforces explicit `BFF_TRUSTED_IP_SOURCE` (`vercel` | `cloudflare` | `proxy` | `none`): default `none` ignores spoofed `x-forwarded-for`, `x-real-ip`, `cf-connecting-ip`, and `x-vercel-forwarded-for`; `vercel` honors Vercel headers while rejecting spoofable `cf-connecting-ip`/raw `x-forwarded-for`.
+   - Backend direct extraction enforces `parsedHops.length >= TRUSTED_PROXY_HOPS` before right-indexing `X-Forwarded-For`, falling back safely to peer `socket.remoteAddress` on insufficient hops, and ignoring unauthenticated `x-real-ip`, `cf-connecting-ip`, and `x-vercel-forwarded-for`.
+3. **Atomic Login Failure Concurrency, Cross-IP Spray & DoS Recovery (`RateLimitingService` & `IdentityService`):**
+   - Replaced separate check-then-act `assertLoginNotLocked()` / `recordLoginFailure()` with atomic `acquireLoginAttemptSlots()` (`TRY_ACQUIRE_FAILURE_LUA` / atomic memory equivalent) executed pre-PBKDF2 and rolled back cleanly on valid passwords (`releaseLoginAttemptSlotsOnValidPassword()`).
+   - Verified under 20-request same-IP parallel burst (exact `5` `401` / `15` `429`), 20-request missing-email anti-enumeration concurrency (exact `5` `401` / `15` `429`), cross-IP concurrent distributed spray hitting the global email cap (`12`), and self-service DoS recovery via `IdentityService.resetPassword()` clearing the global email lock.
 4. **Real Redis Distributed Verification (`rate-limiting-redis.test.ts`):**
-   - Executed against `saymyname-redis` at `redis://127.0.0.1:6379`:
-   - Verified atomic Lua `INCR`/`PEXPIRE`, `1s` TTL window expiration and reset, `80`-request parallel burst across two stores enforcing exact quota (`25` allowed, `55` blocked), two independent NestJS HTTP instances sharing counters (`2 + 2 = 4` allowed, 5th returns `429`), Redis failure-bucket reset on login, and live TCP proxy outage fail-closed (`503`) -> automatic `ioredis` reconnect recovery back to `201` + `ready: true`.
+   - Executed against `saymyname-redis` at `redis://127.0.0.1:6379`: verified atomic Lua `INCR`/`PEXPIRE`, `1s` TTL expiry, `80`-request multi-store parallel burst (`25` allowed / `55` blocked), shared HTTP enforcement across two independent Nest instances, concurrent cross-store atomic login failure slots (`12` parallel requests -> exact `5` acquired / `7` rejected), and live TCP proxy outage fail-closed `503` -> automatic reconnect recovery back to `201` + `ready: true`.
 
 ---
 
-## 3. Known Limitations & Out-of-Scope Notes
+## 3. Operational Deployment Prerequisites
 
-- No schema/database migrations were introduced (`packages/database/prisma/schema.prisma` unchanged).
-- Render production and Vercel production environment variables (`RATE_LIMIT_STORE`, `RATE_LIMIT_REDIS_URL` / `REDIS_URL`, `RATE_LIMIT_HMAC_SECRET`, `RATE_LIMIT_PROXY_SECRET`, `TRUSTED_PROXY_HOPS`) are not configured by this branch and must be provisioned per `API_RATE_LIMITING_OPERATIONS.md` and `API_RATE_LIMITING_RELEASE_CHECKLIST.md` before merging/deploying.
+- Provision managed Redis and configure matching `>= 32`-char `RATE_LIMIT_HMAC_SECRET` / `RATE_LIMIT_PROXY_SECRET`, `RATE_LIMIT_STORE="redis"`, and live-verified `TRUSTED_PROXY_HOPS` / `BFF_TRUSTED_IP_SOURCE` before merging/deploying (`API_RATE_LIMITING_OPERATIONS.md`, `API_RATE_LIMITING_RELEASE_CHECKLIST.md`).

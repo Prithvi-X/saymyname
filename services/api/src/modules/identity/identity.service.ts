@@ -480,7 +480,7 @@ export class IdentityService {
   async login(dto: LoginDto, clientIp: string = '0.0.0.0') {
     const email = normalizeInstitutionalEmail(dto.email);
     if (this.rateLimitingService) {
-      await this.rateLimitingService.assertLoginNotLocked(clientIp, email);
+      await this.rateLimitingService.acquireLoginAttemptSlots(clientIp, email);
     }
 
     let account: any;
@@ -504,9 +504,6 @@ export class IdentityService {
     const passwordMatches = await this.crypto.verifyPasswordAsync(dto.password, hashToCheck);
 
     if (!account || !account.passwordHash || !passwordMatches) {
-      if (this.rateLimitingService) {
-        await this.rateLimitingService.recordLoginFailure(clientIp, email);
-      }
       throw new UnauthorizedException(
         'Email or password did not match. If your account was created before password sign-in was added, use Forgot Password below to set one.',
       );
@@ -517,6 +514,13 @@ export class IdentityService {
     }
 
     if (!account.emailVerifiedAt || account.accountStatus === 'registered') {
+      if (this.rateLimitingService) {
+        await this.rateLimitingService.releaseLoginAttemptSlotsOnValidPassword(
+          clientIp,
+          email,
+          false,
+        );
+      }
       throw new ForbiddenException({
         message: 'Verify your institutional email with your OTP code before signing in.',
         code: 'EMAIL_NOT_VERIFIED',
@@ -524,7 +528,11 @@ export class IdentityService {
     }
 
     if (this.rateLimitingService) {
-      await this.rateLimitingService.resetLoginFailures(clientIp, email);
+      await this.rateLimitingService.releaseLoginAttemptSlotsOnValidPassword(
+        clientIp,
+        email,
+        true,
+      );
     }
 
     return this.issueAuthenticatedSessionForAccount(account, 'Signed in successfully.');
@@ -713,6 +721,10 @@ export class IdentityService {
         },
       });
     });
+
+    if (this.rateLimitingService && record.account?.email) {
+      await this.rateLimitingService.clearEmailLoginLock(record.account.email);
+    }
 
     return {
       message:

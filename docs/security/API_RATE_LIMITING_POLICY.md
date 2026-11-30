@@ -21,7 +21,7 @@
 | Policy Name | Applied Endpoints | Rule ID & Scope | Limit | Window |
 |---|---|---|---|---|
 | `auth_login` | `POST /api/v1/identity/login` | `ip_burst` (`ip`) / `ip_email_vol` (`ip_email`) | 20 / 15 | 60s / 900s |
-| `auth_login_failure_lock` | `IdentityService.login` failed password (service tracker) | `login_fail_ipe` (`ip_email`) / `login_fail_em` (`email`) | 5 / 12 | 900s / 3600s |
+| `auth_login_failure_lock` | `IdentityService.login` failed password (atomic pre-PBKDF2 slot reservation; cleared per IP+email on login and globally on `reset-password`) | `login_fail_ipe` (`ip_email`) / `login_fail_em` (`email`) | 5 / 12 | 900s / 3600s |
 | `auth_register` | `POST /api/v1/identity/register` | `ip_burst` (`ip`) / `email_burst` (`email`) / `ip_daily` (`ip`) | 5 / 3 / 20 | 900s / 900s / 86400s |
 | `auth_verify_otp` | `POST /api/v1/identity/verify-otp` | `ip_burst` (`ip`) / `email_burst` (`email`) | 10 / 8 | 900s / 900s |
 | `auth_resend_otp` | `POST /api/v1/identity/resend-otp` | `ip_burst` (`ip`) / `email_burst` (`email`) | 6 / 4 | 900s / 900s |
@@ -92,3 +92,7 @@ Permitted requests emit `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit
 - **OTP 60s resend cooldown** and **5-attempt OTP challenge lock** inside `IdentityService` remain enforced in PostgreSQL as durable domain invariants.
 - **Database migrations / schemas:** Unchanged (`prisma/schema.prisma` untouched).
 - **BFF Session Preservation on 429:** `/api/auth/refresh` preserves `429` and `503` without clearing valid HttpOnly session cookies.
+- **Targeted Account DoS Assessment (Global Email Failure Lock):**
+  - `login_fail_ipe` (`5 / 15m`) stops single-IP attacks with zero impact on the victim logging in from another IP.
+  - `login_fail_em` (`12 / 1h` across all IPs combined) limits distributed botnet sprays without revealing account existence, with an explicit residual trade-off: an attacker controlling 3+ distinct IPs can trigger a 1-hour global login cooldown against a known institutional email.
+  - **Mitigations implemented:** (a) legitimate valid password login refunds only its single reserved slot rather than letting attackers reset the global count, (b) `forgot-password` + `reset-password` operate on separate quotas (`auth_forgot_password`, `auth_reset_password`), and (c) completing `IdentityService.resetPassword` clears `login_fail_em` immediately for self-service recovery.

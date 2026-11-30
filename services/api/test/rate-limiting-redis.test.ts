@@ -161,7 +161,7 @@ describe('Real Redis Distributed Rate Limiting, Outage Fail-Closed & Reconnect R
       // 3. Two separate NestJS HTTP instances sharing Redis enforce shared rate limit consistently
       const prevOverride = process.env.RATE_LIMIT_POLICY_OVERRIDES;
       const prevProxy = process.env.RATE_LIMIT_PROXY_SECRET;
-      process.env.RATE_LIMIT_PROXY_SECRET = 'test-redis-bff-proxy-secret-min-16';
+      process.env.RATE_LIMIT_PROXY_SECRET = 'test-redis-bff-proxy-secret-min-32-chars';
       process.env.RATE_LIMIT_POLICY_OVERRIDES = JSON.stringify({
         auth_reset_password: { ip_burst: { limit: 4, windowSec: 30 } },
       });
@@ -221,18 +221,25 @@ describe('Real Redis Distributed Rate Limiting, Outage Fail-Closed & Reconnect R
         assert.strictEqual(fifth.status, 429);
         assert.ok(Number(fifth.headers.get('retry-after')) >= 1);
 
-        // 4. Failure bucket increment & reset backed by Redis
-        const rlForFailures = new RateLimitingService(keySvc, storeA);
+        // 4. Atomic concurrent failure-slot reservation & release backed by real Redis across two stores
+        const rlA = new RateLimitingService(keySvc, storeA);
+        const rlB = new RateLimitingService(keySvc, storeB);
         const failEmail = `fail-${runTag}@ds.study.iitm.ac.in`;
-        for (let f = 0; f < 5; f++) {
-          await rlForFailures.recordLoginFailure(syntheticIp, failEmail);
-        }
-        await assert.rejects(
-          () => rlForFailures.assertLoginNotLocked(syntheticIp, failEmail),
-          (err: any) => err.status === 429,
+        const parallelSlots = await Promise.all(
+          Array.from({ length: 12 }, (_, idx) =>
+            (idx % 2 === 0 ? rlA : rlB)
+              .acquireLoginAttemptSlots(syntheticIp, failEmail)
+              .then(() => 200, (err: any) => err.status ?? err.getStatus?.()),
+          ),
         );
-        await rlForFailures.resetLoginFailures(syntheticIp, failEmail);
-        await rlForFailures.assertLoginNotLocked(syntheticIp, failEmail);
+        assert.strictEqual(parallelSlots.filter((s) => s === 200).length, 5);
+        assert.strictEqual(parallelSlots.filter((s) => s === 429).length, 7);
+
+        await rlA.releaseLoginAttemptSlotsOnValidPassword(syntheticIp, failEmail, true);
+        await rlA.clearEmailLoginLock(failEmail);
+        await rlA.acquireLoginAttemptSlots(syntheticIp, failEmail);
+        await rlA.releaseLoginAttemptSlotsOnValidPassword(syntheticIp, failEmail, true);
+        await rlA.clearEmailLoginLock(failEmail);
 
         // 5. Live outage fail-closed (503) & automatic reconnect recovery via local TCP proxy in front of Redis
         const parsedRedisUrl = new URL(REDIS_URL);

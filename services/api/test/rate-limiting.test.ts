@@ -21,7 +21,6 @@ import {
 } from '../src/modules/rate-limiting/rate-limit-key.service';
 import {
   RateLimitingService,
-  RateLimitExceededException,
   createConfiguredRateLimitStore,
 } from '../src/modules/rate-limiting/rate-limiting.service';
 import { RateLimitGuard } from '../src/modules/rate-limiting/rate-limiting.guard';
@@ -139,17 +138,19 @@ describe('Rate Limiting Core Unit & Production Guardrails', () => {
     await withEnv(
       {
         NODE_ENV: 'test',
-        RATE_LIMIT_PROXY_SECRET: 'bff-hmac-proxy-secret-min-16-chars',
+        RATE_LIMIT_PROXY_SECRET: 'bff-hmac-proxy-secret-minimum-32-chars-ok',
         TRUSTED_PROXY_HOPS: '0',
       },
       () => {
         const keySvc = new RateLimitKeyService();
 
-        // Untrusted client sends spoofed X-Forwarded-For & fake x-smn-client-ip
+        // Untrusted client sends spoofed X-Forwarded-For, X-Real-IP, CF-Connecting-IP, X-Vercel-Forwarded-For & fake BFF sig
         const spoofedReq: any = {
           headers: {
             'x-forwarded-for': '198.51.100.99',
             'x-real-ip': '198.51.100.88',
+            'cf-connecting-ip': '198.51.100.66',
+            'x-vercel-forwarded-for': '198.51.100.55',
             'x-smn-client-ip': '198.51.100.77',
             'x-smn-bff-ts': String(Date.now()),
             'x-smn-bff-sig': 'deadbeef',
@@ -169,7 +170,16 @@ describe('Rate Limiting Core Unit & Production Guardrails', () => {
           '10.0.0.5',
         );
 
-        // Valid signed BFF headers accepted
+        // Short (< 32 chars) RATE_LIMIT_PROXY_SECRET fails closed and ignores BFF headers
+        process.env.RATE_LIMIT_PROXY_SECRET = 'short-secret-under-32';
+        const shortSecretSigned = signBffClientIpHeaders('198.51.100.77', process.env.RATE_LIMIT_PROXY_SECRET);
+        assert.strictEqual(
+          keySvc.extractClientIp({ headers: shortSecretSigned, socket: { remoteAddress: '10.0.0.5' } } as any),
+          '10.0.0.5',
+        );
+
+        // Restore valid >= 32-char secret -> accepted
+        process.env.RATE_LIMIT_PROXY_SECRET = 'bff-hmac-proxy-secret-minimum-32-chars-ok';
         const validHeaders = signBffClientIpHeaders(
           '198.51.100.77',
           process.env.RATE_LIMIT_PROXY_SECRET!,
@@ -179,14 +189,29 @@ describe('Rate Limiting Core Unit & Production Guardrails', () => {
           '198.51.100.77',
         );
 
-        // With TRUSTED_PROXY_HOPS=1, takes rightmost IP (appended by proxy), ignoring attacker's left-side spoof
+        // With TRUSTED_PROXY_HOPS=1, takes rightmost IP (appended by proxy), ignoring left-side XFF and edge-header spoofs
         process.env.TRUSTED_PROXY_HOPS = '1';
         assert.strictEqual(
           keySvc.extractClientIp({
-            headers: { 'x-forwarded-for': '9.9.9.9, 198.51.100.44' },
+            headers: {
+              'x-forwarded-for': '9.9.9.9, 198.51.100.44',
+              'cf-connecting-ip': '198.51.100.66',
+              'x-real-ip': '198.51.100.88',
+              'x-vercel-forwarded-for': '198.51.100.55',
+            },
             socket: { remoteAddress: '127.0.0.1' },
           } as any),
           '198.51.100.44',
+        );
+
+        // With TRUSTED_PROXY_HOPS=2 when chain has fewer than 2 hops, falls back safely to socket IP (no underflow onto spoofed XFF)
+        process.env.TRUSTED_PROXY_HOPS = '2';
+        assert.strictEqual(
+          keySvc.extractClientIp({
+            headers: { 'x-forwarded-for': '9.9.9.9' },
+            socket: { remoteAddress: '10.20.30.40' },
+          } as any),
+          '10.20.30.40',
         );
 
         // HMAC keys never embed plaintext email or raw IP
@@ -311,7 +336,7 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
         NODE_ENV: 'test',
         JWT_ACCESS_SECRET: 'test-jwt-secret-rate-limiting-suite-123456',
         RATE_LIMIT_HMAC_SECRET: 'test-rl-hmac-secret-rate-limiting-suite-654321',
-        RATE_LIMIT_PROXY_SECRET: 'test-rl-bff-proxy-secret-min-16-chars',
+        RATE_LIMIT_PROXY_SECRET: 'test-rl-bff-proxy-secret-minimum-32-chars',
         REVIEWER_API_KEY: 'test-reviewer-secret-key',
         TRUSTED_PROXY_HOPS: '0',
         RATE_LIMIT_POLICY_OVERRIDES: JSON.stringify({
@@ -466,14 +491,28 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
             429,
           );
 
+          // 6b. Reviewer rate-limit identity derives strictly from verified credential key (rotating x-smn-reviewer-id cannot bypass!)
+          // First test unverified attacker with forged/invalid x-smn-reviewer-key + rotating x-smn-reviewer-id cannot burn valid reviewer quota:
+          for (let forged = 0; forged < 3; forged++) {
+            const badRev = await fetch(`${base}/test-api/verification/pending`, {
+              headers: {
+                'x-smn-reviewer-key': 'wrong-attacker-key',
+                'x-smn-reviewer-id': `spoofed_${forged}`,
+                ...bff(`10.50.1.${forged + 1}`),
+              },
+            });
+            assert.strictEqual(badRev.status, 403);
+          }
+
+          // Now verified reviewer with rotating x-smn-reviewer-id still shares the exact verified credential quota (limit 2):
           for (let rev = 0; rev < 2; rev++) {
             assert.strictEqual(
               (
                 await fetch(`${base}/test-api/verification/pending`, {
                   headers: {
                     'x-smn-reviewer-key': 'test-reviewer-secret-key',
-                    'x-smn-reviewer-id': 'rev_1',
-                    ...bff('10.50.0.1'),
+                    'x-smn-reviewer-id': `spoofed_alias_${rev}`,
+                    ...bff(`10.50.2.${rev + 1}`),
                   },
                 })
               ).status,
@@ -485,8 +524,8 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
               await fetch(`${base}/test-api/verification/pending`, {
                 headers: {
                   'x-smn-reviewer-key': 'test-reviewer-secret-key',
-                  'x-smn-reviewer-id': 'rev_1',
-                  ...bff('10.50.0.2'),
+                  'x-smn-reviewer-id': 'spoofed_alias_bypass_attempt',
+                  ...bff('10.50.2.99'),
                 },
               })
             ).status,
@@ -521,21 +560,25 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
     );
   });
 
-  test('IdentityService login failure tracking prevents brute force, resets on valid login, and preserves anti-enumeration', async () => {
+  test('IdentityService atomic login failure slots eliminate TOCTOU concurrency, enforce cross-IP lock, preserve anti-enumeration, and recover via resetPassword', async () => {
     const keySvc = new RateLimitKeyService();
     const store = new MemoryRateLimitStore();
     const rlSvc = new RateLimitingService(keySvc, store);
     const cryptoSvc = new CryptoService();
 
-    const validHash = await cryptoSvc.hashPasswordAsync('CorrectPassword123!');
-    const mockPrisma: any = {
+    let currentPasswordHash = await cryptoSvc.hashPasswordAsync('CorrectPassword123!');
+    const resetTokenRaw = 'valid-recovery-reset-token-123456';
+    const resetTokenHash = cryptoSvc.sha256(resetTokenRaw);
+    let resetConsumedAt: Date | null = null;
+
+    const txMock: any = {
       account: {
         findUnique: async ({ where }: any) =>
           where.email === 'valid@ds.study.iitm.ac.in'
             ? {
                 id: 'acc-1',
                 email: 'valid@ds.study.iitm.ac.in',
-                passwordHash: validHash,
+                passwordHash: currentPasswordHash,
                 emailVerifiedAt: new Date(),
                 accountStatus: 'active',
                 deletedAt: null,
@@ -543,11 +586,43 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
                 profile: null,
               }
             : null,
+        update: async ({ data }: any) => {
+          if (data.passwordHash) currentPasswordHash = data.passwordHash;
+          return { id: 'acc-1' };
+        },
+      },
+      passwordResetToken: {
+        findUnique: async ({ where }: any) =>
+          where.tokenHash === resetTokenHash
+            ? {
+                id: 'prt-1',
+                accountId: 'acc-1',
+                tokenHash: resetTokenHash,
+                consumedAt: resetConsumedAt,
+                expiresAt: new Date(Date.now() + 600_000),
+                account: {
+                  id: 'acc-1',
+                  email: 'valid@ds.study.iitm.ac.in',
+                  emailVerifiedAt: new Date(),
+                  accountStatus: 'active',
+                },
+              }
+            : null,
+        update: async ({ data }: any) => {
+          resetConsumedAt = data.consumedAt;
+          return {};
+        },
       },
       appSession: {
         create: async (args: any) => ({ id: 'sess-1', ...args.data }),
+        updateMany: async () => ({ count: 1 }),
+      },
+      auditEvent: {
+        create: async () => ({}),
       },
     };
+    const mockPrisma: any = { ...txMock, $transaction: async (cb: any) => cb(txMock) };
+
     const ident = new IdentityService(
       mockPrisma,
       cryptoSvc,
@@ -557,31 +632,35 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
       rlSvc,
     );
 
-    // 4 wrong passwords -> 401; 5th -> 401; 6th -> 429 RateLimitExceededException
-    for (let i = 0; i < 5; i++) {
-      await assert.rejects(
-        () => ident.login({ email: 'valid@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.10'),
-        (err: any) => err.status === 401,
-      );
-    }
-    await assert.rejects(
-      () => ident.login({ email: 'valid@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.10'),
-      (err: any) => err instanceof RateLimitExceededException && err.getStatus() === 429 && err.retryAfterSec >= 1,
+    // 1. Concurrent same-IP brute force (20 parallel attempts): strictly 5 reach PBKDF2/401, 15 fail immediately with 429 (zero TOCTOU overshoot)
+    const concurrentSameIp = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        ident
+          .login({ email: 'valid@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.10')
+          .then(
+            () => ({ status: 200 }),
+            (err: any) => ({ status: err.status ?? err.getStatus?.() }),
+          ),
+      ),
     );
+    assert.strictEqual(concurrentSameIp.filter((r) => r.status === 401).length, 5);
+    assert.strictEqual(concurrentSameIp.filter((r) => r.status === 429).length, 15);
 
-    // Anti-enumeration: nonexistent email locks at exact same 5-attempt threshold with identical status/code
-    for (let i = 0; i < 5; i++) {
-      await assert.rejects(
-        () => ident.login({ email: 'nonexistent@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.10'),
-        (err: any) => err.status === 401,
-      );
-    }
-    await assert.rejects(
-      () => ident.login({ email: 'nonexistent@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.10'),
-      (err: any) => err instanceof RateLimitExceededException && err.getStatus() === 429,
+    // 2. Concurrent anti-enumeration: nonexistent email locks at exact same 5/15 split under concurrency
+    const concurrentMissing = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        ident
+          .login({ email: 'nonexistent@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.10')
+          .then(
+            () => ({ status: 200 }),
+            (err: any) => ({ status: err.status ?? err.getStatus?.() }),
+          ),
+      ),
     );
+    assert.strictEqual(concurrentMissing.filter((r) => r.status === 401).length, 5);
+    assert.strictEqual(concurrentMissing.filter((r) => r.status === 429).length, 15);
 
-    // Different IP can still log in until global email cap (12) is hit, and valid login resets IP+email failure bucket
+    // 3. Valid login resets IP+email bucket while decrementing only its 1 reserved slot from global email count
     for (let i = 0; i < 3; i++) {
       await assert.rejects(
         () => ident.login({ email: 'valid@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.20'),
@@ -594,13 +673,32 @@ describe('Rate Limiting HTTP Pipeline, Anti-Enumeration & Security Suites', () =
     );
     assert.strictEqual(okLogin.message, 'Signed in successfully.');
 
-    // Counter reset verified: user gets fresh attempts after valid login
-    for (let i = 0; i < 4; i++) {
-      await assert.rejects(
-        () => ident.login({ email: 'valid@ds.study.iitm.ac.in', password: 'WrongPassword!' }, '198.51.100.20'),
-        (err: any) => err.status === 401,
-      );
-    }
+    // Remaining global budget was 12 - 5 (from .10) - 3 (from .20) = 4 (because okLogin refunded its own slot cleanly)
+    // Now simulate concurrent cross-IP distributed password spray (10 IPs simultaneously targeting same victim email):
+    // Strictly 4 attempts succeed to 401 before hitting global email limit (12); remaining 6 reject at 429!
+    const concurrentCrossIp = await Promise.all(
+      Array.from({ length: 10 }, (_, idx) =>
+        ident
+          .login(
+            { email: 'valid@ds.study.iitm.ac.in', password: 'WrongPassword!' },
+            `198.51.101.${idx + 1}`,
+          )
+          .then(
+            () => ({ status: 200 }),
+            (err: any) => ({ status: err.status ?? err.getStatus?.() }),
+          ),
+      ),
+    );
+    assert.strictEqual(concurrentCrossIp.filter((r) => r.status === 401).length, 4);
+    assert.strictEqual(concurrentCrossIp.filter((r) => r.status === 429).length, 6);
+
+    // 4. Targeted account DoS mitigation: verified password reset clears global email login lock immediately
+    await ident.resetPassword({ token: resetTokenRaw, newPassword: 'RecoveredPassword123!' });
+    const postResetLogin = await ident.login(
+      { email: 'valid@ds.study.iitm.ac.in', password: 'RecoveredPassword123!' },
+      '198.51.102.50',
+    );
+    assert.strictEqual(postResetLogin.message, 'Signed in successfully.');
 
     await rlSvc.onModuleDestroy();
   });

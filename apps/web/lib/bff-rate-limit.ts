@@ -7,6 +7,10 @@ export const RATE_LIMIT_FORWARD_HEADERS = [
   'ratelimit-reset',
 ] as const;
 
+export const RATE_LIMIT_PROXY_SECRET_MIN_LENGTH = 32;
+
+export type BffTrustedIpSource = 'vercel' | 'cloudflare' | 'proxy' | 'none';
+
 export interface HeaderReadableRequest {
   headers: { get(name: string): string | null };
   ip?: string;
@@ -41,28 +45,63 @@ export function normalizeBffIp(raw: string | null | undefined): string | null {
   return null;
 }
 
+export function resolveBffTrustedIpSource(env: NodeJS.ProcessEnv = process.env): BffTrustedIpSource {
+  const configured = env.BFF_TRUSTED_IP_SOURCE?.trim().toLowerCase();
+  if (
+    configured === 'vercel' ||
+    configured === 'cloudflare' ||
+    configured === 'proxy' ||
+    configured === 'none'
+  ) {
+    return configured;
+  }
+  if (env.VERCEL === '1') {
+    return 'vercel';
+  }
+  return 'none';
+}
+
 /**
- * Extracts verified client IP from trusted hosting platform headers inside BFF,
- * ignoring arbitrary left-side spoofed X-Forwarded-For values.
+ * Extracts verified client IP strictly according to the declared edge topology (BFF_TRUSTED_IP_SOURCE):
+ * - 'vercel': trusts edge-set x-vercel-forwarded-for / x-real-ip, ignoring spoofable cf-connecting-ip and x-forwarded-for.
+ * - 'cloudflare': trusts edge-set cf-connecting-ip only.
+ * - 'proxy': reads rightmost BFF_TRUSTED_PROXY_HOPS from x-forwarded-for only when chain length >= hops.
+ * - 'none': ignores ALL forwarding headers (x-forwarded-for, x-real-ip, cf-connecting-ip, x-vercel-forwarded-for).
  */
-export function resolveVerifiedClientIp(request: HeaderReadableRequest): string | null {
-  const vercelIp = normalizeBffIp(request.headers.get('x-vercel-forwarded-for')?.split(',').pop());
-  if (vercelIp) return vercelIp;
+export function resolveVerifiedClientIp(
+  request: HeaderReadableRequest,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const source = resolveBffTrustedIpSource(env);
 
-  const cfIp = normalizeBffIp(request.headers.get('cf-connecting-ip'));
-  if (cfIp) return cfIp;
-
-  const realIp = normalizeBffIp(request.headers.get('x-real-ip'));
-  if (realIp) return realIp;
-
-  const xff = request.headers.get('x-forwarded-for');
-  if (xff) {
-    const parts = xff
-      .split(',')
-      .map((part) => normalizeBffIp(part))
-      .filter((ip): ip is string => Boolean(ip));
-    if (parts.length > 0) {
-      return parts[parts.length - 1];
+  if (source === 'vercel') {
+    const vercelForwarded = request.headers.get('x-vercel-forwarded-for');
+    if (vercelForwarded) {
+      const firstValid = vercelForwarded
+        .split(',')
+        .map((part) => normalizeBffIp(part))
+        .find((ip): ip is string => Boolean(ip));
+      if (firstValid) return firstValid;
+    }
+    const realIp = normalizeBffIp(request.headers.get('x-real-ip'));
+    if (realIp) return realIp;
+  } else if (source === 'cloudflare') {
+    const cfIp = normalizeBffIp(request.headers.get('cf-connecting-ip'));
+    if (cfIp) return cfIp;
+  } else if (source === 'proxy') {
+    const trustedHops = Math.max(
+      1,
+      Number.parseInt(env.BFF_TRUSTED_PROXY_HOPS || '1', 10) || 1,
+    );
+    const xff = request.headers.get('x-forwarded-for');
+    if (xff) {
+      const parts = xff
+        .split(',')
+        .map((part) => normalizeBffIp(part))
+        .filter((ip): ip is string => Boolean(ip));
+      if (parts.length >= trustedHops) {
+        return parts[parts.length - trustedHops];
+      }
     }
   }
 
@@ -83,9 +122,9 @@ export function buildBffForwardHeaders(
 ): Record<string, string> {
   const headers: Record<string, string> = { ...baseHeaders };
   const proxySecret = env.RATE_LIMIT_PROXY_SECRET?.trim();
-  const clientIp = resolveVerifiedClientIp(request);
+  const clientIp = resolveVerifiedClientIp(request, env);
 
-  if (proxySecret && proxySecret.length >= 16 && clientIp) {
+  if (proxySecret && proxySecret.length >= RATE_LIMIT_PROXY_SECRET_MIN_LENGTH && clientIp) {
     const ts = String(Date.now());
     const sig = crypto
       .createHmac('sha256', proxySecret)
