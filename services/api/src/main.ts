@@ -23,6 +23,7 @@ async function bootstrap() {
       return callback(null, false);
     },
     credentials: true,
+    exposedHeaders: ['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
   });
 
   // Global prefix per Document 06 §9

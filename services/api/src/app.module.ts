@@ -12,6 +12,7 @@ import { SafetyModule } from './modules/safety/safety.module';
 import { CallingModule } from './modules/calling/calling.module';
 import { TogetherModule } from './modules/together/together.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
+import { RateLimitingModule } from './modules/rate-limiting/rate-limiting.module';
 import { RetentionModule } from './modules/retention/retention.module';
 
 @Module({
@@ -21,8 +22,9 @@ import { RetentionModule } from './modules/retention/retention.module';
       envFilePath: ['.env.local', 'services/api/.env.local', '.env'],
     }),
     PrismaModule,
-    RealtimeModule,
     SecurityModule,
+    RateLimitingModule,
+    RealtimeModule,
     VerificationModule,
     HealthModule,
     IdentityModule,

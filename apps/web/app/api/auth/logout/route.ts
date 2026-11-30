@@ -5,6 +5,7 @@ import {
   getBackendBaseUrl,
   verifyOriginAndCsrf,
   clearAuthCookies,
+  buildBffForwardHeaders,
 } from '../../../../lib/server-bff';
 
 export async function POST(request: NextRequest) {
@@ -17,10 +18,10 @@ export async function POST(request: NextRequest) {
   if (accessToken && refreshToken) {
     await fetch(`${getBackendBaseUrl()}/identity/logout`, {
       method: 'POST',
-      headers: {
+      headers: buildBffForwardHeaders(request, {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
-      },
+      }),
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     }).catch(() => null);

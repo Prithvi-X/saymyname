@@ -4,6 +4,8 @@ import {
   verifyOriginAndCsrf,
   setAuthCookies,
   stripSensitiveTokens,
+  buildBffForwardHeaders,
+  copyRateLimitResponseHeaders,
 } from '../../../../lib/server-bff';
 
 export async function POST(request: NextRequest) {
@@ -14,15 +16,18 @@ export async function POST(request: NextRequest) {
   try {
     const res = await fetch(`${getBackendBaseUrl()}/identity/verify-otp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildBffForwardHeaders(request, { 'Content-Type': 'application/json' }),
       body,
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return NextResponse.json(data, { status: res.status });
+      const errRes = NextResponse.json(data, { status: res.status });
+      copyRateLimitResponseHeaders(res.headers, errRes.headers);
+      return errRes;
     }
     const response = NextResponse.json(stripSensitiveTokens(data), { status: 200 });
+    copyRateLimitResponseHeaders(res.headers, response.headers);
     if (data.accessToken) {
       setAuthCookies(request, response, data.accessToken, data.refreshToken);
     }

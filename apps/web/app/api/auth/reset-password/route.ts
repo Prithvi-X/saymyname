@@ -3,6 +3,8 @@ import {
   getBackendBaseUrl,
   verifyOriginAndCsrf,
   clearAuthCookies,
+  buildBffForwardHeaders,
+  copyRateLimitResponseHeaders,
 } from '../../../../lib/server-bff';
 
 export async function POST(request: NextRequest) {
@@ -13,12 +15,13 @@ export async function POST(request: NextRequest) {
   try {
     const res = await fetch(`${getBackendBaseUrl()}/identity/reset-password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildBffForwardHeaders(request, { 'Content-Type': 'application/json' }),
       body,
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
     const response = NextResponse.json(data, { status: res.status });
+    copyRateLimitResponseHeaders(res.headers, response.headers);
     if (res.ok) {
       clearAuthCookies(request, response);
     }
