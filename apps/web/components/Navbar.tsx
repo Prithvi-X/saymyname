@@ -131,13 +131,19 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
       ];
 
   const isSignUpRoute = pathname === '/onboarding' || pathname === '/register';
+  const isLoginCanvasNav =
+    pathname === '/login' && !isActiveMember && !isAuthenticatedIncomplete;
 
   return (
     <header
       ref={headerRef}
       data-testid="production-navbar"
       data-shell-mode={isActiveMember ? 'member' : isAuthenticatedIncomplete ? 'incomplete' : 'public'}
-      className="bg-[#0D172A] border-b border-[#2B4266] sticky top-0 z-50 font-ui select-none"
+      className={`sticky top-0 z-50 font-ui select-none transition-colors ${
+        isLoginCanvasNav && !mobileMenuOpen
+          ? 'bg-[#070B16]/85 md:bg-transparent border-b border-transparent'
+          : 'bg-[#0D172A] border-b border-[#2B4266]'
+      }`}
     >
       <div className="container-app flex items-center justify-between gap-2 lg:gap-4 h-[64px] md:h-[68px]">
         {/* Brand Lockup (Left Anchor) */}
@@ -357,13 +363,33 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                   <Link
                     href="/onboarding"
                     aria-current={isSignUpRoute ? 'page' : undefined}
-                    className={`min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] text-sm font-semibold transition-colors ps-focus-ring whitespace-nowrap ${
+                    className={`relative overflow-hidden min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] text-sm font-semibold transition-colors ps-focus-ring whitespace-nowrap ${
                       isSignUpRoute
                         ? 'bg-[#0F56B5] text-white ring-2 ring-[#5CB8FF]'
-                        : 'bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white'
+                        : isLoginCanvasNav
+                          ? 'bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_60%,#0D4FA8_100%)] hover:bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_60%,#0F5BBF_100%)] border border-[#5CB8FF]/50 text-white'
+                          : 'bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white'
                     }`}
                   >
-                    Sign Up
+                    {isLoginCanvasNav && (
+                      <svg
+                        aria-hidden="true"
+                        focusable="false"
+                        width="28"
+                        height="40"
+                        viewBox="0 0 28 40"
+                        fill="none"
+                        className="pointer-events-none select-none absolute right-0 bottom-0 opacity-75"
+                      >
+                        <rect x="23" y="35" width="5" height="5" fill="#35C8F4" fillOpacity="0.85" />
+                        <rect x="18" y="35" width="5" height="5" fill="#6BB5FF" fillOpacity="0.55" />
+                        <rect x="23" y="30" width="5" height="5" fill="#6BB5FF" fillOpacity="0.65" />
+                        <rect x="18" y="30" width="5" height="5" fill="#0B3B84" fillOpacity="0.5" />
+                        <rect x="23" y="25" width="5" height="5" fill="#0B3B84" fillOpacity="0.45" />
+                        <rect x="13" y="35" width="5" height="5" fill="#35C8F4" fillOpacity="0.35" />
+                      </svg>
+                    )}
+                    <span className="relative z-10">Sign Up</span>
                   </Link>
                 </div>
               )}

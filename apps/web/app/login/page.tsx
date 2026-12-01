@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AuthSplitShell } from '../../components/auth';
+import { LoginCanvas } from '../../components/auth';
 import { OnboardingAlert } from '../../components/onboarding';
 import { Button, Input, PasswordInput } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -11,19 +11,39 @@ import { useAuth } from '../../lib/auth-context';
 import { buildSafeOtpResumeHref } from '../../lib/onboarding-helpers';
 import { appendSafeReturnUrl, resolveSafeReturnUrl } from '../../lib/return-path';
 
-function LockIcon() {
+function MailIcon() {
   return (
     <svg
-      width="14"
-      height="14"
+      width="17"
+      height="17"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="shrink-0 text-[#8CE7FF]"
+      className="text-[#9AB0CE]"
+    >
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </svg>
+  );
+}
+
+function LockIcon({ size = 17, className = 'text-[#9AB0CE]' }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`shrink-0 ${className}`}
     >
       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
@@ -82,19 +102,11 @@ function LoginFormContent() {
   };
 
   return (
-    <AuthSplitShell variant="split">
+    <LoginCanvas>
       <div className="space-y-6">
-        <div className="space-y-1.5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8CE7FF]">
-            Member Sign In
-          </p>
-          <h2 className="text-[24px] sm:text-[26px] font-display font-bold tracking-[-0.015em] text-[#F1F5FB]">
-            Sign in to SayMyName
-          </h2>
-          <p className="text-[13px] leading-relaxed text-[#B6C3D6]">
-            Use your verified IIT Madras non-campus BS institutional email and password.
-          </p>
-        </div>
+        <h2 className="text-[26px] sm:text-[30px] font-display font-bold tracking-[-0.02em] leading-tight text-[#F1F5FB]">
+          Sign In
+        </h2>
 
         {accountDeleted ? (
           <OnboardingAlert variant="success">
@@ -117,36 +129,47 @@ function LoginFormContent() {
         ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <Input
-            theme="pixel-signal"
-            label="IITM Student Email"
-            type="email"
-            required
-            autoComplete="email"
-            placeholder="rollnumber@ds.study.iitm.ac.in"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <div>
+            <label htmlFor="login-email" className="sr-only">
+              IITM study email
+            </label>
+            <Input
+              id="login-email"
+              theme="pixel-signal"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="IITM study email"
+              leftIcon={<MailIcon />}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="!bg-[#0A1328]/85 !border-[#2D4D7B] hover:!border-[#4875B2] focus:!border-[#5CB8FF] !rounded-[10px]"
+            />
+          </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#B6C3D6]">Password</span>
+          <div className="space-y-2">
+            <label htmlFor="login-password" className="sr-only">
+              Password
+            </label>
+            <PasswordInput
+              id="login-password"
+              theme="pixel-signal"
+              required
+              autoComplete="current-password"
+              placeholder="Password"
+              leftIcon={<LockIcon />}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="!bg-[#0A1328]/85 !border-[#2D4D7B] hover:!border-[#4875B2] focus:!border-[#5CB8FF] !rounded-[10px]"
+            />
+            <div className="flex justify-end">
               <Link
                 href="/forgot-password"
-                className="text-[12px] text-[#8CE7FF] hover:text-[#F1F5FB] ps-focus-ring rounded-[4px] px-1 py-0.5 transition-colors"
+                className="text-[13px] font-medium text-[#3FA9F5] hover:text-[#8CE7FF] ps-focus-ring rounded-[4px] px-1 py-0.5 transition-colors"
               >
                 Forgot password?
               </Link>
             </div>
-            <PasswordInput
-              theme="pixel-signal"
-              aria-label="Password"
-              required
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
           </div>
 
           <Button
@@ -154,29 +177,57 @@ function LoginFormContent() {
             type="submit"
             variant="primary"
             size="lg"
-            className="w-full"
+            className="relative overflow-hidden w-full !h-12 !rounded-[10px] !border-[#5CB8FF]/55 !bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_58%,#0D4FA8_100%)] hover:!bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_58%,#0F5BBF_100%)] !shadow-[0_6px_24px_rgba(22,119,242,0.3)]"
             isLoading={loading}
           >
-            Sign In
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="96"
+              height="48"
+              viewBox="0 0 96 48"
+              fill="none"
+              className="pointer-events-none select-none absolute right-0 inset-y-0 h-full opacity-85"
+            >
+              <rect x="88" y="0" width="8" height="8" fill="#0B3B84" fillOpacity="0.55" />
+              <rect x="88" y="8" width="8" height="8" fill="#35C8F4" fillOpacity="0.65" />
+              <rect x="88" y="16" width="8" height="8" fill="#6BB5FF" fillOpacity="0.8" />
+              <rect x="88" y="24" width="8" height="8" fill="#35C8F4" fillOpacity="0.7" />
+              <rect x="88" y="32" width="8" height="8" fill="#0B3B84" fillOpacity="0.75" />
+              <rect x="88" y="40" width="8" height="8" fill="#35C8F4" fillOpacity="0.6" />
+              <rect x="80" y="8" width="8" height="8" fill="#0B3B84" fillOpacity="0.45" />
+              <rect x="80" y="16" width="8" height="8" fill="#35C8F4" fillOpacity="0.55" />
+              <rect x="80" y="24" width="8" height="8" fill="#0D4A9E" fillOpacity="0.65" />
+              <rect x="80" y="32" width="8" height="8" fill="#6BB5FF" fillOpacity="0.7" />
+              <rect x="80" y="40" width="8" height="8" fill="#0B3B84" fillOpacity="0.55" />
+              <rect x="72" y="16" width="8" height="8" fill="#6BB5FF" fillOpacity="0.4" />
+              <rect x="72" y="24" width="8" height="8" fill="#35C8F4" fillOpacity="0.5" />
+              <rect x="72" y="32" width="8" height="8" fill="#0B3B84" fillOpacity="0.45" />
+              <rect x="64" y="24" width="8" height="8" fill="#35C8F4" fillOpacity="0.3" />
+              <rect x="64" y="40" width="8" height="8" fill="#6BB5FF" fillOpacity="0.3" />
+              <rect x="56" y="32" width="8" height="8" fill="#35C8F4" fillOpacity="0.2" />
+            </svg>
+            <span className="relative z-10">Sign In</span>
           </Button>
         </form>
 
-        <div className="rounded-[8px] border border-[#2B4266]/80 bg-[#070B16]/85 px-3.5 py-2.5 flex items-center gap-2.5 text-[12px] text-[#B6C3D6]">
-          <LockIcon />
-          <span>Protected httpOnly session. No public feed or unsolicited stranger messages.</span>
-        </div>
-
-        <div className="pt-4 border-t border-[#2B4266]/70 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#8797B0]">
-          <span>New to SayMyName?</span>
-          <Link
-            href={onboardingHref}
-            className="text-[#8CE7FF] hover:text-[#F1F5FB] font-medium ps-focus-ring rounded-[6px] px-2 py-1 transition-colors"
-          >
-            Create an account
-          </Link>
+        <div className="pt-4 border-t border-[#2B4266]/65 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9AB0CE]">
+            <span>New to SayMyName?</span>
+            <Link
+              href={onboardingHref}
+              className="font-medium text-[#6BB5FF] hover:text-[#8CE7FF] border border-[#2C6EC4]/45 bg-[#0B1733]/75 hover:bg-[#12244D]/85 rounded-[8px] px-3 py-1.5 ps-focus-ring transition-colors"
+            >
+              Create an account
+            </Link>
+          </div>
+          <p className="flex items-center gap-2 text-[11.5px] text-[#8797B0]">
+            <LockIcon size={12} className="text-[#6BB5FF]" />
+            <span>18+ verified IITM BS · Protected httpOnly session</span>
+          </p>
         </div>
       </div>
-    </AuthSplitShell>
+    </LoginCanvas>
   );
 }
 
@@ -184,7 +235,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex-1 min-h-full bg-[#070B16] flex items-center justify-center p-6 text-[#8797B0] text-[13px]">
+        <div className="flex-1 min-h-full bg-[#060A15] flex items-center justify-center p-6 text-[#8797B0] text-[13px]">
           Loading sign-in portal...
         </div>
       }

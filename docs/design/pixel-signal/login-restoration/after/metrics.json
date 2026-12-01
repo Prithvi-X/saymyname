@@ -1,0 +1,97 @@
+{
+  "metrics": [
+    {
+      "vp": "1920x1080",
+      "vw": 1920,
+      "vh": 1080,
+      "scrollW": 1920,
+      "scrollH": 1080,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "1440x900",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "scrollH": 900,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "1280x800",
+      "vw": 1280,
+      "vh": 800,
+      "scrollW": 1280,
+      "scrollH": 800,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "1024x768",
+      "vw": 1024,
+      "vh": 768,
+      "scrollW": 1024,
+      "scrollH": 768,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "768x1024",
+      "vw": 768,
+      "vh": 1024,
+      "scrollW": 768,
+      "scrollH": 1024,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "430x932",
+      "vw": 430,
+      "vh": 932,
+      "scrollW": 430,
+      "scrollH": 932,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "390x844",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "scrollH": 844,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "390x540",
+      "vw": 390,
+      "vh": 540,
+      "scrollW": 390,
+      "scrollH": 688,
+      "horizOv": false,
+      "footerCount": 0
+    },
+    {
+      "vp": "360x800",
+      "vw": 360,
+      "vh": 800,
+      "scrollW": 360,
+      "scrollH": 800,
+      "horizOv": false,
+      "footerCount": 0
+    }
+  ],
+  "functionalChecks": {
+    "emptyEmailErr": "Enter your IITM student email address.",
+    "emptyPassErr": "Enter your password.",
+    "beforeToggleType": "password",
+    "afterToggleType": "text",
+    "invalidCredErr": "Session expired or unauthorized. Please sign in again.",
+    "netErr": true,
+    "busyWhileLoading": "true",
+    "drawerVisible": true,
+    "navigatedForgot": true,
+    "forgotHasBoxedShell": 1
+  }
+}

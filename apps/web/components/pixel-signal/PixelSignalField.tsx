@@ -176,27 +176,43 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
       data-motion={motion}
       className={`pointer-events-none select-none overflow-hidden bg-[#070B16] ${className}`}
     >
-      {/* Atmospheric Lighting Layer: upper-left diagonal Electric Blue/Cyan beam + deep Midnight field */}
+      {/* Atmospheric Lighting Layer: upper diagonal Electric Blue/Cyan beam + lower-left Rose diagonal + deep Midnight field */}
       <div
         className="absolute inset-0"
         style={{
           backgroundImage: [
-            `radial-gradient(62% 54% at 14% 10%, rgba(22, 119, 242, ${blueBeamAlpha.toFixed(3)}), rgba(10, 20, 48, 0.42) 48%, transparent 78%)`,
-            `radial-gradient(36% 24% at 18% 12%, rgba(53, 200, 244, ${cyanCrestAlpha.toFixed(3)}), transparent 72%)`,
+            `radial-gradient(54% 46% at 28% 8%, rgba(22, 119, 242, ${blueBeamAlpha.toFixed(3)}), rgba(10, 20, 48, 0.4) 48%, transparent 78%)`,
+            `radial-gradient(30% 22% at 26% 7%, rgba(53, 200, 244, ${(cyanCrestAlpha * 1.15).toFixed(3)}), transparent 70%)`,
             variant === 'public'
-              ? `radial-gradient(50% 42% at 62% 8%, rgba(22, 119, 242, ${(blueBeamAlpha * 0.36).toFixed(3)}), transparent 74%)`
-              : `radial-gradient(38% 36% at 34% 48%, rgba(22, 119, 242, ${(blueBeamAlpha * 0.45).toFixed(3)}), transparent 76%)`,
+              ? `radial-gradient(48% 40% at 62% 8%, rgba(22, 119, 242, ${(blueBeamAlpha * 0.34).toFixed(3)}), transparent 74%)`
+              : `radial-gradient(38% 34% at 40% 34%, rgba(22, 119, 242, ${(blueBeamAlpha * 0.42).toFixed(3)}), transparent 76%)`,
             roseBloomAlpha > 0
-              ? `radial-gradient(34% 28% at 32% 96%, rgba(235, 55, 168, ${roseBloomAlpha.toFixed(3)}), rgba(131, 91, 231, ${(roseBloomAlpha * 0.35).toFixed(3)}) 45%, transparent 78%)`
+              ? `radial-gradient(38% 30% at 14% 92%, rgba(235, 55, 168, ${roseBloomAlpha.toFixed(3)}), rgba(131, 91, 231, ${(roseBloomAlpha * 0.36).toFixed(3)}) 46%, transparent 78%)`
               : 'none',
             variant === 'auth' || variant === 'public'
-              ? `radial-gradient(26% 22% at 96% 96%, rgba(53, 200, 244, ${(cyanCrestAlpha * 0.55).toFixed(3)}), transparent 72%)`
+              ? `radial-gradient(24% 20% at 96% 96%, rgba(53, 200, 244, ${(cyanCrestAlpha * 0.42).toFixed(3)}), transparent 72%)`
               : 'none',
           ]
             .filter((layer) => layer !== 'none')
             .join(', '),
         }}
       />
+
+      {/* Restrained faint local architectural grid solely beneath auth pixel trails */}
+      {variant === 'auth' && (
+        <div
+          className="hidden md:block absolute inset-0 opacity-45"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(43, 66, 102, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(43, 66, 102, 0.14) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+            maskImage:
+              'radial-gradient(48% 42% at 32% 16%, #000 0%, transparent 75%), radial-gradient(36% 32% at 16% 88%, #000 0%, transparent 75%)',
+            WebkitMaskImage:
+              'radial-gradient(48% 42% at 32% 16%, #000 0%, transparent 75%), radial-gradient(36% 32% at 16% 88%, #000 0%, transparent 75%)',
+          }}
+        />
+      )}
 
       {/* Desktop & Tablet Composition (md and above) */}
       <svg

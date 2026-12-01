@@ -190,8 +190,8 @@ test('Migrated Login, Forgot Password, and Reset Password render Pixel Signal wi
     { searchParams: { deleted: '1' } },
   );
   const loginHtml = renderToStaticMarkup(React.createElement(loginMod.default));
-  assert.match(loginHtml, /Sign in to SayMyName/);
-  assert.match(loginHtml, /Two identities\. One quiet interval\./);
+  assert.match(loginHtml, />Sign In<\/h2>/);
+  assert.match(loginHtml, /Two identities\.(?:<!-- -->)?<br\s*\/?>One quiet interval\./);
   assert.match(loginHtml, /Your account has been permanently deleted\./);
   assert.match(loginHtml, /Forgot password\?/);
   assert.match(loginHtml, /Create an account/);
@@ -414,6 +414,7 @@ test('Phase 6 production auth/onboarding sources contain no legacy Mineral Night
     'app/reset-password/page.tsx',
     'app/onboarding/page.tsx',
     'components/auth/AuthSplitShell.tsx',
+    'components/auth/LoginCanvas.tsx',
     'components/onboarding/OnboardingAlert.tsx',
     'components/onboarding/OnboardingProgress.tsx',
     'components/onboarding/StepAccountForm.tsx',

@@ -94,16 +94,16 @@ function hash2d(ix: number, iy: number, seed = 17): number {
 
 /**
  * Curated desktop artwork (viewBox 1600x1000):
- * - Upper-left electric-blue source sweeping down-right across the left stage
- * - Center-left irregular cobalt/indigo pixel cascade dissolving past x = 820
- * - Lower-left controlled rose/orchid bloom rising from (480..720, 740..980)
+ * - Upper-left / top electric-blue diagonal cascade sweeping toward center-top
+ * - Wide quiet dark negative-space pocket (x: 0..480, y: 180..660) framing brand mark & headline
+ * - Lower-left diagonal electric-pink/rose flow rising gently from bottom-left (y >= 640, x <= 560)
  * - Right region (x >= 880) kept >95% negative space so forms stay crisp & dark
  */
 function buildDesktopCells(): PixelCell[] {
   const cells: PixelCell[] = [];
-  const step = 40;
-  const cols = 24; // covers x = 0..960 cleanly, leaving right 640px quiet negative space
-  const rows = 25; // covers y = 0..1000
+  const step = 36;
+  const cols = 24; // covers x = 0..864 cleanly, leaving x >= 880 quiet negative space
+  const rows = 28; // covers y = 0..1008
 
   for (let gy = 0; gy < rows; gy++) {
     for (let gx = 0; gx < cols; gx++) {
@@ -112,91 +112,101 @@ function buildDesktopCells(): PixelCell[] {
       const h = hash2d(gx, gy, 31);
       const h2 = hash2d(gx, gy, 97);
 
-      // 1. Upper-left diagonal light crest & macro transition field (spine curves from (120,0) -> (680,440))
-      const dxBeam = (cx - (260 + cy * 0.65)) / 240;
-      const beamStrength = Math.exp(-(dxBeam * dxBeam) * 1.45) * Math.max(0, 1 - cy / 760);
+      // 1. Primary upper diagonal electric-blue trail:
+      // Sweeps down-right from upper-left/top crest (390, 0) -> (760, 520)
+      const beamSpineX = 395 + cy * 0.68;
+      const dxBeam = (cx - beamSpineX) / 145;
+      const beamFadeY = Math.max(0, 1 - cy / 640);
+      const beamStrength = Math.exp(-(dxBeam * dxBeam) * 1.35) * beamFadeY;
 
-      // 2. Central-left vertical architectural cascade column (strong around x: 480..740)
-      const dxCol = (cx - 600) / 145;
-      const colEnvelope = Math.exp(-(dxCol * dxCol) * 1.35);
+      // Secondary upper-left ambient scatter trailing off the main diagonal
+      const dxCrest = (cx - 430) / 170;
+      const dyCrest = (cy - 70) / 125;
+      const topCrestStrength = Math.exp(-(dxCrest * dxCrest + dyCrest * dyCrest) * 1.15);
 
-      // 3. Secondary upper-mid pixel halo around (440..760, 40..360) matching reference tile cluster
-      const dxTopCluster = (cx - 560) / 210;
-      const dyTopCluster = (cy - 180) / 180;
-      const topClusterStrength = Math.exp(-(dxTopCluster * dxTopCluster + dyTopCluster * dyTopCluster) * 1.2);
+      // 2. Lower-left diagonal rose/pink trail:
+      // Rises gently from bottom-left (40, 960) -> (380, 720) cleanly below headline pocket
+      const roseSpineY = 980 - cx * 0.56;
+      const dyRoseDiag = (cy - roseSpineY) / 115;
+      const roseSpanX = Math.max(0, 1 - Math.max(0, cx - 260) / 280);
+      const roseStrength =
+        cy >= 640 && cx <= 560
+          ? Math.exp(-(dyRoseDiag * dyRoseDiag) * 1.35) * roseSpanX
+          : 0;
 
-      // 4. Lower-left rose emotional bloom anchored around (560, 880)
-      const dxRose = (cx - 570) / 150;
-      const dyRose = (cy - 900) / 175;
-      const roseStrength = Math.exp(-(dxRose * dxRose + dyRose * dyRose) * 1.45);
+      // Keep wide dark pocket behind brand mark + hero headline clean
+      const inHeadlinePocket = cx < 410 && cy >= 170 && cy <= 670;
+      if (inHeadlinePocket && h > 0.04) continue;
 
-      const combinedBlue = Math.max(beamStrength * 0.92, colEnvelope * 0.72, topClusterStrength * 0.95);
+      const combinedBlue = Math.max(beamStrength, topCrestStrength * 0.92);
       const totalEnergy = Math.max(combinedBlue, roseStrength);
 
-      // Keep far-right edge (x >= 840) ultra-sparse dissolving micro fragments
-      if (cx >= 840 && h > 0.14) continue;
-      if (cx >= 780 && h > 0.36 && combinedBlue < 0.35) continue;
+      // Sparse independent isolated pixels in quiet peripheral band (x: 680..855)
+      const isWhisperScatter =
+        cx >= 680 && cx < 860 && cy >= 80 && cy <= 860 && h < 0.075 && h2 > 0.55;
 
-      // Skip weak background tiles to form intentional dark negative pockets
-      if (totalEnergy < 0.14) continue;
-      if (totalEnergy < 0.34 && h > 0.42) continue;
-      if (totalEnergy >= 0.34 && h > 0.82) continue;
+      if (!isWhisperScatter) {
+        if (totalEnergy < 0.16) continue;
+        if (totalEnergy < 0.36 && h > 0.38) continue;
+        if (totalEnergy >= 0.36 && h > 0.84) continue;
+      }
 
       // Determine group & tone
-      const isBloom = roseStrength > 0.28 && roseStrength >= combinedBlue * 0.52;
+      const isBloom = !isWhisperScatter && roseStrength > 0.22 && roseStrength >= combinedBlue * 0.6;
       let tone: PixelTone;
       let group: PixelClusterGroup;
 
       if (isBloom) {
         group = 'bloom';
-        if (roseStrength > 0.62 && h2 > 0.35) {
+        if (roseStrength > 0.66 && h2 > 0.3) {
           tone = 'rose-warm';
         } else if (roseStrength > 0.38) {
           tone = 'rose-bloom';
         } else {
           tone = 'orchid-bridge';
         }
-      } else if (cx >= 740) {
+      } else if (isWhisperScatter || cx >= 740) {
         group = 'edge';
         tone = h2 > 0.68 ? 'cobalt' : 'deep-navy';
-      } else if (beamStrength > 0.62 || (topClusterStrength > 0.68 && h2 > 0.55)) {
+      } else if (beamStrength > 0.66 || (topCrestStrength > 0.72 && h2 > 0.45)) {
         group = 'source';
-        tone = h2 > 0.8 ? 'cyan-crest' : 'electric-blue';
+        tone = h2 > 0.72 ? 'cyan-crest' : 'electric-blue';
       } else {
-        group = cx < 320 && cy > 460 ? 'perimeter' : 'cascade';
-        if (combinedBlue > 0.55) {
-          tone = h2 > 0.65 ? 'electric-blue' : 'cobalt';
-        } else if (combinedBlue > 0.3) {
+        group = cx < 260 && cy > 460 ? 'perimeter' : 'cascade';
+        if (combinedBlue > 0.52) {
+          tone = h2 > 0.6 ? 'electric-blue' : 'cobalt';
+        } else if (combinedBlue > 0.28) {
           tone = h2 > 0.5 ? 'cobalt' : 'indigo';
         } else {
           tone = 'deep-navy';
         }
       }
 
-      // Determine module scale on 40px / 20px / 10px orthographic grid
+      // Orthographic size hierarchy: strong 34px crest tiles dissolving into 18px & 10px particles
       let tier: PixelSizeTier = 'macro';
-      let size = 38; // 38px inside 40px cell gives crisp 2px architectural seam
+      let size = 34;
       let offsetX = 0;
       let offsetY = 0;
 
-      if (cx >= 720 || totalEnergy < 0.28 || (h2 < 0.26 && !isBloom)) {
-        tier = h2 < 0.14 || cx >= 800 ? 'micro' : 'medium';
+      if (isWhisperScatter || cx >= 720 || totalEnergy < 0.32 || (h2 < 0.28 && totalEnergy < 0.7)) {
+        tier = isWhisperScatter || h2 < 0.18 || cx >= 780 ? 'micro' : 'medium';
         if (tier === 'micro') {
           size = h > 0.5 ? 10 : 12;
-          offsetX = Math.floor(hash2d(gx, gy, 53) * 3) * 12;
-          offsetY = Math.floor(hash2d(gx, gy, 61) * 3) * 12;
+          offsetX = Math.floor(hash2d(gx, gy, 53) * 3) * 10;
+          offsetY = Math.floor(hash2d(gx, gy, 61) * 3) * 10;
         } else {
-          size = 19;
-          offsetX = hash2d(gx, gy, 43) > 0.5 ? 20 : 0;
-          offsetY = hash2d(gx, gy, 47) > 0.5 ? 20 : 0;
+          size = 18;
+          offsetX = hash2d(gx, gy, 43) > 0.5 ? 16 : 0;
+          offsetY = hash2d(gx, gy, 47) > 0.5 ? 16 : 0;
         }
       }
 
-      // Opacity calibrated by energy & tone so bright cores pop while periphery breathes
-      const rawOpacity = isBloom
-        ? 0.28 + roseStrength * 0.54
-        : 0.14 + combinedBlue * 0.58;
-      const baseOpacity = Number(Math.min(0.86, Math.max(0.12, rawOpacity)).toFixed(2));
+      const rawOpacity = isWhisperScatter
+        ? 0.24
+        : isBloom
+          ? 0.26 + roseStrength * 0.62
+          : 0.14 + combinedBlue * 0.68;
+      const baseOpacity = Number(Math.min(0.9, Math.max(0.12, rawOpacity)).toFixed(2));
 
       cells.push({
         id: `d-${gx}-${gy}`,
@@ -208,24 +218,26 @@ function buildDesktopCells(): PixelCell[] {
         baseOpacity,
         group,
         driftPhase: ((gx + gy) % 3) as 0 | 1 | 2,
-        outlined: tier === 'macro' && baseOpacity > 0.42 && h2 > 0.62,
+        outlined: tier === 'macro' && baseOpacity > 0.48 && h2 > 0.66,
       });
     }
   }
 
-  // Add curated bright sub-pixels near upper-left spine & lower-left bloom for sharper optical detail
+  // Curated optical anchors reinforcing diagonal crest & lower-left pink warmth without vertical clumping
   const focalAccents: PixelCell[] = [
-    { id: 'd-focal-1', x: 520, y: 80, size: 38, tier: 'macro', tone: 'electric-blue', baseOpacity: 0.72, group: 'source', driftPhase: 0, outlined: true },
-    { id: 'd-focal-2', x: 560, y: 120, size: 38, tier: 'macro', tone: 'cyan-crest', baseOpacity: 0.56, group: 'source', driftPhase: 1, outlined: true },
-    { id: 'd-focal-3', x: 480, y: 160, size: 38, tier: 'macro', tone: 'electric-blue', baseOpacity: 0.66, group: 'source', driftPhase: 2 },
-    { id: 'd-focal-4', x: 640, y: 160, size: 19, tier: 'medium', tone: 'cyan-crest', baseOpacity: 0.64, group: 'source', driftPhase: 0 },
-    { id: 'd-focal-5', x: 580, y: 880, size: 38, tier: 'macro', tone: 'rose-warm', baseOpacity: 0.78, group: 'bloom', driftPhase: 1, outlined: true },
-    { id: 'd-focal-6', x: 540, y: 840, size: 38, tier: 'macro', tone: 'rose-bloom', baseOpacity: 0.68, group: 'bloom', driftPhase: 2 },
-    { id: 'd-focal-7', x: 620, y: 920, size: 38, tier: 'macro', tone: 'rose-bloom', baseOpacity: 0.62, group: 'bloom', driftPhase: 0 },
-    { id: 'd-focal-8', x: 660, y: 860, size: 19, tier: 'medium', tone: 'orchid-bridge', baseOpacity: 0.52, group: 'bloom', driftPhase: 1 },
-    // Distant quiet bottom-right micro edge whisper (outside content panel zone)
-    { id: 'd-whisper-r1', x: 1520, y: 900, size: 19, tier: 'medium', tone: 'cobalt', baseOpacity: 0.24, group: 'edge', driftPhase: 2 },
-    { id: 'd-whisper-r2', x: 1548, y: 868, size: 10, tier: 'micro', tone: 'cyan-crest', baseOpacity: 0.28, group: 'edge', driftPhase: 0 },
+    { id: 'd-focal-1', x: 396, y: 36, size: 34, tier: 'macro', tone: 'cyan-crest', baseOpacity: 0.86, group: 'source', driftPhase: 0, outlined: true },
+    { id: 'd-focal-2', x: 432, y: 72, size: 34, tier: 'macro', tone: 'electric-blue', baseOpacity: 0.82, group: 'source', driftPhase: 1, outlined: true },
+    { id: 'd-focal-3', x: 468, y: 108, size: 34, tier: 'macro', tone: 'electric-blue', baseOpacity: 0.74, group: 'source', driftPhase: 2 },
+    { id: 'd-focal-4', x: 540, y: 180, size: 18, tier: 'medium', tone: 'cyan-crest', baseOpacity: 0.68, group: 'source', driftPhase: 0 },
+    { id: 'd-focal-5', x: 144, y: 900, size: 34, tier: 'macro', tone: 'rose-warm', baseOpacity: 0.84, group: 'bloom', driftPhase: 1, outlined: true },
+    { id: 'd-focal-6', x: 180, y: 864, size: 34, tier: 'macro', tone: 'rose-bloom', baseOpacity: 0.76, group: 'bloom', driftPhase: 2 },
+    { id: 'd-focal-7', x: 252, y: 828, size: 34, tier: 'macro', tone: 'rose-bloom', baseOpacity: 0.64, group: 'bloom', driftPhase: 0 },
+    { id: 'd-focal-8', x: 324, y: 792, size: 18, tier: 'medium', tone: 'orchid-bridge', baseOpacity: 0.56, group: 'bloom', driftPhase: 1 },
+    // Sparse isolated peripheral pixel whispers
+    { id: 'd-whisper-l1', x: 756, y: 396, size: 12, tier: 'micro', tone: 'cobalt', baseOpacity: 0.34, group: 'edge', driftPhase: 2 },
+    { id: 'd-whisper-l2', x: 648, y: 864, size: 14, tier: 'micro', tone: 'cobalt', baseOpacity: 0.28, group: 'edge', driftPhase: 1 },
+    { id: 'd-whisper-r1', x: 1520, y: 900, size: 18, tier: 'medium', tone: 'cobalt', baseOpacity: 0.22, group: 'edge', driftPhase: 2 },
+    { id: 'd-whisper-r2', x: 1548, y: 868, size: 10, tier: 'micro', tone: 'cyan-crest', baseOpacity: 0.24, group: 'edge', driftPhase: 0 },
   ];
 
   // Avoid coordinate collisions between curated accents and grid tiles
