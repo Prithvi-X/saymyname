@@ -62,7 +62,7 @@ export default function SupportPage() {
   const supportEmail = getConfiguredSupportEmail();
 
   return (
-    <div className="bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">
+    <div className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">
       <PublicPageHeader
         eyebrow="Member support"
         title="How can we help?"

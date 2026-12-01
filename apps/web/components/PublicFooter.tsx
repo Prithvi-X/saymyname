@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { isMemberWorkspaceRoute } from '../lib/shell-routes';
+import { shouldShowPublicFooter } from '../lib/shell-routes';
 import { Logo } from './brand/Logo';
 
 export interface PublicFooterProps {
@@ -12,10 +12,12 @@ export interface PublicFooterProps {
 }
 
 /**
- * SayMyName Production Public Footer — Pixel Signal Phase 4
+ * SayMyName Production Public Footer — Pixel Signal Phase 4 / Global Footer Fix
  *
- * Rendered on public and authentication routes; omitted on authenticated member workspace
- * routes (/discover, /likes, /matches, /chats, /profile) so BottomNav & mobile composers stay clear.
+ * Rendered exclusively on eligible public website routes as a normal flex-column
+ * document-flow block (`shrink-0`, never fixed/absolute, zero detached top margin).
+ * Automatically omitted on authentication/onboarding, member workspace, and
+ * development/archive routes via `shouldShowPublicFooter`.
  */
 export default function PublicFooter({
   supportEmail = null,
@@ -23,7 +25,7 @@ export default function PublicFooter({
 }: PublicFooterProps) {
   const pathname = usePathname() || '/';
 
-  if (isMemberWorkspaceRoute(pathname)) {
+  if (!shouldShowPublicFooter(pathname)) {
     return null;
   }
 
@@ -32,10 +34,10 @@ export default function PublicFooter({
   return (
     <footer
       data-testid="production-public-footer"
-      className="bg-[#070B16] border-t border-[#2B4266] font-ui mt-16"
+      className="w-full shrink-0 bg-[#070B16] border-t border-[#2B4266] font-ui"
     >
-      <div className="container-wide py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
-        <div className="md:col-span-5 flex flex-col gap-3">
+      <div className="container-app py-8 sm:py-10 lg:py-12 grid grid-cols-1 md:grid-cols-12 gap-7 md:gap-8 items-start">
+        <div className="md:col-span-5 lg:col-span-6 flex flex-col gap-3">
           <Logo
             href="/"
             size="sm"
@@ -44,93 +46,99 @@ export default function PublicFooter({
             centerTone="rose"
             ariaLabel="SayMyName home"
           />
-          <p className="text-xs text-[#B6C3D6] leading-relaxed max-w-sm">
+          <p className="text-xs text-[#B6C3D6] leading-relaxed max-w-md">
             An independent dating-first space for verified adults (18+) currently enrolled in
             the four approved IIT Madras non-campus BS programme families.
           </p>
-          <p className="text-xs text-[#8797B0] leading-relaxed max-w-sm">
+          <p className="text-xs text-[#8797B0] leading-relaxed max-w-md">
             Independent platform. SayMyName.in is not owned, endorsed, operated by, or
             officially affiliated with IIT Madras.
           </p>
         </div>
 
-        <div className="md:col-span-3 flex flex-col gap-2 text-xs">
-          <p className="text-xs font-semibold text-[#F1F5FB] mb-0.5">
+        <nav
+          aria-label="Platform and Access"
+          className="md:col-span-3 flex flex-col gap-1.5 text-xs"
+        >
+          <p className="text-xs font-semibold text-[#F1F5FB] mb-1">
             Platform &amp; Access
           </p>
           {useEditorialFooter && (
             <a
               href="#how-it-works"
-              className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+              className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
             >
               How It Works
             </a>
           )}
           <Link
             href="/eligibility"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Eligibility
           </Link>
           <Link
             href="/safety"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Safety
           </Link>
           <Link
             href="/login"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Sign In
           </Link>
           <Link
             href="/onboarding"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Sign Up
           </Link>
-        </div>
+        </nav>
 
-        <div className="md:col-span-4 flex flex-col gap-2 text-xs">
-          <p className="text-xs font-semibold text-[#F1F5FB] mb-0.5">
+        <nav
+          aria-label="Governance and Support"
+          className="md:col-span-4 lg:col-span-3 flex flex-col gap-1.5 text-xs"
+        >
+          <p className="text-xs font-semibold text-[#F1F5FB] mb-1">
             Governance &amp; Support
           </p>
           <Link
             href="/privacy"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Privacy
           </Link>
           <Link
             href="/terms"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Terms
           </Link>
           <Link
             href="/support"
-            className="min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
+            className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]"
           >
             Support
           </Link>
           {supportEmail ? (
             <a
               href={`mailto:${supportEmail}`}
-              className="min-h-[32px] inline-flex items-center text-[#6BB5FF] hover:text-[#F1F5FB] transition-colors break-all ps-focus-ring rounded-[4px]"
+              className="min-h-[38px] md:min-h-[32px] inline-flex items-center text-[#6BB5FF] hover:text-[#F1F5FB] transition-colors break-all ps-focus-ring rounded-[4px]"
             >
               {supportEmail}
             </a>
           ) : (
-            <span className="text-[#8797B0] pt-1">
+            <span className="text-[#8797B0] pt-1 leading-relaxed">
               Support details published on the Support page.
             </span>
           )}
-        </div>
+        </nav>
       </div>
 
       <div className="border-t border-[#2B4266]/80">
-        <div className="container-wide py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#8797B0]">
+        <div className="container-app py-4 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-2 text-xs text-[#8797B0] leading-relaxed">
           <span>&copy; {new Date().getFullYear()} SayMyName.in — Phase 1 Non-Campus BS Cohort</span>
           <span>18+ &amp; IITM BS verified community · Independent platform</span>
         </div>

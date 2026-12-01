@@ -22,11 +22,11 @@ html {
 }
 
 body {
-  background-color: var(--smn-stage, #0B0D10);
+  background-color: var(--smn-ps-void, #070B16);
   color: var(--smn-text-primary, #F0F1EE);
   font-family: var(--font-ui, "Instrument Sans", sans-serif);
   line-height: 1.5;
-  min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -409,15 +409,10 @@ button {
 }
 
 .app-main-content {
-  min-height: calc(100vh - 66px);
-  padding-bottom: 24px;
-}
-
-@media (max-width: 767.98px) {
-  .app-main-content {
-    min-height: calc(100vh - 128px);
-    padding-bottom: 76px;
-  }
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 /* ==========================================================================

@@ -29,7 +29,7 @@ export const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
   children,
 }) => {
   return (
-    <div className="bg-[#070B16] text-[#F1F5FB] font-ui">
+    <div className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui">
       <header className="border-b border-[#2B4266]/70 bg-[#070B16]">
         <div className="ps-container-shell max-w-[1040px] py-10 sm:py-14">
           <p className="text-xs sm:text-[13px] font-medium text-[#6BB5FF] mb-2">{eyebrow}</p>

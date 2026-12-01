@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <section
       aria-labelledby="not-found-heading"
-      className="ps-container-shell max-w-[820px] py-14 sm:py-24 font-ui"
+      className="my-auto w-full ps-container-shell max-w-[820px] py-12 sm:py-16 font-ui"
     >
       <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-7 sm:p-10 grid grid-cols-1 sm:grid-cols-12 gap-8 items-center">
         <div className="sm:col-span-4 flex flex-col items-start gap-4 border-b sm:border-b-0 sm:border-r border-[#2B4266] pb-6 sm:pb-0 sm:pr-6">

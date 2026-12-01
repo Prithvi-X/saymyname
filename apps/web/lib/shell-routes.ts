@@ -71,3 +71,17 @@ export function classifyShellRoute(pathname: string | null | undefined): ShellRo
   if (isAuthRoute(pathname)) return 'auth';
   return 'public';
 }
+
+/**
+ * Determines whether the production public website footer should render for a pathname.
+ * Shown only on eligible public website routes (and public 404 fallback), never on
+ * auth/onboarding, authenticated member workspace, dev preview routes, or /design-system.
+ */
+export function shouldShowPublicFooter(pathname: string | null | undefined): boolean {
+  if (!pathname) return true;
+  if (isDevPreviewRoute(pathname)) return false;
+  if (matchesRoutePrefix(pathname, '/design-system')) return false;
+  if (isMemberWorkspaceRoute(pathname)) return false;
+  if (isAuthRoute(pathname)) return false;
+  return true;
+}

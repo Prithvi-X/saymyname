@@ -42,7 +42,7 @@ export default function ErrorBoundary({
   return (
     <section
       aria-labelledby="error-boundary-heading"
-      className="ps-container-shell max-w-[740px] py-14 sm:py-24 font-ui"
+      className="my-auto w-full ps-container-shell max-w-[740px] py-12 sm:py-16 font-ui"
     >
       <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-7 sm:p-10 flex flex-col gap-6">
         <div className="flex items-center gap-4 border-b border-[#2B4266] pb-5">

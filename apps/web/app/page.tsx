@@ -106,7 +106,7 @@ const CONSENT_PRINCIPLES = [
  */
 export default function HomePage() {
   return (
-    <div className="bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">
+    <div className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">
       {/* Section A: Public Hero Stage */}
       <section className="relative border-b border-[#2B4266]/70 overflow-hidden">
         <PixelSignalField

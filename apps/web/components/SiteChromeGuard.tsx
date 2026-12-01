@@ -6,7 +6,7 @@ import Navbar from './Navbar';
 import BottomNav from './BottomNav';
 import PublicFooter from './PublicFooter';
 import { AuthProvider } from '../lib/auth-context';
-import { classifyShellRoute } from '../lib/shell-routes';
+import { classifyShellRoute, shouldShowPublicFooter } from '../lib/shell-routes';
 
 export interface SiteChromeGuardProps {
   editorialEnabled: boolean;
@@ -16,10 +16,11 @@ export interface SiteChromeGuardProps {
 
 /**
  * Route-aware application shell wrapper.
- * Classifies routes explicitly via `classifyShellRoute`:
+ * Classifies routes explicitly via `classifyShellRoute` and `shouldShowPublicFooter`:
  * - `dev` (`/__dev/*`): omits global chrome so dev visual studies remain uncontaminated.
- * - `public`, `auth`, `member`: mounts AuthProvider, Navbar, `<main id="main-content">`,
- *   PublicFooter (omitted on `member` routes), and BottomNav (ACTIVE_MEMBER on mobile only).
+ * - `public`, `auth`, `member`: mounts AuthProvider, a full-viewport flex-column document
+ *   shell (`min-h-[100dvh] flex flex-col`), Navbar, flex-1 `<main id="main-content">`,
+ *   conditional PublicFooter (eligible public routes only), and BottomNav (ACTIVE_MEMBER on mobile).
  */
 export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
   editorialEnabled,
@@ -28,6 +29,7 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
 }) => {
   const pathname = usePathname() || '/';
   const routeKind = classifyShellRoute(pathname);
+  const showFooter = shouldShowPublicFooter(pathname);
 
   if (routeKind === 'dev') {
     return <>{children}</>;
@@ -35,17 +37,24 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
 
   return (
     <AuthProvider>
-      <Navbar editorialEnabled={editorialEnabled} />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        data-shell-route={routeKind}
-        className="app-main-content focus:outline-none"
+      <div
+        data-shell-root={routeKind}
+        className="min-h-[100dvh] flex flex-col bg-[#070B16] text-[#F1F5FB]"
       >
-        {children}
-      </main>
-      <PublicFooter supportEmail={supportEmail} editorialEnabled={editorialEnabled} />
-      <BottomNav />
+        <Navbar editorialEnabled={editorialEnabled} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          data-shell-route={routeKind}
+          className="app-main-content focus:outline-none"
+        >
+          {children}
+        </main>
+        {showFooter && (
+          <PublicFooter supportEmail={supportEmail} editorialEnabled={editorialEnabled} />
+        )}
+        <BottomNav />
+      </div>
     </AuthProvider>
   );
 };
