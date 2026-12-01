@@ -1,10 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
-import Navbar from '../components/Navbar';
-import BottomNav from '../components/BottomNav';
-import PublicFooter from '../components/PublicFooter';
-import { AuthProvider } from '../lib/auth-context';
+import { SiteChromeGuard } from '../components/SiteChromeGuard';
 import { getConfiguredSupportEmail } from '../lib/public-config';
 import { isEditorialLandingEnabled } from '../lib/landing-flag';
 
@@ -101,18 +98,13 @@ export default function RootLayout({
       <body>
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-[8px] focus:bg-iris focus:text-void focus:font-semibold focus:text-sm focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-[8px] focus:bg-[#1263CC] focus:text-white focus:font-semibold focus:text-sm focus:shadow-lg ps-focus-ring"
         >
           Skip to main content
         </a>
-        <AuthProvider>
-          <Navbar editorialEnabled={editorialEnabled} />
-          <main id="main-content" tabIndex={-1} className="app-main-content focus:outline-none">
-            {children}
-          </main>
-          <PublicFooter supportEmail={supportEmail} editorialEnabled={editorialEnabled} />
-          <BottomNav />
-        </AuthProvider>
+        <SiteChromeGuard editorialEnabled={editorialEnabled} supportEmail={supportEmail}>
+          {children}
+        </SiteChromeGuard>
       </body>
     </html>
   );

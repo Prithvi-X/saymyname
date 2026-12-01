@@ -1,17 +1,16 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   api,
-  DiscoveryCandidate,
-  LikeResponse,
-  ReceivedLikeItem,
-  ReceivedLikesResponse,
-  SentLikeItem,
-  SentLikesResponse,
-  ReportCategory,
+  type DiscoveryCandidate,
+  type LikeResponse,
+  type ReceivedLikeItem,
+  type ReceivedLikesResponse,
+  type ReportCategory,
+  type SentLikeItem,
+  type SentLikesResponse,
 } from '../../../lib/api';
 import {
   getCachedQuery,
@@ -19,22 +18,28 @@ import {
   setCachedQuery,
 } from '../../../lib/query-cache';
 import {
-  formatProgrammeLabel,
-  formatIntentionLabel,
-  formatCandidateHeading,
-  formatCoarseLocation,
-  getInitials,
-  REPORT_CATEGORY_OPTIONS,
-} from '../../../lib/discover-state';
-import {
+  formatLikesDateLabel,
+  markSentLikeWithdrawn,
   mergePaginatedByLikeId,
   removeLikeById,
-  markSentLikeWithdrawn,
-  formatLikesDateLabel,
-  getSentLikeStatusMeta,
 } from '../../../lib/likes-state';
 import {
-  Badge,
+  BlockCandidateDialog,
+  CandidateProfileModal,
+  ReportCandidateDialog,
+} from '../../../components/discover';
+import {
+  FlagIcon,
+  HeartIcon,
+  InboxIcon,
+  SendIcon,
+  ShieldIcon,
+  XIcon,
+} from '../../../components/icons';
+import { ReceivedLikeRow, SentLikeRow } from '../../../components/likes';
+import { PixelSignalField } from '../../../components/pixel-signal/PixelSignalField';
+import { PixelLoadingIdentity } from '../../../components/pixel-signal/PixelSignalStudies';
+import {
   Button,
   Dialog,
   EmptyState,
@@ -42,19 +47,8 @@ import {
   MutualMatchDialog,
   PageHeader,
   Skeleton,
-  StructuredListRow,
   Tabs,
 } from '../../../components/ui';
-import {
-  HeartIcon,
-  XIcon,
-  UserIcon,
-  ShieldIcon,
-  FlagIcon,
-  CompassIcon,
-  InboxIcon,
-  SendIcon,
-} from '../../../components/icons';
 
 type LikesTab = 'received' | 'sent';
 
@@ -90,10 +84,16 @@ export default function LikesPage() {
   }, []);
 
   // Received Likes State
-  const [receivedItems, setReceivedItems] = useState<ReceivedLikeItem[]>(() => cachedReceived?.items ?? []);
-  const [receivedCursor, setReceivedCursor] = useState<string | null>(() => cachedReceived?.nextCursor ?? null);
+  const [receivedItems, setReceivedItems] = useState<ReceivedLikeItem[]>(
+    () => cachedReceived?.items ?? [],
+  );
+  const [receivedCursor, setReceivedCursor] = useState<string | null>(
+    () => cachedReceived?.nextCursor ?? null,
+  );
   const [receivedHasMore, setReceivedHasMore] = useState(() => cachedReceived?.hasMore ?? false);
-  const [receivedTotalActive, setReceivedTotalActive] = useState(() => cachedReceived?.totalActiveCount ?? 0);
+  const [receivedTotalActive, setReceivedTotalActive] = useState(
+    () => cachedReceived?.totalActiveCount ?? 0,
+  );
   const [receivedViewerState, setReceivedViewerState] = useState<
     'ready' | 'paused' | 'profile_incomplete'
   >(() => cachedReceived?.viewerState ?? 'ready');
@@ -167,26 +167,33 @@ export default function LikesPage() {
     delete actionKeysRef.current[`withdraw:${likeId}`];
   };
 
-  const loadReceivedLikes = useCallback(async () => {
-    const hasWarm = Boolean(getCachedQuery<ReceivedLikesResponse>('likes:received', 90_000));
-    if (!hasWarm) setReceivedLoading(true);
-    setReceivedError(null);
-    try {
-      const res = await api.getReceivedLikes({ limit: 12 });
-      setCachedQuery('likes:received', res);
-      setReceivedItems(res.items);
-      setReceivedCursor(res.nextCursor);
-      setReceivedHasMore(res.hasMore);
-      setReceivedTotalActive(res.totalActiveCount);
-      setReceivedViewerState(res.viewerState);
-    } catch (err: any) {
-      if (!hasWarm) {
-        setReceivedError(err?.message || 'Unable to load received likes right now.');
+  const loadReceivedLikes = useCallback(
+    async (forceFresh = false) => {
+      const hasWarm = !forceFresh && Boolean(getCachedQuery<ReceivedLikesResponse>('likes:received', 90_000));
+      if (!hasWarm) setReceivedLoading(true);
+      setReceivedError(null);
+      try {
+        const res = await api.getReceivedLikes({ limit: 12 });
+        setCachedQuery('likes:received', res);
+        setReceivedItems(res.items);
+        setReceivedCursor(res.nextCursor);
+        setReceivedHasMore(res.hasMore);
+        setReceivedTotalActive(res.totalActiveCount);
+        setReceivedViewerState(res.viewerState);
+      } catch (err: any) {
+        if (getErrorStatus(err) === 401) {
+          router.push('/login');
+          return;
+        }
+        if (!hasWarm) {
+          setReceivedError(err?.message || 'Unable to load received likes right now.');
+        }
+      } finally {
+        setReceivedLoading(false);
       }
-    } finally {
-      setReceivedLoading(false);
-    }
-  }, []);
+    },
+    [router],
+  );
 
   const loadMoreReceivedLikes = useCallback(async () => {
     if (!receivedHasMore || !receivedCursor || receivedLoadingMore) return;
@@ -199,37 +206,51 @@ export default function LikesPage() {
       setReceivedHasMore(res.hasMore);
       setReceivedTotalActive(res.totalActiveCount);
     } catch (err: any) {
-      if (String(err?.code || '').includes('CURSOR') || String(err?.message || '').toLowerCase().includes('cursor')) {
-        await loadReceivedLikes();
+      if (getErrorStatus(err) === 401) {
+        router.push('/login');
+        return;
+      }
+      if (
+        String(err?.code || '').includes('CURSOR') ||
+        String(err?.message || '').toLowerCase().includes('cursor')
+      ) {
+        await loadReceivedLikes(true);
         return;
       }
       setActionError(err?.message || 'Unable to load additional received likes.');
     } finally {
       setReceivedLoadingMore(false);
     }
-  }, [receivedHasMore, receivedCursor, receivedLoadingMore, loadReceivedLikes]);
+  }, [receivedHasMore, receivedCursor, receivedLoadingMore, loadReceivedLikes, router]);
 
-  const loadSentLikes = useCallback(async () => {
-    const hasWarm = Boolean(getCachedQuery<SentLikesResponse>('likes:sent', 90_000));
-    if (!hasWarm) setSentLoading(true);
-    setSentError(null);
-    try {
-      const res = await api.getSentLikes({ limit: 12, includeWithdrawn: true });
-      sentLoadedOnceRef.current = true;
-      setCachedQuery('likes:sent', res);
-      setSentItems(res.items);
-      setSentCursor(res.nextCursor);
-      setSentHasMore(res.hasMore);
-      setSentTotalActive(res.totalActiveCount);
-      setSentViewerState(res.viewerState);
-    } catch (err: any) {
-      if (!hasWarm) {
-        setSentError(err?.message || 'Unable to load sent likes right now.');
+  const loadSentLikes = useCallback(
+    async (forceFresh = false) => {
+      const hasWarm = !forceFresh && Boolean(getCachedQuery<SentLikesResponse>('likes:sent', 90_000));
+      if (!hasWarm) setSentLoading(true);
+      setSentError(null);
+      try {
+        const res = await api.getSentLikes({ limit: 12, includeWithdrawn: true });
+        sentLoadedOnceRef.current = true;
+        setCachedQuery('likes:sent', res);
+        setSentItems(res.items);
+        setSentCursor(res.nextCursor);
+        setSentHasMore(res.hasMore);
+        setSentTotalActive(res.totalActiveCount);
+        setSentViewerState(res.viewerState);
+      } catch (err: any) {
+        if (getErrorStatus(err) === 401) {
+          router.push('/login');
+          return;
+        }
+        if (!hasWarm) {
+          setSentError(err?.message || 'Unable to load sent likes right now.');
+        }
+      } finally {
+        setSentLoading(false);
       }
-    } finally {
-      setSentLoading(false);
-    }
-  }, []);
+    },
+    [router],
+  );
 
   const loadMoreSentLikes = useCallback(async () => {
     if (!sentHasMore || !sentCursor || sentLoadingMore) return;
@@ -246,15 +267,22 @@ export default function LikesPage() {
       setSentHasMore(res.hasMore);
       setSentTotalActive(res.totalActiveCount);
     } catch (err: any) {
-      if (String(err?.code || '').includes('CURSOR') || String(err?.message || '').toLowerCase().includes('cursor')) {
-        await loadSentLikes();
+      if (getErrorStatus(err) === 401) {
+        router.push('/login');
+        return;
+      }
+      if (
+        String(err?.code || '').includes('CURSOR') ||
+        String(err?.message || '').toLowerCase().includes('cursor')
+      ) {
+        await loadSentLikes(true);
         return;
       }
       setActionError(err?.message || 'Unable to load additional sent likes.');
     } finally {
       setSentLoadingMore(false);
     }
-  }, [sentHasMore, sentCursor, sentLoadingMore, loadSentLikes]);
+  }, [sentHasMore, sentCursor, sentLoadingMore, loadSentLikes, router]);
 
   useEffect(() => {
     loadReceivedLikes();
@@ -283,9 +311,13 @@ export default function LikesPage() {
     try {
       await api.publishProfile({ isPublished: true, acceptGuidelinesConsent: true });
       await api.updatePreferences({ showInDiscovery: true });
-      await Promise.all([loadReceivedLikes(), loadSentLikes()]);
+      await Promise.all([loadReceivedLikes(true), loadSentLikes(true)]);
       setActionNotice('Your discovery visibility is now active.');
     } catch (err: any) {
+      if (getErrorStatus(err) === 401) {
+        router.push('/login');
+        return;
+      }
       setActionError(
         err?.message || 'Could not resume discovery visibility. Review your profile first.',
       );
@@ -306,6 +338,10 @@ export default function LikesPage() {
       setInspectTarget({ source: 'received', item: fresh });
     } catch (err: any) {
       const status = getErrorStatus(err);
+      if (status === 401) {
+        router.push('/login');
+        return;
+      }
       if (status === 404 || status === 403 || status === 409) {
         setInspectTarget(null);
         setReceivedItems((prev) => removeLikeById(prev, item.likeId));
@@ -353,6 +389,10 @@ export default function LikesPage() {
       }
     } catch (err: any) {
       const status = getErrorStatus(err);
+      if (status === 401) {
+        router.push('/login');
+        return;
+      }
       if (status === 404 || status === 409) {
         clearActionKeysForLike(item.likeId);
         setInspectTarget((cur) =>
@@ -385,14 +425,19 @@ export default function LikesPage() {
     try {
       await api.passReceivedLike(item.likeId, key);
       clearActionKeysForLike(item.likeId);
+      invalidateQueryKey('likes:');
       setInspectTarget((cur) =>
         cur?.source === 'received' && cur.item.likeId === item.likeId ? null : cur,
       );
       setReceivedItems((prev) => removeLikeById(prev, item.likeId));
       setReceivedTotalActive((prev) => Math.max(0, prev - 1));
-      setActionNotice(`Passed quietly on ${item.profile.displayName}. They will not be notified.`);
+      setActionNotice(`Passed quietly on ${item.profile.displayName}.`);
     } catch (err: any) {
       const status = getErrorStatus(err);
+      if (status === 401) {
+        router.push('/login');
+        return;
+      }
       if (status === 404 || status === 409) {
         clearActionKeysForLike(item.likeId);
         setInspectTarget((cur) =>
@@ -402,9 +447,7 @@ export default function LikesPage() {
         setReceivedTotalActive((prev) => Math.max(0, prev - 1));
         setActionNotice('This incoming like is no longer available.');
       } else {
-        setActionError(
-          err?.message || 'Unable to record pass right now. Please retry.',
-        );
+        setActionError(err?.message || 'Unable to record pass right now. Please retry.');
       }
     } finally {
       setInFlightByLikeId((prev) => {
@@ -427,6 +470,7 @@ export default function LikesPage() {
     try {
       const res = await api.withdrawLike(target.likeId, key);
       clearActionKeysForLike(target.likeId);
+      invalidateQueryKey('likes:');
       setWithdrawTarget(null);
       setInspectTarget((cur) =>
         cur?.source === 'sent' && cur.item.likeId === target.likeId ? null : cur,
@@ -443,11 +487,15 @@ export default function LikesPage() {
     } catch (err: any) {
       const status = getErrorStatus(err);
       setWithdrawTarget(null);
+      if (status === 401) {
+        router.push('/login');
+        return;
+      }
       if (status === 409 || status === 404) {
         setActionError(
           err?.message || 'This like can no longer be withdrawn. Refreshing your sent likes.',
         );
-        await loadSentLikes();
+        await loadSentLikes(true);
       } else {
         setActionError(err?.message || 'Unable to withdraw this like right now. Please retry.');
       }
@@ -480,6 +528,10 @@ export default function LikesPage() {
         `${target.displayName} has been blocked. Neither of you will see each other in discovery or messages.`,
       );
     } catch (err: any) {
+      if (getErrorStatus(err) === 401) {
+        router.push('/login');
+        return;
+      }
       setBlockModalOpen(false);
       setActionError(err?.message || 'Unable to complete block right now. Please retry.');
     } finally {
@@ -520,10 +572,14 @@ export default function LikesPage() {
       setReceivedTotalActive((prev) => Math.max(0, prev - 1));
       setActionNotice(
         blockedToo
-          ? 'Safety report submitted and user blocked immediately.'
-          : 'Safety report submitted cleanly for moderation review.',
+          ? 'Safety report submitted and member blocked immediately.'
+          : 'Safety report submitted confidentially for moderation review.',
       );
     } catch (err: any) {
+      if (getErrorStatus(err) === 401) {
+        router.push('/login');
+        return;
+      }
       setReportError(err?.message || 'Unable to submit report right now. Please retry.');
     } finally {
       setIsSubmittingReport(false);
@@ -552,311 +608,217 @@ export default function LikesPage() {
           } satisfies DiscoveryCandidate)
         : null;
 
-  const inspectPhotos = inspectCandidateProfile?.photos || [];
-  const activeInspectPhoto = inspectPhotos[inspectPhotoIndex] || inspectPhotos[0] || null;
-
   return (
-    <div className="container-app pt-5 pb-24 sm:pt-7 md:pb-12 flex flex-col gap-6 font-ui">
-      <PageHeader
-        contextLabel="Private interest · Two-way consent"
-        accent="ember"
-        title="Likes"
-        description="Review verified members who expressed interest in you, or manage pending likes you have sent."
-        actions={
-          <>
-            <Link
-              href="/matches"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[8px] border border-edge bg-coal text-silver text-sm font-medium hover:text-chalk hover:bg-iron transition-colors focus-visible:outline-2 focus-visible:outline-iris"
-            >
-              <span>Matches</span>
-            </Link>
-            <Link
-              href="/discover"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[8px] border border-edge bg-iron text-chalk text-sm font-medium hover:bg-slate transition-colors focus-visible:outline-2 focus-visible:outline-iris"
-            >
-              <CompassIcon size={16} />
-              <span>Open Discover</span>
-            </Link>
-          </>
-        }
-      />
+    <div className="relative min-h-[calc(100vh-68px)] bg-[#070B16] text-[#F1F5FB] overflow-x-clip font-ui">
+      {/* Restrained Pixel Signal Ambient Backdrop Over Header Only */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[220px] overflow-hidden"
+      >
+        <PixelSignalField
+          variant="member"
+          intensity="low"
+          pixelScale="medium"
+          pinkAccent="none"
+          motion="static"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#070B16]/50 to-[#070B16]" />
+      </div>
 
-      {/* Architectural Tabs (No pill/capsule tracks) */}
-      <Tabs
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        tabs={[
-          {
-            id: 'received',
-            label: 'Received Likes',
-            badge: receivedTotalActive,
-            icon: <InboxIcon size={15} />,
-          },
-          {
-            id: 'sent',
-            label: 'Sent Likes',
-            badge: sentTotalActive,
-            icon: <SendIcon size={15} />,
-          },
-        ]}
-      />
+      <div className="relative z-10 ps-container-shell max-w-[920px] pt-5 pb-28 sm:pt-7 md:pb-12 flex flex-col gap-5">
+        <PageHeader
+          theme="pixel-signal"
+          contextLabel="Private mutual consent"
+          accent="rose"
+          title="Likes"
+          description="Incoming interest stays clear and unblurred. Decisions only become visible when both of you match."
+        />
 
-      {/* Global Transient Notices */}
-      {actionNotice && (
-        <div
-          role="status"
-          data-testid="likes-status-notice"
-          className="px-4 py-3 rounded-[8px] bg-coal border border-edge text-sm text-silver flex items-center justify-between gap-3"
-        >
-          <span>{actionNotice}</span>
-          <button
-            type="button"
-            onClick={() => setActionNotice(null)}
-            className="text-xs font-medium text-silver hover:text-chalk px-2.5 py-1.5 rounded-[4px]"
+        {/* Accessible Tabs (Counts shown only when > 0 to avoid noisy zero repetition) */}
+        <Tabs
+          theme="pixel-signal"
+          idPrefix="likes"
+          ariaLabel="Likes views"
+          activeTab={activeTab}
+          onChange={handleTabChange}
+          tabs={[
+            {
+              id: 'received',
+              label: 'Received Likes',
+              badge: receivedTotalActive > 0 ? receivedTotalActive : undefined,
+              icon: <InboxIcon size={15} aria-hidden="true" />,
+              panelId: 'likes-panel-received',
+            },
+            {
+              id: 'sent',
+              label: 'Sent Likes',
+              badge: sentTotalActive > 0 ? sentTotalActive : undefined,
+              icon: <SendIcon size={15} aria-hidden="true" />,
+              panelId: 'likes-panel-sent',
+            },
+          ]}
+        />
+
+        {/* Polite Global Status Notice */}
+        {actionNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="likes-status-notice"
+            className="px-4 py-3 rounded-[8px] bg-[#0D172A] border border-[#2B4266] text-sm text-[#B6C3D6] flex items-center justify-between gap-3"
           >
-            Dismiss
-          </button>
-        </div>
-      )}
+            <span>{actionNotice}</span>
+            <button
+              type="button"
+              onClick={() => setActionNotice(null)}
+              className="text-xs font-medium text-[#8797B0] hover:text-[#F1F5FB] px-2.5 py-1.5 rounded-[4px] ps-focus-ring"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
-      {actionError && (
-        <div
-          role="alert"
-          data-testid="likes-action-error"
-          className="px-4 py-3 rounded-[8px] bg-[#2E1417] border border-danger/40 text-sm text-danger flex items-center justify-between gap-3"
-        >
-          <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="text-xs font-medium text-danger hover:underline px-2.5 py-1.5"
+        {actionError && (
+          <div
+            role="alert"
+            data-testid="likes-action-error"
+            className="px-4 py-3 rounded-[8px] bg-[#34161D] border border-[#F07878]/45 text-sm text-[#F07878] flex items-center justify-between gap-3"
           >
-            Dismiss
-          </button>
-        </div>
-      )}
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-xs font-medium text-[#F07878] hover:underline px-2.5 py-1.5 ps-focus-ring rounded-[4px]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
-      {/* TAB 1: RECEIVED LIKES */}
-      {activeTab === 'received' && (
-        <section aria-label="Received Likes" data-testid="received-likes-panel" className="flex flex-col gap-5">
-          {receivedLoading ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-8 rounded-[12px] border border-edge bg-coal divide-y divide-edge">
+        {/* PANEL 1: RECEIVED LIKES */}
+        {activeTab === 'received' && (
+          <section
+            id="likes-panel-received"
+            role="tabpanel"
+            aria-labelledby="likes-tab-received"
+            data-testid="received-likes-panel"
+            className="flex flex-col gap-4"
+          >
+            {receivedLoading ? (
+              <div
+                data-testid="received-likes-loading"
+                className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] divide-y divide-[#2B4266]"
+              >
+                <div className="px-5 py-3 flex items-center justify-between">
+                  <PixelLoadingIdentity motion="subtle" label="Loading incoming likes" />
+                  <span className="text-xs text-[#8797B0]">Loading received likes...</span>
+                </div>
                 {[1, 2, 3].map((slot) => (
                   <div key={slot} className="p-5 flex items-center gap-4">
-                    <Skeleton width="76px" height="92px" rounded="control" className="shrink-0" />
+                    <Skeleton theme="pixel-signal" width="80px" height="96px" rounded="control" className="shrink-0" />
                     <div className="flex-1 flex flex-col gap-2">
-                      <Skeleton width="42%" height="20px" />
-                      <Skeleton width="72%" height="14px" />
-                      <Skeleton width="55%" height="14px" />
+                      <Skeleton theme="pixel-signal" width="38%" height="20px" />
+                      <Skeleton theme="pixel-signal" width="68%" height="14px" />
+                      <Skeleton theme="pixel-signal" width="52%" height="14px" />
                     </div>
                   </div>
                 ))}
               </div>
-              <div className="lg:col-span-4 rounded-[12px] border border-edge bg-coal p-5 h-48 animate-pulse" />
-            </div>
-          ) : receivedError ? (
-            <EmptyState
-              title="Unable to load received likes"
-              description={receivedError}
-              actionLabel="Retry"
-              onAction={loadReceivedLikes}
-              icon={<InboxIcon size={22} />}
-            />
-          ) : receivedViewerState === 'paused' ? (
-            <IntervalEmptyComposition
-              variant="paused"
-              eyebrow="Visibility paused"
-              title="Your discovery visibility is paused"
-              description="While paused, incoming likes and new matching wait quietly. You can still inspect or withdraw active outgoing likes in Sent Likes."
-              primaryAction={{
-                label: isResuming ? 'Resuming...' : 'Resume Discovery Visibility',
-                onClick: handleResumeDiscovery,
-                isLoading: isResuming,
-                variant: 'primary',
-              }}
-              secondaryAction={{
-                label: 'Review Sent Likes',
-                onClick: () => handleTabChange('sent'),
-                variant: 'secondary',
-              }}
-              facts={[
-                { label: 'Incoming feed', value: 'Paused until resumed' },
-                { label: 'Sent likes tab', value: `${sentTotalActive} active pending` },
-              ]}
-            />
-          ) : receivedItems.length === 0 ? (
-            <IntervalEmptyComposition
-              variant="likes"
-              eyebrow="Incoming queue"
-              title="No incoming likes yet"
-              description="Verified members who express interest in your profile appear here clearly — never blurred or paywalled. Passes and decisions remain strictly private."
-              primaryAction={{
-                label: 'Browse Discover',
-                onClick: () => router.push('/discover'),
-                variant: 'primary',
-              }}
-              secondaryAction={{
-                label: `Check Sent Likes (${sentTotalActive})`,
-                onClick: () => handleTabChange('sent'),
-                variant: 'secondary',
-              }}
-              facts={[
-                { label: 'Active incoming', value: '0 awaiting decision' },
-                { label: 'Pending outgoing', value: `${sentTotalActive} sent` },
-              ]}
-            />
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Primary Received Likes Structured List (8 Cols Desktop) */}
-              <div className="lg:col-span-8 flex flex-col gap-3">
-                <div className="flex items-center justify-between text-[13px] text-silver px-0.5">
+            ) : receivedError ? (
+              <EmptyState
+                theme="pixel-signal"
+                title="Unable to load received likes"
+                description={receivedError}
+                actionLabel="Retry"
+                onAction={() => loadReceivedLikes(true)}
+                icon={<InboxIcon size={22} />}
+              />
+            ) : receivedViewerState === 'paused' ? (
+              <IntervalEmptyComposition
+                theme="pixel-signal"
+                variant="paused"
+                eyebrow="Visibility paused"
+                title="Your discovery visibility is paused."
+                description="While paused, incoming interest waits quietly. You can still review or withdraw outgoing likes in Sent Likes."
+                primaryAction={{
+                  label: isResuming ? 'Resuming...' : 'Resume Discovery',
+                  onClick: handleResumeDiscovery,
+                  isLoading: isResuming,
+                  variant: 'primary',
+                }}
+                secondaryAction={{
+                  label: 'View Sent Likes',
+                  onClick: () => handleTabChange('sent'),
+                  variant: 'secondary',
+                }}
+                facts={[
+                  { label: 'Incoming feed', value: 'Paused until resumed' },
+                  { label: 'Decisions', value: 'Always private' },
+                ]}
+              />
+            ) : receivedItems.length === 0 ? (
+              <IntervalEmptyComposition
+                theme="pixel-signal"
+                variant="likes"
+                studyPreset="no-incoming-likes"
+                testId="received-likes-empty"
+                eyebrow="Incoming queue"
+                title="No incoming likes yet."
+                description="Your private interest queue will appear here. Verified profiles are always shown clearly without blurring."
+                primaryAction={{
+                  label: 'Browse Discover',
+                  onClick: () => router.push('/discover'),
+                  variant: 'primary',
+                }}
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8797B0] px-0.5">
                   <span>
                     Showing {receivedItems.length} of {receivedTotalActive} incoming{' '}
                     {receivedTotalActive === 1 ? 'like' : 'likes'}
                   </span>
-                  <span className="text-silver/75">Passes stay strictly private</span>
+                  <span>Passes remain strictly private</span>
                 </div>
 
-                <div className="rounded-[12px] border border-edge bg-coal overflow-hidden">
-                  {receivedItems.map((item) => {
-                    const p = item.profile;
-                    const primaryPhoto = p.photos.find((ph) => ph.isPrimary) || p.photos[0] || null;
-                    const photoBroken = primaryPhoto ? Boolean(brokenPhotoIds[primaryPhoto.id]) : true;
-                    const busyAction = inFlightByLikeId[item.likeId];
-                    const coarseLocation = formatCoarseLocation(p.locationCity, p.locationState);
-                    const firstPrompt = p.promptAnswers[0] || null;
-
-                    return (
-                      <StructuredListRow
-                        key={item.likeId}
-                        testId={`received-like-card-${item.likeId}`}
-                        media={
-                          <button
-                            type="button"
-                            onClick={() => handleOpenReceivedProfile(item)}
-                            aria-label={`Inspect ${p.displayName}'s full profile`}
-                            className="w-20 h-24 rounded-[8px] border border-edge bg-stage overflow-hidden block focus-visible:outline-2 focus-visible:outline-iris"
-                          >
-                            {primaryPhoto?.photoUrl && !photoBroken ? (
-                              <img
-                                src={primaryPhoto.photoUrl}
-                                alt={`${p.displayName}'s portrait`}
-                                onError={() =>
-                                  setBrokenPhotoIds((prev) => ({ ...prev, [primaryPhoto.id]: true }))
-                                }
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="w-full h-full flex items-center justify-center bg-iron text-chalk font-semibold text-base">
-                                {getInitials(p.displayName)}
-                              </span>
-                            )}
-                          </button>
-                        }
-                        actions={
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleOpenReceivedProfile(item)}
-                              disabled={Boolean(busyAction)}
-                              leftIcon={<UserIcon size={15} />}
-                              data-testid={`inspect-received-btn-${item.likeId}`}
-                              className="border border-edge bg-iron text-chalk"
-                            >
-                              Inspect
-                            </Button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSafetyTarget({
-                                  likeId: item.likeId,
-                                  profileId: item.profileId,
-                                  displayName: p.displayName,
-                                });
-                                setBlockModalOpen(true);
-                              }}
-                              disabled={Boolean(busyAction)}
-                              aria-label={`Block ${p.displayName}`}
-                              title="Block member"
-                              className="inline-flex items-center justify-center w-10 h-10 rounded-[6px] border border-edge bg-stage text-silver hover:text-danger hover:border-danger/50 transition-colors focus-visible:outline-2 focus-visible:outline-iris"
-                            >
-                              <ShieldIcon size={15} />
-                            </button>
-
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handlePassReceived(item)}
-                              disabled={Boolean(busyAction)}
-                              isLoading={busyAction === 'pass'}
-                              leftIcon={<XIcon size={15} />}
-                              data-testid={`pass-received-btn-${item.likeId}`}
-                            >
-                              Pass
-                            </Button>
-
-                            <Button
-                              variant="warm"
-                              size="sm"
-                              onClick={() => handleLikeBack(item)}
-                              disabled={Boolean(busyAction)}
-                              isLoading={busyAction === 'like_back'}
-                              leftIcon={<HeartIcon size={15} />}
-                              data-testid={`like-back-btn-${item.likeId}`}
-                            >
-                              Like Back
-                            </Button>
-                          </div>
-                        }
-                      >
-                        <div className="flex flex-col gap-1">
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <h2 className="text-lg font-semibold text-chalk truncate">
-                                {formatCandidateHeading(p.displayName, p.age)}
-                              </h2>
-                              <Badge variant="verified" size="sm">
-                                Verified
-                              </Badge>
-                            </div>
-                            <span className="text-xs text-silver/75 shrink-0 tabular-nums">
-                              {formatLikesDateLabel(item.likedAt)}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-silver">
-                            <span className="text-chalk/90 font-medium">
-                              {formatProgrammeLabel(p.programmeFamily)}
-                            </span>
-                            {p.currentTerm && <span>{p.currentTerm}</span>}
-                            {coarseLocation && <span>{coarseLocation}</span>}
-                            {p.sharedInterests && p.sharedInterests.length > 0 && (
-                              <span className="text-iris font-medium">
-                                {p.sharedInterests.length} shared{' '}
-                                {p.sharedInterests.length === 1 ? 'interest' : 'interests'}
-                              </span>
-                            )}
-                          </div>
-
-                          <p className="text-sm text-silver line-clamp-2 leading-relaxed mt-1">
-                            {p.bio?.trim()
-                              ? p.bio
-                              : firstPrompt
-                                ? `${firstPrompt.promptText}: ${firstPrompt.answerText}`
-                                : 'No written biography added yet.'}
-                          </p>
-                        </div>
-                      </StructuredListRow>
-                    );
-                  })}
+                <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden">
+                  {receivedItems.map((item) => (
+                    <ReceivedLikeRow
+                      key={item.likeId}
+                      item={item}
+                      busyAction={inFlightByLikeId[item.likeId]}
+                      brokenPhotoIds={brokenPhotoIds}
+                      onPhotoError={(photoId) =>
+                        setBrokenPhotoIds((prev) => ({ ...prev, [photoId]: true }))
+                      }
+                      onInspect={handleOpenReceivedProfile}
+                      onPass={handlePassReceived}
+                      onLikeBack={handleLikeBack}
+                      onReport={(targetItem) => {
+                        setSafetyTarget({
+                          likeId: targetItem.likeId,
+                          profileId: targetItem.profileId,
+                          displayName: targetItem.profile.displayName,
+                        });
+                        setReportError(null);
+                        setReportModalOpen(true);
+                      }}
+                      onBlock={(targetItem) => {
+                        setSafetyTarget({
+                          likeId: targetItem.likeId,
+                          profileId: targetItem.profileId,
+                          displayName: targetItem.profile.displayName,
+                        });
+                        setBlockModalOpen(true);
+                      }}
+                    />
+                  ))}
                 </div>
 
                 {receivedHasMore && (
-                  <div className="flex justify-center pt-2">
+                  <div className="flex justify-center pt-1">
                     <Button
+                      theme="pixel-signal"
                       variant="secondary"
                       size="md"
                       onClick={loadMoreReceivedLikes}
@@ -867,215 +829,110 @@ export default function LikesPage() {
                     </Button>
                   </div>
                 )}
+              </>
+            )}
+          </section>
+        )}
+
+        {/* PANEL 2: SENT LIKES */}
+        {activeTab === 'sent' && (
+          <section
+            id="likes-panel-sent"
+            role="tabpanel"
+            aria-labelledby="likes-tab-sent"
+            data-testid="sent-likes-panel"
+            className="flex flex-col gap-4"
+          >
+            {sentViewerState === 'paused' && !sentLoading && (
+              <div className="px-4 py-3 rounded-[8px] border border-[#2B4266] bg-[#0D172A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-sm text-[#B6C3D6]">
+                  <span className="font-medium text-[#F1F5FB]">Discovery is paused.</span> You can
+                  still review or withdraw pending outgoing likes below.
+                </p>
+                <Button
+                  theme="pixel-signal"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleResumeDiscovery}
+                  isLoading={isResuming}
+                >
+                  Resume Discovery
+                </Button>
               </div>
+            )}
 
-              {/* Right Quiet Queue Context Rail (4 Cols Desktop) */}
-              <aside className="lg:col-span-4 lg:sticky lg:top-[84px]">
-                <div className="rounded-[12px] border border-edge bg-coal p-5 sm:p-6 flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-edge">
-                    <span className="text-sm font-semibold text-chalk">
-                      Two-way consent queue
-                    </span>
-                    <span className="text-xs text-silver tabular-nums">
-                      {receivedTotalActive} incoming · {sentTotalActive} sent
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5 text-[13px] text-silver leading-relaxed">
-                    <p>
-                      <span className="text-chalk font-medium">Liking back</span> creates a mutual match immediately and unlocks private chat in Chats.
-                    </p>
-                    <p>
-                      <span className="text-chalk font-medium">Passing</span> quietly closes incoming interest without notifying the other peer.
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-edge">
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => handleTabChange('sent')}
-                      className="w-full"
-                    >
-                      Review Pending Sent Likes ({sentTotalActive})
-                    </Button>
-                  </div>
-                </div>
-              </aside>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* TAB 2: SENT LIKES */}
-      {activeTab === 'sent' && (
-        <section aria-label="Sent Likes" data-testid="sent-likes-panel" className="flex flex-col gap-5">
-          {sentViewerState === 'paused' && !sentLoading && (
-            <div className="px-4 py-3 rounded-[8px] border border-edge bg-coal flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-sm text-silver">
-                <span className="font-medium text-chalk">Discovery is paused.</span> You can still review and withdraw pending outgoing likes below.
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleResumeDiscovery}
-                isLoading={isResuming}
+            {sentLoading ? (
+              <div
+                data-testid="sent-likes-loading"
+                className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] divide-y divide-[#2B4266]"
               >
-                Resume Visibility
-              </Button>
-            </div>
-          )}
-
-          {sentLoading ? (
-            <div className="rounded-[12px] border border-edge bg-coal divide-y divide-edge">
-              {[1, 2, 3].map((slot) => (
-                <div key={slot} className="p-5 flex items-center gap-4">
-                  <Skeleton width="72px" height="84px" rounded="control" className="shrink-0" />
-                  <div className="flex-1 flex flex-col gap-2">
-                    <Skeleton width="42%" height="18px" />
-                    <Skeleton width="68%" height="14px" />
+                <div className="px-5 py-3 flex items-center justify-between">
+                  <PixelLoadingIdentity motion="subtle" label="Loading sent likes" />
+                  <span className="text-xs text-[#8797B0]">Loading sent likes...</span>
+                </div>
+                {[1, 2, 3].map((slot) => (
+                  <div key={slot} className="p-5 flex items-center gap-4">
+                    <Skeleton theme="pixel-signal" width="72px" height="84px" rounded="control" className="shrink-0" />
+                    <div className="flex-1 flex flex-col gap-2">
+                      <Skeleton theme="pixel-signal" width="40%" height="18px" />
+                      <Skeleton theme="pixel-signal" width="66%" height="14px" />
+                    </div>
                   </div>
-                  <Skeleton width="104px" height="40px" rounded="control" />
-                </div>
-              ))}
-            </div>
-          ) : sentError ? (
-            <EmptyState
-              title="Unable to load sent likes"
-              description={sentError}
-              actionLabel="Retry"
-              onAction={loadSentLikes}
-              icon={<SendIcon size={22} />}
-            />
-          ) : sentItems.length === 0 ? (
-            <IntervalEmptyComposition
-              variant="likes"
-              eyebrow="Sent interest"
-              title="No pending sent likes"
-              description="Profiles you like in Discover appear here while awaiting a mutual decision. Withdrawing cancels pending interest cleanly without alerting anyone."
-              primaryAction={{
-                label: 'Browse Discover',
-                onClick: () => router.push('/discover'),
-                variant: 'primary',
-              }}
-              secondaryAction={{
-                label: `Check Received Likes (${receivedTotalActive})`,
-                onClick: () => handleTabChange('received'),
-                variant: 'secondary',
-              }}
-              facts={[
-                { label: 'Pending outgoing', value: '0 awaiting response' },
-                { label: 'Incoming awaiting you', value: `${receivedTotalActive} likes` },
-              ]}
-            />
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Primary Sent Likes List (8 Cols Desktop) */}
-              <div className="lg:col-span-8 flex flex-col gap-3">
-                <div className="flex items-center justify-between text-[13px] text-silver px-0.5">
+                ))}
+              </div>
+            ) : sentError ? (
+              <EmptyState
+                theme="pixel-signal"
+                title="Unable to load sent likes"
+                description={sentError}
+                actionLabel="Retry"
+                onAction={() => loadSentLikes(true)}
+                icon={<SendIcon size={22} />}
+              />
+            ) : sentItems.length === 0 ? (
+              <IntervalEmptyComposition
+                theme="pixel-signal"
+                variant="likes"
+                studyPreset="no-sent-likes"
+                testId="sent-likes-empty"
+                eyebrow="Sent interest"
+                title="No pending likes."
+                description="Profiles you like will appear here while awaiting a response. Withdrawing cancels pending interest quietly without alerting anyone."
+                primaryAction={{
+                  label: 'Browse Discover',
+                  onClick: () => router.push('/discover'),
+                  variant: 'primary',
+                }}
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8797B0] px-0.5">
                   <span>
-                    {sentTotalActive} active {sentTotalActive === 1 ? 'pending like' : 'pending likes'}
+                    {sentTotalActive} active pending {sentTotalActive === 1 ? 'like' : 'likes'}
                   </span>
-                  <span className="text-silver/75">Mutual matches move to Matches automatically</span>
+                  <span>Withdrawing cancels pending interest quietly</span>
                 </div>
 
-                <div className="rounded-[12px] border border-edge bg-coal overflow-hidden">
-                  {sentItems.map((item) => {
-                    const meta = getSentLikeStatusMeta(item);
-                    const busyAction = inFlightByLikeId[item.likeId];
-                    const isUnavailable = item.availability === 'unavailable';
-                    const isWithdrawn = item.availability === 'withdrawn';
-                    const p = item.profile;
-                    const primaryPhoto = p.photos.find((ph) => ph.isPrimary) || p.photos[0] || null;
-                    const photoBroken = primaryPhoto ? Boolean(brokenPhotoIds[primaryPhoto.id]) : true;
-
-                    return (
-                      <StructuredListRow
-                        key={item.likeId}
-                        muted={isWithdrawn}
-                        testId={`sent-like-row-${item.likeId}`}
-                        media={
-                          <div className="w-16 h-20 sm:w-20 sm:h-24 rounded-[8px] border border-edge bg-stage overflow-hidden flex items-center justify-center">
-                            {!isUnavailable && primaryPhoto?.photoUrl && !photoBroken ? (
-                              <img
-                                src={primaryPhoto.photoUrl}
-                                alt={`${p.displayName}'s portrait`}
-                                onError={() =>
-                                  setBrokenPhotoIds((prev) => ({ ...prev, [primaryPhoto.id]: true }))
-                                }
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span className="text-sm font-semibold text-silver">
-                                {isUnavailable ? '—' : getInitials(p.displayName)}
-                              </span>
-                            )}
-                          </div>
-                        }
-                        actions={
-                          <div className="flex items-center gap-2.5">
-                            {!isUnavailable && p.profileId && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleOpenSentProfile(item)}
-                                leftIcon={<UserIcon size={15} />}
-                                className="border border-edge bg-iron text-chalk"
-                              >
-                                View Profile
-                              </Button>
-                            )}
-
-                            {item.canWithdraw && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => setWithdrawTarget(item)}
-                                disabled={Boolean(busyAction)}
-                                isLoading={busyAction === 'withdraw'}
-                                data-testid={`withdraw-like-btn-${item.likeId}`}
-                                className="hover:!border-warning/60 hover:!text-warning"
-                              >
-                                Withdraw
-                              </Button>
-                            )}
-                          </div>
-                        }
-                      >
-                        <div className="flex flex-col gap-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-base sm:text-lg font-semibold text-chalk truncate">
-                              {isUnavailable
-                                ? 'Member unavailable'
-                                : formatCandidateHeading(p.displayName, p.age)}
-                            </h2>
-                            <Badge variant={meta.badgeVariant} size="sm">
-                              {meta.label}
-                            </Badge>
-                          </div>
-
-                          {!isUnavailable && p.programmeFamily && (
-                            <p className="text-[13px] text-silver/90">
-                              {formatProgrammeLabel(p.programmeFamily)}
-                            </p>
-                          )}
-
-                          <p className="text-[13px] text-silver leading-relaxed">
-                            {meta.helperCopy}
-                          </p>
-
-                          <span className="text-xs text-silver/75 tabular-nums">
-                            Sent {formatLikesDateLabel(item.sentAt)}
-                          </span>
-                        </div>
-                      </StructuredListRow>
-                    );
-                  })}
+                <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden">
+                  {sentItems.map((item) => (
+                    <SentLikeRow
+                      key={item.likeId}
+                      item={item}
+                      busyAction={inFlightByLikeId[item.likeId]}
+                      brokenPhotoIds={brokenPhotoIds}
+                      onPhotoError={(photoId) =>
+                        setBrokenPhotoIds((prev) => ({ ...prev, [photoId]: true }))
+                      }
+                      onInspect={handleOpenSentProfile}
+                      onRequestWithdraw={setWithdrawTarget}
+                    />
+                  ))}
                 </div>
 
                 {sentHasMore && (
-                  <div className="flex justify-center pt-2">
+                  <div className="flex justify-center pt-1">
                     <Button
+                      theme="pixel-signal"
                       variant="secondary"
                       size="md"
                       onClick={loadMoreSentLikes}
@@ -1086,64 +943,29 @@ export default function LikesPage() {
                     </Button>
                   </div>
                 )}
-              </div>
+              </>
+            )}
+          </section>
+        )}
+      </div>
 
-              {/* Right Quiet Sent Guide Rail (4 Cols Desktop) */}
-              <aside className="lg:col-span-4 lg:sticky lg:top-[84px]">
-                <div className="rounded-[12px] border border-edge bg-coal p-5 sm:p-6 flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-edge">
-                    <span className="text-sm font-semibold text-chalk">
-                      Outgoing status guide
-                    </span>
-                    <span className="text-xs text-silver tabular-nums">
-                      {sentTotalActive} pending
-                    </span>
-                  </div>
-
-                  <ul className="flex flex-col gap-2.5 text-[13px] text-silver leading-relaxed">
-                    <li>
-                      <span className="text-chalk font-medium">Awaiting decision:</span> Active and withdrawable anytime before mutual match.
-                    </li>
-                    <li>
-                      <span className="text-chalk font-medium">Withdrawn:</span> Cancelled quietly without notifying the member.
-                    </li>
-                    <li>
-                      <span className="text-chalk font-medium">Member unavailable:</span> Account paused, removed, or restricted.
-                    </li>
-                  </ul>
-
-                  <div className="pt-2 border-t border-edge">
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => handleTabChange('received')}
-                      className="w-full"
-                    >
-                      View Received Likes ({receivedTotalActive})
-                    </Button>
-                  </div>
-                </div>
-              </aside>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Full Profile Inspection Modal */}
+      {/* Shared Full Profile Inspection Modal */}
       {inspectTarget && inspectCandidateProfile && (
-        <Dialog
+        <CandidateProfileModal
           isOpen={Boolean(inspectTarget)}
-          onClose={() => setInspectTarget(null)}
-          title={formatCandidateHeading(
-            inspectCandidateProfile.displayName,
-            inspectCandidateProfile.age,
-          )}
+          candidate={inspectCandidateProfile}
           description={
             inspectTarget.source === 'received'
               ? `Liked your profile ${formatLikesDateLabel(inspectTarget.item.likedAt)}`
               : `Interest sent ${formatLikesDateLabel(inspectTarget.item.sentAt)}`
           }
-          maxWidth="lg"
+          photoIndex={inspectPhotoIndex}
+          brokenPhotoIds={brokenPhotoIds}
+          refreshing={inspectRefreshing}
+          testId="likes-full-profile-modal"
+          onClose={() => setInspectTarget(null)}
+          onSelectPhoto={setInspectPhotoIndex}
+          onPhotoError={(photoId) => setBrokenPhotoIds((prev) => ({ ...prev, [photoId]: true }))}
           footer={
             inspectTarget.source === 'received' ? (
               <div className="w-full flex flex-wrap items-center justify-between gap-3">
@@ -1161,9 +983,9 @@ export default function LikesPage() {
                       setReportError(null);
                       setReportModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 text-ash hover:text-warning py-1.5"
+                    className="min-h-[36px] px-2 inline-flex items-center gap-1.5 text-[#8797B0] hover:text-[#E6BC69] ps-focus-ring rounded-[6px]"
                   >
-                    <FlagIcon size={14} />
+                    <FlagIcon size={13} aria-hidden="true" />
                     <span>Report</span>
                   </button>
                   <button
@@ -1178,32 +1000,33 @@ export default function LikesPage() {
                       });
                       setBlockModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 text-ash hover:text-danger py-1.5"
+                    className="min-h-[36px] px-2 inline-flex items-center gap-1.5 text-[#8797B0] hover:text-[#F07878] ps-focus-ring rounded-[6px]"
                   >
-                    <ShieldIcon size={14} />
+                    <ShieldIcon size={13} aria-hidden="true" />
                     <span>Block</span>
                   </button>
                 </div>
 
                 <div className="flex items-center gap-2.5">
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     onClick={() => handlePassReceived(inspectTarget.item)}
                     isLoading={inFlightByLikeId[inspectTarget.item.likeId] === 'pass'}
                     disabled={Boolean(inFlightByLikeId[inspectTarget.item.likeId])}
-                    leftIcon={<XIcon size={15} />}
-                    className="!bg-coal !border !border-edge"
+                    leftIcon={<XIcon size={15} aria-hidden="true" />}
                   >
                     Pass
                   </Button>
                   <Button
+                    theme="pixel-signal"
                     variant="warm"
                     size="sm"
                     onClick={() => handleLikeBack(inspectTarget.item)}
                     isLoading={inFlightByLikeId[inspectTarget.item.likeId] === 'like_back'}
                     disabled={Boolean(inFlightByLikeId[inspectTarget.item.likeId])}
-                    leftIcon={<HeartIcon size={15} />}
+                    leftIcon={<HeartIcon size={15} color="#EB37A8" fill="#EB37A8" aria-hidden="true" />}
                   >
                     Like Back
                   </Button>
@@ -1213,6 +1036,7 @@ export default function LikesPage() {
               <div className="w-full flex items-center justify-end gap-2.5">
                 {inspectTarget.item.canWithdraw && (
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     onClick={() => {
@@ -1220,12 +1044,13 @@ export default function LikesPage() {
                       setInspectTarget(null);
                       setWithdrawTarget(item);
                     }}
-                    className="!bg-coal !border !border-edge hover:!text-warning"
+                    className="hover:!border-[#E6BC69]/60 hover:!text-[#E6BC69]"
                   >
                     Withdraw Like
                   </Button>
                 )}
                 <Button
+                  theme="pixel-signal"
                   variant="primary"
                   size="sm"
                   onClick={() => setInspectTarget(null)}
@@ -1235,137 +1060,13 @@ export default function LikesPage() {
               </div>
             )
           }
-        >
-          <div
-            data-testid="likes-full-profile-modal"
-            className="max-h-[64vh] overflow-y-auto pr-1 flex flex-col gap-5"
-          >
-            {inspectRefreshing && (
-              <p className="text-xs text-ash">Refreshing live profile availability...</p>
-            )}
-
-            <div className="border border-edge bg-coal rounded-[8px] overflow-hidden flex flex-col">
-              <div className="relative aspect-[16/9] bg-stage overflow-hidden">
-                {activeInspectPhoto?.photoUrl && !brokenPhotoIds[activeInspectPhoto.id] ? (
-                  <img
-                    src={activeInspectPhoto.photoUrl}
-                    alt={`${inspectCandidateProfile.displayName} photo ${inspectPhotoIndex + 1}`}
-                    onError={() =>
-                      setBrokenPhotoIds((prev) => ({
-                        ...prev,
-                        [activeInspectPhoto.id]: true,
-                      }))
-                    }
-                    className="w-full h-full object-contain bg-stage"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-iron text-chalk font-semibold text-xl">
-                    {getInitials(inspectCandidateProfile.displayName)}
-                  </div>
-                )}
-              </div>
-
-              {inspectPhotos.length > 1 && (
-                <div className="flex gap-1.5 p-2 bg-coal border-t border-edge overflow-x-auto">
-                  {inspectPhotos.map((ph, idx) => (
-                    <button
-                      key={ph.id}
-                      type="button"
-                      onClick={() => setInspectPhotoIndex(idx)}
-                      className={`px-2.5 py-1 rounded-[4px] text-xs border transition-colors ${
-                        idx === inspectPhotoIndex
-                          ? 'bg-iris text-stage border-iris font-semibold'
-                          : 'bg-iron text-silver border-edge hover:bg-slate'
-                      }`}
-                    >
-                      Photo {idx + 1}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="verified" size="sm">
-                Verified
-              </Badge>
-              <Badge variant="programme" size="sm">
-                {formatProgrammeLabel(inspectCandidateProfile.programmeFamily)}
-              </Badge>
-              {inspectCandidateProfile.currentTerm && (
-                <Badge variant="neutral" size="sm">
-                  {inspectCandidateProfile.currentTerm}
-                </Badge>
-              )}
-              {formatCoarseLocation(
-                inspectCandidateProfile.locationCity,
-                inspectCandidateProfile.locationState,
-              ) && (
-                <Badge variant="neutral" size="sm">
-                  {formatCoarseLocation(
-                    inspectCandidateProfile.locationCity,
-                    inspectCandidateProfile.locationState,
-                  )}
-                </Badge>
-              )}
-            </div>
-
-            {formatIntentionLabel(inspectCandidateProfile.intention) && (
-              <p className="text-xs text-silver">
-                Intention:{' '}
-                <strong className="text-chalk font-medium">
-                  {formatIntentionLabel(inspectCandidateProfile.intention)}
-                </strong>
-              </p>
-            )}
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ash mb-1.5">
-                Biography
-              </h3>
-              <p className="text-sm text-chalk leading-relaxed whitespace-pre-line">
-                {inspectCandidateProfile.bio?.trim() || 'No written biography provided.'}
-              </p>
-            </div>
-
-            {inspectCandidateProfile.promptAnswers.length > 0 && (
-              <div className="flex flex-col gap-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-ash">
-                  Prompts
-                </h3>
-                {inspectCandidateProfile.promptAnswers.map((pa, idx) => (
-                  <div key={pa.id || idx} className="p-3 rounded-[8px] bg-coal border border-edge">
-                    <p className="text-xs text-iris font-medium mb-1">{pa.promptText}</p>
-                    <p className="text-sm text-chalk">{pa.answerText}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {inspectCandidateProfile.interests.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-ash mb-2">
-                  Interests
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {inspectCandidateProfile.interests.map((interest) => (
-                    <span
-                      key={interest}
-                      className="px-2.5 py-1 rounded-[4px] bg-coal border border-edge text-xs text-silver"
-                    >
-                      {interest}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </Dialog>
+        />
       )}
 
       {/* Withdraw Confirmation Dialog */}
       {withdrawTarget && (
         <Dialog
+          theme="pixel-signal"
           isOpen={Boolean(withdrawTarget)}
           onClose={() => setWithdrawTarget(null)}
           title={
@@ -1378,15 +1079,16 @@ export default function LikesPage() {
           footer={
             <>
               <Button
+                theme="pixel-signal"
                 variant="secondary"
                 size="sm"
                 onClick={() => setWithdrawTarget(null)}
                 disabled={Boolean(inFlightByLikeId[withdrawTarget.likeId])}
-                className="!bg-coal !border !border-edge"
               >
                 Keep Like
               </Button>
               <Button
+                theme="pixel-signal"
                 variant="destructive"
                 size="sm"
                 onClick={handleConfirmWithdraw}
@@ -1398,14 +1100,16 @@ export default function LikesPage() {
             </>
           }
         >
-          <p className="text-sm text-silver leading-relaxed">
-            No notification will be sent. Retracting prevents an unexpected match if they have not responded yet.
+          <p className="text-sm text-[#B6C3D6] leading-relaxed">
+            No notification will be sent. Retracting prevents an unexpected match if they have not
+            responded yet.
           </p>
         </Dialog>
       )}
 
-      {/* Mutual Match Signature Moment (ThresholdMark Convergence) */}
+      {/* Mutual Match Signature Moment */}
       <MutualMatchDialog
+        theme="pixel-signal"
         matchResult={matchResult}
         modalTestId="likes-mutual-match-modal"
         openChatTestId="likes-match-open-chat-btn"
@@ -1414,7 +1118,9 @@ export default function LikesPage() {
         onOpenConversation={(res) => {
           setMatchResult(null);
           if (res.matchId) {
-            const conv = res.conversationId ? `&conversationId=${encodeURIComponent(res.conversationId)}` : '';
+            const conv = res.conversationId
+              ? `&conversationId=${encodeURIComponent(res.conversationId)}`
+              : '';
             router.push(`/chats?matchId=${encodeURIComponent(res.matchId)}${conv}`);
           } else {
             router.push('/chats');
@@ -1422,137 +1128,36 @@ export default function LikesPage() {
         }}
       />
 
-      {/* Block Confirmation Modal */}
+      {/* Shared Block & Report Modals */}
       {safetyTarget && (
-        <Dialog
+        <BlockCandidateDialog
           isOpen={blockModalOpen}
+          displayName={safetyTarget.displayName}
+          blockReason={blockReason}
+          isSubmitting={isSubmittingBlock}
+          confirmTestId="likes-confirm-block-btn"
+          onReasonChange={setBlockReason}
           onClose={() => setBlockModalOpen(false)}
-          title={`Block ${safetyTarget.displayName}?`}
-          description="Blocking acts immediately in both directions."
-          maxWidth="sm"
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setBlockModalOpen(false)}
-                disabled={isSubmittingBlock}
-                className="!bg-coal !border !border-edge"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleConfirmBlock}
-                isLoading={isSubmittingBlock}
-                data-testid="likes-confirm-block-btn"
-              >
-                Block Permanently
-              </Button>
-            </>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-silver">
-              Blocking removes {safetyTarget.displayName} from your Likes, Discover, and future matches immediately.
-            </p>
-            <textarea
-              value={blockReason}
-              onChange={(e) => setBlockReason(e.target.value)}
-              placeholder="Optional private note for your safety record..."
-              rows={2}
-              maxLength={300}
-              className="w-full p-2.5 rounded-[8px] bg-coal border border-edge text-sm text-chalk placeholder:text-ash focus-visible:outline-2 focus-visible:outline-iris"
-            />
-          </div>
-        </Dialog>
+          onConfirm={handleConfirmBlock}
+        />
       )}
 
-      {/* Report Modal */}
       {safetyTarget && (
-        <Dialog
+        <ReportCandidateDialog
           isOpen={reportModalOpen}
+          displayName={safetyTarget.displayName}
+          category={reportCategory}
+          description={reportDescription}
+          alsoBlock={reportAlsoBlock}
+          isSubmitting={isSubmittingReport}
+          error={reportError}
+          radioGroupName="likesReportCategory"
+          onCategoryChange={setReportCategory}
+          onDescriptionChange={setReportDescription}
+          onAlsoBlockChange={setReportAlsoBlock}
           onClose={() => setReportModalOpen(false)}
-          title={`Report ${safetyTarget.displayName}`}
-          description="Reports are reviewed confidentially by Trust & Safety."
-          maxWidth="md"
-        >
-          <form onSubmit={handleSubmitReport} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-ash">
-                Select safety concern
-              </label>
-              <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-1">
-                {REPORT_CATEGORY_OPTIONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className={`flex items-start gap-2.5 p-2.5 rounded-[8px] border cursor-pointer transition-colors ${
-                      reportCategory === opt.value
-                        ? 'bg-slate border-iris text-chalk'
-                        : 'bg-coal border-edge text-silver hover:border-[#465261]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="likesReportCategory"
-                      value={opt.value}
-                      checked={reportCategory === opt.value}
-                      onChange={() => setReportCategory(opt.value)}
-                      className="mt-0.5 accent-[#8580C4]"
-                    />
-                    <span className="text-xs">
-                      <strong className="block font-medium text-chalk">{opt.label}</strong>
-                      <span className="text-ash">{opt.description}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <textarea
-              value={reportDescription}
-              onChange={(e) => setReportDescription(e.target.value)}
-              placeholder="Describe relevant context (optional)..."
-              rows={3}
-              maxLength={800}
-              className="w-full p-2.5 rounded-[8px] bg-coal border border-edge text-sm text-chalk placeholder:text-ash focus-visible:outline-2 focus-visible:outline-iris"
-            />
-
-            <label className="flex items-center gap-2 text-xs text-silver cursor-pointer">
-              <input
-                type="checkbox"
-                checked={reportAlsoBlock}
-                onChange={(e) => setReportAlsoBlock(e.target.checked)}
-                className="accent-[#8580C4]"
-              />
-              <span>Also block {safetyTarget.displayName} immediately</span>
-            </label>
-
-            {reportError && <p className="text-xs text-danger">{reportError}</p>}
-
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-edge">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setReportModalOpen(false)}
-                disabled={isSubmittingReport}
-                className="!bg-coal !border !border-edge"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="destructive"
-                size="sm"
-                isLoading={isSubmittingReport}
-              >
-                Submit Report
-              </Button>
-            </div>
-          </form>
-        </Dialog>
+          onSubmit={handleSubmitReport}
+        />
       )}
     </div>
   );

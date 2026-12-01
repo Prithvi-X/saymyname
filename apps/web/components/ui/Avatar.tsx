@@ -1,6 +1,7 @@
 import React from 'react';
 
 export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
+  theme?: 'legacy' | 'pixel-signal';
   src?: string;
   alt?: string;
   name?: string;
@@ -9,12 +10,11 @@ export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * SayMyName Avatar & Profile Frame (Document 10, Section 11 & 13)
- * - Rectangular framing with 8px radius (--smn-radius-control)
- * - Zero circular floating bubbles or neon halo borders
- * - Subtle Edge border and Coal backdrop
+ * SayMyName Avatar & Profile Frame
+ * Rectangular framing preserving signed R2 / caller-provided media rules and crisp monogram fallback.
  */
 export const Avatar: React.FC<AvatarProps> = ({
+  theme = 'legacy',
   src,
   alt = 'Member avatar',
   name,
@@ -23,17 +23,26 @@ export const Avatar: React.FC<AvatarProps> = ({
   className = '',
   ...props
 }) => {
+  const isPixelSignal = theme === 'pixel-signal';
+
   const sizeMap = {
+    sm: 'w-8 h-8 text-xs rounded-[6px]',
+    md: 'w-11 h-11 text-sm rounded-[8px]',
+    lg: 'w-16 h-16 text-lg rounded-[8px]',
+    xl: 'w-24 h-24 text-2xl rounded-[10px]',
+  };
+
+  const legacySizeMap = {
     sm: 'w-8 h-8 text-xs rounded-[4px]',
     md: 'w-11 h-11 text-sm rounded-[6px]',
     lg: 'w-16 h-16 text-lg rounded-[8px]',
     xl: 'w-24 h-24 text-2xl rounded-[10px]',
   };
 
-  // Generate clean initials if no photo
   const initials = name
     ? name
         .split(' ')
+        .filter(Boolean)
         .map((p) => p[0])
         .slice(0, 2)
         .join('')
@@ -41,9 +50,17 @@ export const Avatar: React.FC<AvatarProps> = ({
     : 'U';
 
   return (
-    <div className={`relative inline-block shrink-0 ${className}`} {...props}>
+    <div
+      data-ui-theme={theme}
+      className={`relative inline-block shrink-0 ${className}`}
+      {...props}
+    >
       <div
-        className={`relative overflow-hidden bg-iron border border-edge flex items-center justify-center font-semibold text-silver select-none ${sizeMap[size]}`}
+        className={`relative overflow-hidden border flex items-center justify-center font-semibold select-none ${
+          isPixelSignal
+            ? `bg-[#14213A] border-[#48699B] text-[#F1F5FB] ${sizeMap[size]}`
+            : `bg-iron border-edge text-silver ${legacySizeMap[size]}`
+        }`}
       >
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -60,9 +77,13 @@ export const Avatar: React.FC<AvatarProps> = ({
       {verified && (
         <span
           title="Verified Member"
-          className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#10241A] border border-success/60 rounded-[3px] flex items-center justify-center text-success"
+          className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-[3px] flex items-center justify-center ${
+            isPixelSignal
+              ? 'bg-[#132B24] border border-[#77C5A1]/60 text-[#77C5A1]'
+              : 'bg-[#10241A] border border-success/60 text-success'
+          }`}
         >
-          <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+          <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </span>

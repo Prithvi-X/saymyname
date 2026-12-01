@@ -104,6 +104,118 @@
   --elevation-2: 0 4px 12px rgba(0, 0, 0, 0.45);
   --elevation-3: 0 12px 28px rgba(0, 0, 0, 0.6);
   --elevation-like: 0 4px 16px rgba(133, 128, 196, 0.35);
+
+  /* =========================================================================
+   * THE INTERVAL: PIXEL SIGNAL — Additive Phase 1 Foundations (--smn-ps-*)
+   * Preserves all Mineral Night runtime styles until component migration.
+   * ========================================================================= */
+
+  /* Canvas & Surface Tiers */
+  --smn-ps-void: #070B16;
+  --smn-ps-night: #0A1430;
+  --smn-ps-coal: #0D172A;
+  --smn-ps-iron: #14213A;
+  --smn-ps-slate: #1B2C49;
+  --smn-ps-elevated: #223659;
+  --smn-ps-scrim: rgba(7, 11, 22, 0.84);
+  --smn-ps-nav-glass: rgba(10, 20, 48, 0.88);
+  --smn-ps-overlay: rgba(13, 23, 42, 0.94);
+
+  /* Text Hierarchy */
+  --smn-ps-text-primary: #F1F5FB;
+  --smn-ps-text-strong: #FFFFFF;
+  --smn-ps-text-secondary: #B6C3D6;
+  --smn-ps-text-muted: #8797B0;
+  --smn-ps-text-muted-elevated: #98A7C0;
+  --smn-ps-text-accent: #6BB5FF;
+  --smn-ps-text-cyan: #35C8F4;
+  --smn-ps-text-rose: #FF7CC9;
+  --smn-ps-text-orchid: #B296FF;
+
+  /* Borders & Focus */
+  --smn-ps-edge-subtle: #2B4266;
+  --smn-ps-edge-default: #48699B;
+  --smn-ps-edge-control: #6489C4;
+  --smn-ps-focus-ring: #5CB8FF;
+
+  /* Signal Brand & Accessible Interactive Accents */
+  --smn-ps-blue-brand: #1677F2;
+  --smn-ps-blue-interactive: #1263CC;
+  --smn-ps-blue-interactive-hover: #0F56B5;
+  --smn-ps-blue-interactive-active: #0D4A9E;
+  --smn-ps-cyan: #35C8F4;
+  --smn-ps-cyan-soft: #58D3F7;
+  --smn-ps-rose-brand: #EB37A8;
+  --smn-ps-rose-surface: #B81F80;
+  --smn-ps-orchid: #835BE7;
+
+  /* Functional & Verification States */
+  --smn-ps-success: #77C5A1;
+  --smn-ps-success-subtle: #132B24;
+  --smn-ps-warning: #E6BC69;
+  --smn-ps-warning-subtle: #2E2412;
+  --smn-ps-danger: #F07878;
+  --smn-ps-danger-subtle: #34161D;
+
+  /* Atmospheric Glows & Elevation */
+  --smn-ps-glow-blue: 0 0 24px rgba(22, 119, 242, 0.24);
+  --smn-ps-glow-blue-border: 0 0 0 1px rgba(92, 184, 255, 0.35), 0 8px 28px rgba(22, 119, 242, 0.18);
+  --smn-ps-glow-cyan: 0 0 20px rgba(53, 200, 244, 0.22);
+  --smn-ps-glow-rose: 0 0 20px rgba(235, 55, 168, 0.22);
+  --smn-ps-focus-halo: 0 0 0 3px rgba(92, 184, 255, 0.32);
+
+  /* Responsive Typography Scale */
+  --smn-ps-type-hero: clamp(2.375rem, 1.5rem + 3.2vw, 4.25rem);
+  --smn-ps-type-page: clamp(1.875rem, 1.45rem + 1.6vw, 2.75rem);
+  --smn-ps-type-section: clamp(1.375rem, 1.2rem + 0.7vw, 1.875rem);
+  --smn-ps-type-profile: clamp(1.3125rem, 1.2rem + 0.45vw, 1.625rem);
+  --smn-ps-type-card: clamp(1.125rem, 1.05rem + 0.25vw, 1.25rem);
+  --smn-ps-type-body: 1rem;
+  --smn-ps-type-body-lg: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --smn-ps-type-secondary: 0.875rem;
+  --smn-ps-type-meta: 0.8125rem;
+  --smn-ps-type-eyebrow: 0.75rem;
+
+  /* Geometry & Layout Tokens */
+  --smn-ps-radius-pixel: 0px;
+  --smn-ps-radius-control: 8px;
+  --smn-ps-radius-panel: 12px;
+  --smn-ps-radius-media: 14px;
+  --smn-ps-radius-pill: 9999px;
+  --smn-ps-container-wide: 1400px;
+  --smn-ps-container-shell: 1280px;
+  --smn-ps-container-reading: 760px;
+  --smn-ps-container-form: 460px;
+  --smn-ps-gutter: 16px;
+  --smn-ps-control-height: 48px;
+  --smn-ps-touch-min: 44px;
+
+  /* Motion Timing */
+  --smn-ps-duration-instant: 80ms;
+  --smn-ps-duration-micro: 120ms;
+  --smn-ps-duration-standard: 180ms;
+  --smn-ps-duration-context: 260ms;
+  --smn-ps-duration-signature: 340ms;
+  --smn-ps-ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --smn-ps-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --smn-ps-gutter: 24px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --smn-ps-gutter: 32px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --smn-ps-gutter: 48px;
+  }
 }
 
 /* Reduced Motion Override */

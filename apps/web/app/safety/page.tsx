@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
-import { Button } from '../../components/ui';
+import { ConnectionSignalStudy } from '../../components/pixel-signal/PixelSignalStudies';
+import { PublicPageHeader, PublicSection } from '../../components/public';
 
 export const metadata: Metadata = {
   title: 'Safety Architecture & Consent Rules',
@@ -12,122 +13,136 @@ export const metadata: Metadata = {
   },
 };
 
-const ENFORCED_CONTROLS = [
+const SAFETY_CONTROLS = [
   {
-    code: 'CTRL-01',
-    title: 'Server-side Default-Deny Eligibility Guard',
+    heading: 'Block a peer',
     detail:
-      'Every dating, messaging, calling, and Relationship Mode API endpoint verifies active account status plus approved 18+ age and BS student status in PostgreSQL—never trusting client claims or cached UI state.',
+      'Executes atomically on the server: ends any active match, closes conversation access, removes discovery visibility in both directions, and stops any Relationship Mode session.',
   },
   {
-    code: 'CTRL-02',
-    title: 'Mutual Match Before Private Messaging',
+    heading: 'Report safety or conduct issues',
     detail:
-      'Sending a Like does not open a chat thread. Conversations are created server-side strictly when both verified adults express reciprocal interest and no block exists.',
+      'Accessible from Discover profile options, Matches, and conversation menus across verified safety categories including harassment, impersonation, suspected minors, and offline safety concerns for moderation review.',
   },
   {
-    code: 'CTRL-03',
-    title: 'Instant Block & Unmatch Termination',
+    heading: 'Unmatch quietly',
     detail:
-      'Blocking a user executes atomically on the server: it ends any active match, closes conversation access, removes discovery visibility, and halts shared Relationship Mode interaction.',
+      'Ends an active match and closes conversation access cleanly between both members without filing a moderation report.',
   },
   {
-    code: 'CTRL-04',
-    title: 'Bilateral Consent for Voice & Shared Spaces',
+    heading: 'Exit Relationship Mode independently',
     detail:
-      'Audio calls, cohort mini-games, and virtual date proposals require an explicit invitation and explicit partner acceptance before LiveKit tokens or shared rooms issue.',
+      'Activating Relationship Mode requires two independent affirmative actions; leaving or pausing requires only one partner decision at any time.',
   },
-  {
-    code: 'CTRL-05',
-    title: 'Unilateral Relationship Mode Exit',
-    detail:
-      'Relationship Mode requires two independent affirmative actions to begin, yet either partner can pause or exit independently at any time without requiring partner permission.',
-  },
-  {
-    code: 'CTRL-06',
-    title: 'Private R2 Storage for Portrait Photos',
-    detail:
-      'Member portrait images reside inside private Cloudflare R2 buckets and are hydrated solely via short-lived authorised signed URLs—never public static URLs or unverified third-party links.',
-  },
-];
-
-const POLICY_COMMITMENTS = [
-  'Zero real-time GPS or exact location sharing—profiles display coarse city and state only.',
-  'No default audio or video call recording.',
-  'Private messages, voice notes, and relationship journal entries are never used for advertising or external model training.',
-  'No unsolicited stranger DMs, anonymous roulette, or public social feeds.',
-  'Student enrolment data and verification cases remain isolated from your public Discover card.',
-];
+] as const;
 
 export default function SafetyPage() {
   return (
-    <div className="bg-void text-chalk font-ui">
-      <div className="container-standard py-12 sm:py-16">
-        <div className="mb-10 pb-8 border-b border-edge">
-          <p className="text-[13px] text-iris font-medium mb-2">
-            Trust, safety &amp; consent rules
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-semibold text-chalk tracking-[-0.02em] mb-3">
-            Safety Architecture &amp; Consent Rules
-          </h1>
-          <p className="text-sm sm:text-base text-silver leading-relaxed max-w-2xl">
-            We separate what is enforced directly in backend server guards today from operational
-            and privacy commitments that govern platform conduct.
-          </p>
-        </div>
-
-        {/* Section 1: Technical Enforcement */}
-        <section className="mb-12">
-          <h2 className="text-xl font-semibold text-chalk mb-4">
-            1. Enforced technical controls
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {ENFORCED_CONTROLS.map((ctrl) => (
-              <div
-                key={ctrl.code}
-                className="bg-coal border border-edge rounded-[10px] p-5 flex flex-col gap-2.5"
-              >
-                <span className="self-start font-mono text-[11px] font-semibold text-iris px-2 py-0.5 rounded-[4px] bg-iron border border-edge">
-                  {ctrl.code}
-                </span>
-                <h3 className="text-base font-semibold text-chalk">{ctrl.title}</h3>
-                <p className="text-xs sm:text-sm text-silver leading-relaxed">{ctrl.detail}</p>
-              </div>
-            ))}
+    <div className="bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">
+      <PublicPageHeader
+        eyebrow="Trust, safety & consent"
+        title="Connection should always be a choice."
+        description="Every interaction gate in SayMyName is enforced on the server before messaging, voice notes, calling, or shared Relationship spaces unlock."
+        fieldVariant="member"
+        fieldIntensity="low"
+        aside={
+          <div className="w-full max-w-[320px] rounded-[12px] border border-[#2B4266] bg-[#0D172A]/95 p-5 flex flex-col items-center gap-3">
+            <ConnectionSignalStudy state="aligned" />
+            <p className="text-xs text-[#B6C3D6] text-center">
+              Private communication opens only when mutual consent aligns.
+            </p>
           </div>
-        </section>
+        }
+      />
 
-        {/* Section 2: Privacy & Operational Commitments */}
-        <section className="mb-10 bg-coal border border-edge rounded-[10px] p-6">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-ember font-semibold mb-1.5">
-            Platform Commitments
-          </p>
-          <h2 className="text-lg font-semibold text-chalk mb-4">
-            Data minimisation &amp; member boundaries
-          </h2>
-          <ul className="space-y-3 text-xs sm:text-sm text-silver leading-relaxed">
-            {POLICY_COMMITMENTS.map((line) => (
-              <li key={line} className="flex items-start gap-2.5">
-                <span className="text-iris font-bold mt-0.5">—</span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {/* Mutual Consent & Private Interest */}
+      <PublicSection
+        eyebrow="Matching & Interest"
+        title="How consent governs discovery and messaging"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+          <div className="border-t border-[#2B4266] pt-4 flex flex-col gap-2.5">
+            <h3 className="text-base font-semibold text-[#F1F5FB]">Private interest &amp; matching</h3>
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+              Sending a Like is private and never opens a conversation on its own. Passing a profile
+              never notifies the other peer. If you sent a pending Like and change your mind before
+              it is returned, you may withdraw it from Sent Likes.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/privacy">
-            <Button variant="secondary" size="md">
-              Read Privacy Notice
-            </Button>
-          </Link>
-          <Link href="/support">
-            <Button variant="secondary" size="md">
-              Safety &amp; Reporting Support
-            </Button>
-          </Link>
+          <div className="border-t border-[#2B4266] pt-4 flex flex-col gap-2.5">
+            <h3 className="text-base font-semibold text-[#F1F5FB]">
+              Messaging, calls &amp; Together permissions
+            </h3>
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+              One-to-one messaging and voice notes become available strictly upon mutual match — there
+              are no stranger DMs or open public directories. Live audio calls (with no default
+              recording) and Together games or virtual dates require an explicit invitation and
+              explicit acceptance before starting.
+            </p>
+          </div>
         </div>
-      </div>
+      </PublicSection>
+
+      {/* Blocking, Reporting & Unmatching */}
+      <PublicSection
+        surface="deep"
+        eyebrow="Member Boundaries"
+        title="Blocking, reporting, unmatching & Relationship exit"
+      >
+        <div className="border-t border-[#2B4266] divide-y divide-[#2B4266]">
+          {SAFETY_CONTROLS.map((ctrl) => (
+            <div
+              key={ctrl.heading}
+              className="py-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start"
+            >
+              <h3 className="md:col-span-4 text-base font-semibold text-[#F1F5FB]">
+                {ctrl.heading}
+              </h3>
+              <p className="md:col-span-8 text-sm text-[#B6C3D6] leading-relaxed">
+                {ctrl.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </PublicSection>
+
+      {/* Media Hygiene & Server Isolation */}
+      <PublicSection
+        borderBottom={false}
+        eyebrow="Infrastructure Privacy"
+        title="Media isolation & location boundaries"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-8 flex flex-col gap-3 text-sm text-[#B6C3D6] leading-relaxed">
+            <p>
+              Discover profiles use coarse self-declared city and state labels only; real-time GPS
+              tracking or exact coordinates are never collected. Portrait photographs and verification
+              records remain inside private Cloudflare R2 storage served only through short-lived
+              authorised signed links.
+            </p>
+            <p>
+              Private chats, voice notes, audio rooms, and Relationship Mode entries are never shared
+              for advertising or used for external model training.
+            </p>
+          </div>
+
+          <div className="lg:col-span-4 flex flex-wrap lg:flex-col gap-3">
+            <Link
+              href="/privacy"
+              className="min-h-[46px] px-5 inline-flex items-center justify-center rounded-[8px] border border-[#48699B] bg-[#0D172A] hover:bg-[#14213A] text-sm font-medium text-[#F1F5FB] transition-colors ps-focus-ring"
+            >
+              Read Privacy Notice
+            </Link>
+            <Link
+              href="/support"
+              className="min-h-[46px] px-5 inline-flex items-center justify-center rounded-[8px] border border-[#2B4266] bg-[#14213A] hover:bg-[#1B2C49] text-sm font-medium text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring"
+            >
+              Contact Support
+            </Link>
+          </div>
+        </div>
+      </PublicSection>
     </div>
   );
 }

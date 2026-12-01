@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
-import { Button } from '../../components/ui';
+import { PublicPageHeader, PublicSection } from '../../components/public';
 
 export const metadata: Metadata = {
   title: 'Eligibility Guide — Phase 1 IIT Madras BS Scope',
@@ -12,161 +12,148 @@ export const metadata: Metadata = {
   },
 };
 
-const ELIGIBLE_TRACKS = [
+const APPROVED_FAMILIES = [
   {
-    code: 'BS-DSA',
     name: 'BS in Data Science and Applications',
-    levels: ['Foundation', 'Diploma', 'Degree'],
-    summary: 'Open to verified adult students actively pursuing any recognised BS-DSA level.',
+    levels: 'Foundation · Diploma · Degree',
+    detail: 'Open to verified adult learners actively enrolled at any recognised BS-DSA level.',
   },
   {
-    code: 'BS-ES',
     name: 'BS in Electronic Systems',
-    levels: ['Foundation', 'Diploma', 'Degree'],
-    summary: 'Open to verified adult students currently enrolled in the Electronic Systems track.',
+    levels: 'Foundation · Diploma · Degree',
+    detail: 'Open to verified adult learners currently enrolled in the Electronic Systems track.',
   },
   {
-    code: 'BS-AST',
     name: 'BS in Aeronautics and Space Technology',
-    levels: ['Foundation', 'Diploma', 'Degree'],
-    summary: 'Included among the four approved Phase 1 non-campus BS programme families.',
+    levels: 'Foundation · Diploma · Degree',
+    detail: 'Included among the four approved Phase 1 non-campus BS programme families.',
   },
   {
-    code: 'BS-MDS',
     name: 'BS in Management and Data Science',
-    levels: ['Foundation', 'Diploma', 'Degree'],
-    summary: 'Included among the four approved Phase 1 non-campus BS programme families.',
+    levels: 'Foundation · Diploma · Degree',
+    detail: 'Included among the four approved Phase 1 non-campus BS programme families.',
   },
-];
+] as const;
 
-const IN_SCOPE_ITEMS = [
-  'Adults aged 18 or older at the time of registration.',
-  'Currently enrolled in Foundation, Diploma, or Degree level of one of the 4 approved non-campus BS tracks.',
-  'Registered using an approved BS study inbox (@study.iitm.ac.in, @ds.study.iitm.ac.in, or @es.study.iitm.ac.in).',
-  'Willing to complete age eligibility and enrolment review before accessing Discover.',
-];
-
-const OUT_OF_SCOPE_ITEMS = [
-  'Anyone under 18 years old — regardless of admission to IIT Madras Foundation.',
-  'General campus-only degree holders, alumni, or staff accounts using @iitm.ac.in / @smail.iitm.ac.in.',
-  'Students outside IIT Madras non-campus BS programmes during Phase 1.',
-  'Accounts relying solely on an email suffix without completing student verification review.',
-];
+const PROTECTED_IDENTITY_FIELDS = [
+  'Exact birth date (only 18+ eligibility is verified; exact DOB is withheld from Discover cards)',
+  'Student roll numbers and institutional registry numbers',
+  'Confidential student verification evidence and case notes',
+  'Institutional email prefixes, full email addresses, and account identifiers',
+] as const;
 
 export default function EligibilityPage() {
   return (
-    <div className="bg-void text-chalk font-ui">
-      <div className="container-standard py-12 sm:py-16">
-        <div className="mb-10 pb-8 border-b border-edge">
-          <p className="text-[13px] text-iris font-medium mb-2">
-            Phase 1 eligibility specification
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-semibold text-chalk tracking-[-0.02em] mb-3">
-            Who can join SayMyName Phase 1
-          </h1>
-          <p className="text-sm sm:text-base text-silver leading-relaxed max-w-2xl">
-            Every account passes four sequential checks before Discover unlocks: approved BS
-            institutional email confirmation, strict 18+ age check, non-campus BS enrolment
-            review, and profile publication with an authentic portrait.
-          </p>
-        </div>
+    <div className="bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">
+      <PublicPageHeader
+        eyebrow="Phase 1 cohort scope"
+        title="Eligibility"
+        description="SayMyName is currently available to verified adults enrolled in four approved IIT Madras non-campus BS programme families."
+        fieldVariant="ambient"
+        fieldIntensity="low"
+      />
 
-        {/* Section 1: Four Approved Families */}
-        <section className="mb-12">
-          <h2 className="text-xl font-semibold text-chalk mb-4">
-            1. Approved IIT Madras non-campus BS programme families
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {ELIGIBLE_TRACKS.map((track) => (
-              <div
-                key={track.code}
-                className="bg-coal border border-edge rounded-[10px] p-5 flex flex-col gap-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-[4px] bg-iron border border-edge text-iris">
-                    {track.code}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {track.levels.map((lvl) => (
-                      <span
-                        key={lvl}
-                        className="text-[11px] px-2 py-0.5 rounded-[4px] bg-void border border-edge/80 text-silver"
-                      >
-                        {lvl}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <h3 className="text-base font-semibold text-chalk">{track.name}</h3>
-                <p className="text-xs sm:text-sm text-silver leading-relaxed">{track.summary}</p>
+      {/* Approved Four Programme Families — Clean Editorial List */}
+      <PublicSection
+        eyebrow="Approved Pathways"
+        title="Four IIT Madras non-campus BS programme families"
+        description="No other universities, external institutions, or campus-only degrees are included in Phase 1."
+      >
+        <div className="border-t border-[#2B4266] divide-y divide-[#2B4266]">
+          {APPROVED_FAMILIES.map((family) => (
+            <div
+              key={family.name}
+              className="py-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start"
+            >
+              <div className="md:col-span-5">
+                <h3 className="text-base font-semibold text-[#F1F5FB]">{family.name}</h3>
+                <p className="text-xs text-[#6BB5FF] mt-1">{family.levels}</p>
               </div>
+              <p className="md:col-span-7 text-sm text-[#B6C3D6] leading-relaxed">
+                {family.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </PublicSection>
+
+      {/* Adult Age & Email vs Enrolment Review */}
+      <PublicSection surface="deep" eyebrow="Verification Stages" title="How eligibility is confirmed">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+          <div className="flex flex-col gap-3">
+            <h3 className="text-base font-semibold text-[#F1F5FB]">18+ adult boundary</h3>
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+              Members must be at least 18 years old at registration regardless of admission age into
+              Foundation coursework. Eligibility is enforced on the server before dating routes
+              unlock, and exact birth dates are never shown on public profile cards.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <h3 className="text-base font-semibold text-[#F1F5FB]">
+              Institutional email confirmation vs enrolment review
+            </h3>
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+              Account sign-up accepts approved IIT Madras BS study domains:{' '}
+              <span className="font-mono text-xs text-[#F1F5FB]">@study.iitm.ac.in</span>,{' '}
+              <span className="font-mono text-xs text-[#F1F5FB]">@ds.study.iitm.ac.in</span>, and{' '}
+              <span className="font-mono text-xs text-[#F1F5FB]">@es.study.iitm.ac.in</span>.
+              Campus/faculty domains (<span className="font-mono text-xs">@iitm.ac.in</span>,{' '}
+              <span className="font-mono text-xs">@smail.iitm.ac.in</span>) are outside scope.
+            </p>
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+              Confirming an expiring email OTP verifies inbox ownership only and{' '}
+              <strong className="text-[#F1F5FB] font-medium">
+                never grants Discover access by itself
+              </strong>
+              . Submitted age and enrolment details enter confidential manual verification review (
+              <span className="text-[#E6BC69]">pending review</span>), with resubmit support if
+              clarification is needed.
+            </p>
+          </div>
+        </div>
+      </PublicSection>
+
+      {/* Protected Identifiers & Independent Disclosure */}
+      <PublicSection
+        borderBottom={false}
+        eyebrow="Identity Privacy"
+        title="Information withheld from public profiles"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <ul className="lg:col-span-7 border-t border-[#2B4266] divide-y divide-[#2B4266]">
+            {PROTECTED_IDENTITY_FIELDS.map((item) => (
+              <li key={item} className="py-3.5 text-sm text-[#B6C3D6] leading-relaxed">
+                {item}
+              </li>
             ))}
-          </div>
-        </section>
+          </ul>
 
-        {/* Section 2: In Scope vs Out of Scope */}
-        <section className="mb-12 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-coal border border-success/30 rounded-[10px] p-6">
-            <p className="text-[11px] uppercase tracking-[0.12em] font-semibold text-success mb-2">
-              In Scope (Phase 1)
+          <div className="lg:col-span-5 rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-6 flex flex-col gap-4">
+            <h3 className="text-base font-semibold text-[#F1F5FB]">
+              Independent platform notice
+            </h3>
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+              SayMyName.in is an independent platform. It is not owned, endorsed, operated by, or
+              officially affiliated with IIT Madras.
             </p>
-            <h2 className="text-lg font-semibold text-chalk mb-4">Eligible learners</h2>
-            <ul className="space-y-3 text-xs sm:text-sm text-silver leading-relaxed">
-              {IN_SCOPE_ITEMS.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <span className="text-success font-bold mt-0.5">✓</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                href="/onboarding"
+                className="min-h-[46px] px-5 inline-flex items-center justify-center rounded-[8px] bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white text-sm font-semibold transition-colors ps-focus-ring"
+              >
+                Create Account
+              </Link>
+              <Link
+                href="/safety"
+                className="min-h-[46px] px-5 inline-flex items-center justify-center rounded-[8px] border border-[#48699B] bg-[#14213A] hover:bg-[#1B2C49] text-[#F1F5FB] text-sm font-medium transition-colors ps-focus-ring"
+              >
+                Read Safety Guidelines
+              </Link>
+            </div>
           </div>
-
-          <div className="bg-coal border border-danger/30 rounded-[10px] p-6">
-            <p className="text-[11px] uppercase tracking-[0.12em] font-semibold text-danger mb-2">
-              Out of Scope
-            </p>
-            <h2 className="text-lg font-semibold text-chalk mb-4">Not permitted in Phase 1</h2>
-            <ul className="space-y-3 text-xs sm:text-sm text-silver leading-relaxed">
-              {OUT_OF_SCOPE_ITEMS.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <span className="text-danger font-bold mt-0.5">✕</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* Section 3: Truthful Verification Boundary */}
-        <section className="bg-iron border border-edge rounded-[10px] p-6 mb-10">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-warning font-semibold mb-1.5">
-            Verification Boundary
-          </p>
-          <h2 className="text-lg font-semibold text-chalk mb-2">
-            Email domains never verify active enrolment on their own
-          </h2>
-          <p className="text-sm text-silver leading-relaxed mb-4">
-            Confirming ownership of an approved BS email address only completes account
-            registration. Self-declared age and student programme details create a confidential
-            verification case placed in <strong className="text-chalk">pending review</strong>{' '}
-            until verified by an authorised reviewer or approved verification adapter. SayMyName
-            does not expose a public student directory or institution lookup tool, and government
-            ID documents are not requested in this onboarding stage.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/onboarding">
-              <Button variant="primary" size="md">
-                Begin Eligibility Onboarding
-              </Button>
-            </Link>
-            <Link href="/safety">
-              <Button variant="secondary" size="md">
-                Review Safety Commitments
-              </Button>
-            </Link>
-          </div>
-        </section>
-      </div>
+        </div>
+      </PublicSection>
     </div>
   );
 }

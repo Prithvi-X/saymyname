@@ -345,21 +345,22 @@ export default function MatchesPage() {
 
     return (
       <div className="flex flex-col gap-5">
-        {/* Photo Stage */}
-        <div className="rounded-[10px] border border-edge bg-stage overflow-hidden">
-          <div className={`relative ${inModal ? 'aspect-[4/3.8] max-h-[360px]' : 'aspect-[4/3.4] max-h-[390px]'} bg-stage overflow-hidden`}>
+        {/* Photo Stage (Zero pixel distraction behind photos) */}
+        <div className="rounded-[10px] border border-[#2B4266] bg-[#070B16] overflow-hidden">
+          <div className={`relative ${inModal ? 'aspect-[4/3.6] max-h-[340px]' : 'aspect-[4/3.2] max-h-[360px]'} bg-[#070B16] overflow-hidden`}>
             {activePhoto?.photoUrl && !photoBroken ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={activePhoto.photoUrl}
                 alt={`${c.displayName} portrait ${photoIndex + 1}`}
                 onError={() =>
                   setBrokenPhotoIds((prev) => ({ ...prev, [activePhoto.id]: true }))
                 }
-                className="w-full h-full object-cover bg-stage"
+                className="w-full h-full object-cover bg-[#070B16]"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center bg-iron/70 text-ash gap-2">
-                <div className="w-16 h-16 rounded-[8px] bg-coal border border-edge flex items-center justify-center text-xl font-semibold text-chalk">
+              <div className="w-full h-full flex flex-col items-center justify-center bg-[#14213A]/70 text-[#8797B0] gap-2">
+                <div className="w-16 h-16 rounded-[8px] bg-[#0D172A] border border-[#48699B] flex items-center justify-center text-xl font-semibold text-[#F1F5FB]">
                   {getInitials(c.displayName)}
                 </div>
                 <span className="text-xs">Portrait unavailable</span>
@@ -368,16 +369,16 @@ export default function MatchesPage() {
           </div>
 
           {photos.length > 1 && (
-            <div className="flex items-center gap-1.5 p-2 bg-coal border-t border-edge overflow-x-auto">
+            <div className="flex items-center gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266] overflow-x-auto">
               {photos.map((ph, idx) => (
                 <button
                   key={ph.id}
                   type="button"
                   onClick={() => setPhotoIndex(idx)}
-                  className={`px-2.5 py-1 rounded-[4px] text-xs border transition-colors ${
+                  className={`px-2.5 py-1 rounded-[6px] text-xs border transition-colors ps-focus-ring ${
                     idx === photoIndex
-                      ? 'bg-iris text-stage border-iris font-semibold'
-                      : 'bg-iron text-silver border-edge hover:bg-slate'
+                      ? 'bg-[#1263CC] text-white border-[#1263CC] font-semibold'
+                      : 'bg-[#14213A] text-[#B6C3D6] border-[#2B4266] hover:bg-[#1B2C49]'
                   }`}
                 >
                   Photo {idx + 1}
@@ -388,55 +389,56 @@ export default function MatchesPage() {
         </div>
 
         {/* Identity & Metadata */}
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="verified" size="sm">
+            <Badge theme="pixel-signal" variant="verified" size="sm">
               Verified
             </Badge>
-            <Badge variant="programme" size="sm">
+            <Badge theme="pixel-signal" variant="programme" size="sm">
               {formatProgrammeLabel(c.programmeFamily)}
             </Badge>
             {c.currentTerm && (
-              <Badge variant="neutral" size="sm">
+              <Badge theme="pixel-signal" variant="neutral" size="sm">
                 {c.currentTerm}
               </Badge>
             )}
             {coarseLocation && (
-              <Badge variant="neutral" size="sm">
+              <Badge theme="pixel-signal" variant="neutral" size="sm">
                 {coarseLocation}
               </Badge>
             )}
           </div>
 
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-0.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
             <h2
               data-testid={inModal ? 'modal-match-heading' : 'workbench-match-heading'}
-              className="text-2xl font-semibold text-chalk tracking-tight"
+              className="text-2xl font-semibold text-[#F1F5FB] tracking-tight"
             >
               {formatCandidateHeading(c.displayName, c.age)}
             </h2>
-            <span className="text-xs text-ash">
+            <span className="text-xs text-[#8797B0] tabular-nums">
               Matched {formatMatchDate(match.matchedAtIso)}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-silver">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#B6C3D6]">
             {c.ageVisible === false && (
-              <span className="text-ash">Age set to private</span>
+              <span className="text-[#8797B0]">Age set to private</span>
             )}
             {intentionLabel && (
               <span>
-                Looking for: <strong className="text-chalk font-medium">{intentionLabel}</strong>
+                Looking for: <strong className="text-[#F1F5FB] font-medium">{intentionLabel}</strong>
               </span>
             )}
           </div>
         </div>
 
         {/* Primary & Deliberate Connection Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-y border-edge">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-y border-[#2B4266]">
           <div className="flex flex-wrap items-center gap-2.5">
             <Link href={buildChatHrefForMatch(match)}>
               <Button
+                theme="pixel-signal"
                 variant="primary"
                 size="md"
                 leftIcon={<ChatIcon size={16} />}
@@ -447,6 +449,7 @@ export default function MatchesPage() {
             </Link>
 
             <Button
+              theme="pixel-signal"
               variant="secondary"
               size="md"
               onClick={() => {
@@ -455,14 +458,13 @@ export default function MatchesPage() {
               }}
               leftIcon={<XIcon size={15} />}
               data-testid={inModal ? 'modal-unmatch-btn' : 'workbench-unmatch-btn'}
-              className="!bg-iron !border-edge hover:!border-warning/60 hover:!text-warning"
             >
               Unmatch
             </Button>
           </div>
 
           {/* Separated Safety Actions */}
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -473,9 +475,9 @@ export default function MatchesPage() {
                 setReportTarget(match);
               }}
               data-testid={inModal ? 'modal-report-btn' : 'workbench-report-btn'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[6px] text-ash hover:text-warning hover:bg-iron transition-colors focus-visible:outline-2 focus-visible:outline-iris"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[8px] text-[#B6C3D6] hover:text-[#E6BC69] hover:bg-[#14213A] transition-colors ps-focus-ring"
             >
-              <FlagIcon size={14} />
+              <FlagIcon size={14} aria-hidden="true" />
               <span>Report</span>
             </button>
             <button
@@ -485,9 +487,9 @@ export default function MatchesPage() {
                 setBlockTarget(match);
               }}
               data-testid={inModal ? 'modal-block-btn' : 'workbench-block-btn'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[6px] text-ash hover:text-danger hover:bg-iron transition-colors focus-visible:outline-2 focus-visible:outline-iris"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[8px] text-[#B6C3D6] hover:text-[#F07878] hover:bg-[#34161D] transition-colors ps-focus-ring"
             >
-              <ShieldIcon size={14} />
+              <ShieldIcon size={14} aria-hidden="true" />
               <span>Block</span>
             </button>
           </div>
@@ -495,10 +497,10 @@ export default function MatchesPage() {
 
         {/* Biography */}
         <div>
-          <h3 className="text-[13px] font-medium text-silver/85 mb-1.5">
+          <h3 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8797B0] mb-1.5">
             About
           </h3>
-          <p className="text-[15px] text-chalk leading-relaxed whitespace-pre-line">
+          <p className="text-[15px] text-[#F1F5FB] leading-relaxed whitespace-pre-line">
             {c.bio?.trim() || 'No written biography shared yet.'}
           </p>
         </div>
@@ -506,16 +508,16 @@ export default function MatchesPage() {
         {/* Prompts */}
         {c.promptAnswers && c.promptAnswers.length > 0 && (
           <div className="flex flex-col gap-3">
-            <h3 className="text-[13px] font-medium text-silver/85">
+            <h3 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8797B0]">
               Conversation prompts
             </h3>
             {c.promptAnswers.map((pa, idx) => (
               <div
                 key={pa.id || `${c.profileId}-prompt-${idx}`}
-                className="p-4 rounded-[8px] bg-iron border border-edge flex flex-col gap-1"
+                className="p-4 rounded-[8px] bg-[#14213A] border border-[#2B4266] flex flex-col gap-1"
               >
-                <p className="text-[13px] font-medium text-iris">{pa.promptText}</p>
-                <p className="text-[15px] text-chalk leading-relaxed">&ldquo;{pa.answerText}&rdquo;</p>
+                <p className="text-xs font-medium text-[#6BB5FF]">{pa.promptText}</p>
+                <p className="text-[15px] text-[#F1F5FB] leading-relaxed">&ldquo;{pa.answerText}&rdquo;</p>
               </div>
             ))}
           </div>
@@ -525,11 +527,11 @@ export default function MatchesPage() {
         {c.interests && c.interests.length > 0 && (
           <div>
             <div className="flex items-center justify-between gap-2 mb-2.5">
-              <h3 className="text-[13px] font-medium text-silver/85">
+              <h3 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8797B0]">
                 Interests
               </h3>
               {c.sharedInterests && c.sharedInterests.length > 0 && (
-                <span className="text-xs text-iris font-medium">
+                <span className="text-xs text-[#6BB5FF] font-medium">
                   {c.sharedInterests.length} shared with you
                 </span>
               )}
@@ -540,14 +542,14 @@ export default function MatchesPage() {
                 return (
                   <span
                     key={tag}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[4px] text-[13px] border ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs border ${
                       isShared
-                        ? 'bg-[#1C1C2E] border-iris/60 text-chalk font-medium'
-                        : 'bg-iron border-edge text-silver'
+                        ? 'bg-[#0A1430] border-[#6489C4] text-[#F1F5FB] font-medium'
+                        : 'bg-[#14213A] border-[#2B4266] text-[#B6C3D6]'
                     }`}
                   >
                     {isShared && (
-                      <span className="w-1.5 h-1.5 bg-iris shrink-0" aria-hidden="true" />
+                      <span className="w-1.5 h-1.5 bg-[#6BB5FF] shrink-0" aria-hidden="true" />
                     )}
                     {tag}
                   </span>
@@ -561,22 +563,26 @@ export default function MatchesPage() {
   };
 
   return (
-    <main className="min-h-[calc(100vh-68px)] bg-stage text-chalk font-ui">
-      <div className="container-app pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-6">
+    <div
+      data-ui-theme="pixel-signal"
+      className="flex-1 min-h-[calc(100vh-68px)] bg-[#070B16] text-[#F1F5FB] font-ui"
+    >
+      <div className="ps-container-shell pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-6">
         <PageHeader
-          accent="ember"
+          theme="pixel-signal"
+          accent="blue"
           contextLabel={`Bilateral connections · ${matches.length} active`}
           title="Mutual Matches"
           description="Verified IIT Madras BS peers where both of you expressed interest independently. Unmatching ends the connection cleanly."
           actions={
             <>
               <Link href="/likes">
-                <Button variant="secondary" size="sm" leftIcon={<HeartIcon size={15} />}>
+                <Button theme="pixel-signal" variant="secondary" size="sm" leftIcon={<HeartIcon size={15} />}>
                   Likes
                 </Button>
               </Link>
               <Link href="/discover">
-                <Button variant="primary" size="sm" leftIcon={<CompassIcon size={15} />}>
+                <Button theme="pixel-signal" variant="primary" size="sm" leftIcon={<CompassIcon size={15} />}>
                   Explore Discover
                 </Button>
               </Link>
@@ -594,13 +600,13 @@ export default function MatchesPage() {
           <div
             role="status"
             data-testid="matches-status-notice"
-            className="px-4 py-3 rounded-[8px] bg-coal border border-edge text-sm text-silver flex items-center justify-between gap-3"
+            className="px-4 py-3 rounded-[8px] bg-[#0D172A] border border-[#48699B] text-sm text-[#B6C3D6] flex items-center justify-between gap-3"
           >
             <span>{notice}</span>
             <button
               type="button"
               onClick={() => setNotice(null)}
-              className="text-xs font-medium text-silver hover:text-chalk px-2.5 py-1.5 rounded-[4px]"
+              className="text-xs font-medium text-[#6BB5FF] hover:text-[#F1F5FB] px-2.5 py-1.5 rounded-[6px] shrink-0 ps-focus-ring"
             >
               Dismiss
             </button>
@@ -611,13 +617,13 @@ export default function MatchesPage() {
           <div
             role="alert"
             data-testid="matches-action-error"
-            className="px-4 py-3 rounded-[8px] bg-[#2E1417] border border-danger/40 text-sm text-danger flex items-center justify-between gap-3"
+            className="px-4 py-3 rounded-[8px] bg-[#34161D] border border-[#F07878]/45 text-sm text-[#F07878] flex items-center justify-between gap-3"
           >
             <span>{actionError}</span>
             <button
               type="button"
               onClick={() => setActionError(null)}
-              className="text-xs font-medium text-danger hover:underline px-2.5 py-1.5"
+              className="text-xs font-medium text-[#F07878] hover:underline px-2.5 py-1.5 shrink-0 ps-focus-ring"
             >
               Dismiss
             </button>
@@ -627,27 +633,28 @@ export default function MatchesPage() {
         {/* Main Content Switch */}
         {loading ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-5 rounded-[12px] border border-edge bg-coal divide-y divide-edge">
+            <div className="lg:col-span-5 rounded-[12px] border border-[#2B4266] bg-[#0D172A] divide-y divide-[#2B4266]">
               {[1, 2, 3].map((slot) => (
                 <div key={slot} className="p-4 flex items-center gap-4">
-                  <Skeleton width="72px" height="84px" rounded="control" className="shrink-0" />
+                  <Skeleton theme="pixel-signal" width="72px" height="84px" rounded="control" className="shrink-0" />
                   <div className="flex-1 flex flex-col gap-2">
-                    <Skeleton width="55%" height="18px" />
-                    <Skeleton width="75%" height="14px" />
-                    <Skeleton width="65%" height="14px" />
+                    <Skeleton theme="pixel-signal" width="55%" height="18px" />
+                    <Skeleton theme="pixel-signal" width="75%" height="14px" />
+                    <Skeleton theme="pixel-signal" width="65%" height="14px" />
                   </div>
                 </div>
               ))}
             </div>
-            <div className="hidden lg:block lg:col-span-7 rounded-[12px] border border-edge bg-coal p-6">
-              <Skeleton width="100%" height="280px" rounded="control" className="mb-5" />
-              <Skeleton width="45%" height="24px" className="mb-3" />
-              <Skeleton width="85%" height="16px" className="mb-2" />
-              <Skeleton width="70%" height="16px" />
+            <div className="hidden lg:block lg:col-span-7 rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-6">
+              <Skeleton theme="pixel-signal" width="100%" height="280px" rounded="control" className="mb-5" />
+              <Skeleton theme="pixel-signal" width="45%" height="24px" className="mb-3" />
+              <Skeleton theme="pixel-signal" width="85%" height="16px" className="mb-2" />
+              <Skeleton theme="pixel-signal" width="70%" height="16px" />
             </div>
           </div>
         ) : loadError ? (
           <IntervalEmptyComposition
+            theme="pixel-signal"
             testId="matches-error-state"
             variant="matches"
             eyebrow="Service interrupted"
@@ -663,6 +670,7 @@ export default function MatchesPage() {
         ) : matches.length === 0 ? (
           emptyKind === 'just_ended' ? (
             <IntervalEmptyComposition
+              theme="pixel-signal"
               testId="matches-ended-empty-state"
               variant="matches"
               eyebrow="Connection closed"
@@ -685,6 +693,7 @@ export default function MatchesPage() {
             />
           ) : emptyKind === 'unavailable' ? (
             <IntervalEmptyComposition
+              theme="pixel-signal"
               testId="matches-unavailable-empty-state"
               variant="matches"
               eyebrow="Connection unavailable"
@@ -703,6 +712,7 @@ export default function MatchesPage() {
             />
           ) : (
             <IntervalEmptyComposition
+              theme="pixel-signal"
               testId="matches-empty-state"
               variant="matches"
               eyebrow="Two-way recognition"
@@ -727,7 +737,7 @@ export default function MatchesPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Structured Match Roster (5 Cols Desktop) */}
-            <section aria-label="Active matches list" className="lg:col-span-5 flex flex-col gap-3">
+            <section aria-label="Active matches list" className="lg:col-span-5 flex flex-col gap-3 min-w-0">
               {matches.length >= 4 && (
                 <div>
                   <label htmlFor="matches-filter-input" className="sr-only">
@@ -739,17 +749,18 @@ export default function MatchesPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter by name, programme, or city..."
-                    className="w-full h-11 px-4 rounded-[8px] bg-coal border border-edge text-sm text-chalk placeholder:text-silver/60 focus-visible:outline-2 focus-visible:outline-iris"
+                    className="w-full h-11 px-4 rounded-[8px] bg-[#0D172A] border border-[#6489C4] text-sm text-[#F1F5FB] placeholder:text-[#8797B0] focus-visible:outline-none focus:border-[#5CB8FF]"
                   />
                 </div>
               )}
 
               {filteredMatches.length === 0 ? (
-                <div className="p-6 rounded-[12px] border border-edge bg-coal text-center flex flex-col items-center gap-3">
-                  <p className="text-sm font-medium text-chalk">
+                <div className="p-6 rounded-[12px] border border-[#2B4266] bg-[#0D172A] text-center flex flex-col items-center gap-3">
+                  <p className="text-sm font-medium text-[#F1F5FB]">
                     No matches filter to &ldquo;{searchQuery}&rdquo;
                   </p>
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     onClick={() => setSearchQuery('')}
@@ -758,7 +769,7 @@ export default function MatchesPage() {
                   </Button>
                 </div>
               ) : (
-                <div className="rounded-[12px] border border-edge bg-coal overflow-hidden">
+                <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden divide-y divide-[#2B4266]/70">
                   {filteredMatches.map((m) => {
                     const isSelected = selectedMatch?.id === m.id;
                     const primaryPhoto =
@@ -772,6 +783,7 @@ export default function MatchesPage() {
                     return (
                       <StructuredListRow
                         key={m.id}
+                        theme="pixel-signal"
                         selected={isSelected}
                         testId={`match-card-${m.id}`}
                         media={
@@ -779,9 +791,10 @@ export default function MatchesPage() {
                             type="button"
                             onClick={() => verifyAndSelectMatch(m, false)}
                             aria-label={`Select ${m.candidate.displayName}`}
-                            className="w-16 h-20 rounded-[8px] border border-edge bg-stage overflow-hidden block focus-visible:outline-2 focus-visible:outline-iris"
+                            className="w-16 h-20 rounded-[8px] border border-[#48699B] bg-[#14213A] overflow-hidden block ps-focus-ring"
                           >
                             {primaryPhoto?.photoUrl && !photoBroken ? (
+                              // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={primaryPhoto.photoUrl}
                                 alt={`${m.candidate.displayName} portrait`}
@@ -794,26 +807,28 @@ export default function MatchesPage() {
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <span className="w-full h-full flex items-center justify-center bg-iron text-base font-semibold text-chalk">
+                              <span className="w-full h-full flex items-center justify-center bg-[#14213A] text-base font-semibold text-[#F1F5FB]">
                                 {getInitials(m.candidate.displayName)}
                               </span>
                             )}
                           </button>
                         }
                         actions={
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <Button
-                              variant="ghost"
+                              theme="pixel-signal"
+                              variant="secondary"
                               size="sm"
                               onClick={() => verifyAndSelectMatch(m, true)}
                               leftIcon={<UserIcon size={14} />}
                               data-testid={`match-details-btn-${m.id}`}
-                              className="lg:hidden border border-edge bg-coal text-silver"
+                              className="lg:hidden"
                             >
                               Profile
                             </Button>
 
                             <Button
+                              theme="pixel-signal"
                               variant="ghost"
                               size="sm"
                               onClick={() => {
@@ -821,13 +836,14 @@ export default function MatchesPage() {
                                 setUnmatchTarget(m);
                               }}
                               data-testid={`match-unmatch-btn-${m.id}`}
-                              className="lg:hidden text-silver hover:text-warning"
+                              className="lg:hidden"
                             >
                               Unmatch
                             </Button>
 
                             <Link href={buildChatHrefForMatch(m)}>
                               <Button
+                                theme="pixel-signal"
                                 variant="primary"
                                 size="sm"
                                 leftIcon={<ChatIcon size={14} />}
@@ -839,26 +855,26 @@ export default function MatchesPage() {
                           </div>
                         }
                       >
-                        <div className="flex flex-col gap-0.5">
+                        <div className="flex flex-col gap-0.5 min-w-0">
                           <div className="flex items-baseline justify-between gap-2">
                             <button
                               type="button"
                               onClick={() => verifyAndSelectMatch(m, false)}
-                              className="text-left text-base font-semibold text-chalk truncate hover:text-iris transition-colors focus-visible:outline-2 focus-visible:outline-iris"
+                              className="text-left text-base font-semibold text-[#F1F5FB] truncate hover:text-[#6BB5FF] transition-colors rounded-[4px] ps-focus-ring"
                             >
                               {formatCandidateHeading(m.candidate.displayName, m.candidate.age)}
                             </button>
-                            <span className="text-xs text-silver/75 shrink-0 tabular-nums">
+                            <span className="text-xs text-[#8797B0] shrink-0 tabular-nums">
                               {formatMatchDate(m.lastMessageAt || m.matchedAtIso)}
                             </span>
                           </div>
 
-                          <p className="text-[13px] text-silver/90 truncate">
+                          <p className="text-xs text-[#B6C3D6] truncate">
                             {formatProgrammeLabel(m.candidate.programmeFamily)}
                             {location ? ` · ${location}` : ''}
                           </p>
 
-                          <p className="text-[13px] text-silver/80 line-clamp-1 mt-0.5">
+                          <p className="text-xs text-[#8797B0] line-clamp-1 mt-0.5">
                             {m.lastMessage
                               ? `${m.lastMessageIsOwn ? 'You: ' : ''}${m.lastMessage}`
                               : 'Private 1-on-1 chat unlocked'}
@@ -875,12 +891,12 @@ export default function MatchesPage() {
             <aside
               aria-label="Selected match details"
               data-testid="match-workbench-panel"
-              className="hidden lg:flex lg:col-span-7 flex-col rounded-[12px] border border-edge bg-coal p-6 xl:p-7 lg:sticky lg:top-[84px]"
+              className="hidden lg:flex lg:col-span-7 flex-col rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-6 xl:p-7 lg:sticky lg:top-[84px]"
             >
               {selectedMatch ? (
                 <>
                   {refreshingMatchId === selectedMatch.id && (
-                    <p className="text-xs text-silver/75 mb-3">
+                    <p className="text-xs text-[#8797B0] mb-3 font-mono">
                       Verifying active connection state...
                     </p>
                   )}
@@ -892,7 +908,7 @@ export default function MatchesPage() {
                   )}
                 </>
               ) : (
-                <div className="py-12 text-center text-sm text-silver">
+                <div className="py-12 text-center text-sm text-[#B6C3D6]">
                   Select a match on the left to inspect profile details or manage your connection.
                 </div>
               )}
@@ -904,6 +920,7 @@ export default function MatchesPage() {
       {/* Responsive Profile & Connection Inspection Modal */}
       {mobileDetailMatch && (
         <Dialog
+          theme="pixel-signal"
           isOpen={Boolean(mobileDetailMatch)}
           onClose={() => setMobileDetailMatch(null)}
           title={formatCandidateHeading(
@@ -930,6 +947,7 @@ export default function MatchesPage() {
       {/* Unmatch Confirmation Dialog (Separate from Block & Report) */}
       {unmatchTarget && (
         <Dialog
+          theme="pixel-signal"
           isOpen={Boolean(unmatchTarget)}
           onClose={() => {
             if (!isUnmatching) setUnmatchTarget(null);
@@ -942,16 +960,17 @@ export default function MatchesPage() {
           footer={
             <>
               <Button
+                theme="pixel-signal"
                 variant="secondary"
                 size="sm"
                 onClick={() => setUnmatchTarget(null)}
                 disabled={isUnmatching}
                 data-testid="cancel-unmatch-btn"
-                className="!bg-coal !border !border-edge"
               >
                 Keep Match
               </Button>
               <Button
+                theme="pixel-signal"
                 variant="destructive"
                 size="sm"
                 onClick={handleConfirmUnmatch}
@@ -965,7 +984,7 @@ export default function MatchesPage() {
           }
         >
           <div data-testid="unmatch-confirm-dialog" className="flex flex-col gap-3">
-            <p className="text-sm text-silver leading-relaxed">
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
               {getUnmatchDialogContent(unmatchTarget.candidate.displayName).explanation}
             </p>
             <textarea
@@ -974,7 +993,7 @@ export default function MatchesPage() {
               placeholder="Optional personal note (not shown publicly)..."
               rows={2}
               maxLength={200}
-              className="w-full p-2.5 rounded-[8px] bg-coal border border-edge text-sm text-chalk placeholder:text-ash focus-visible:outline-2 focus-visible:outline-iris"
+              className="w-full p-2.5 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-sm text-[#F1F5FB] placeholder:text-[#8797B0] focus:outline-none focus:border-[#5CB8FF]"
             />
           </div>
         </Dialog>
@@ -983,6 +1002,7 @@ export default function MatchesPage() {
       {/* Safety Block Confirmation Dialog */}
       {blockTarget && (
         <Dialog
+          theme="pixel-signal"
           isOpen={Boolean(blockTarget)}
           onClose={() => {
             if (!isBlocking) setBlockTarget(null);
@@ -993,15 +1013,16 @@ export default function MatchesPage() {
           footer={
             <>
               <Button
+                theme="pixel-signal"
                 variant="secondary"
                 size="sm"
                 onClick={() => setBlockTarget(null)}
                 disabled={isBlocking}
-                className="!bg-coal !border !border-edge"
               >
                 Cancel
               </Button>
               <Button
+                theme="pixel-signal"
                 variant="destructive"
                 size="sm"
                 onClick={handleConfirmBlock}
@@ -1015,7 +1036,7 @@ export default function MatchesPage() {
           }
         >
           <div data-testid="block-confirm-dialog" className="flex flex-col gap-3">
-            <p className="text-sm text-silver leading-relaxed">
+            <p className="text-sm text-[#B6C3D6] leading-relaxed">
               Blocking ends this connection immediately, closes your private conversation, and permanently prevents mutual discovery or future messaging in either direction.
             </p>
             <textarea
@@ -1024,7 +1045,7 @@ export default function MatchesPage() {
               placeholder="Optional safety reason..."
               rows={2}
               maxLength={300}
-              className="w-full p-2.5 rounded-[8px] bg-coal border border-edge text-sm text-chalk placeholder:text-ash focus-visible:outline-2 focus-visible:outline-iris"
+              className="w-full p-2.5 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-sm text-[#F1F5FB] placeholder:text-[#8797B0] focus:outline-none focus:border-[#5CB8FF]"
             />
           </div>
         </Dialog>
@@ -1033,6 +1054,7 @@ export default function MatchesPage() {
       {/* Safety Report Dialog */}
       {reportTarget && (
         <Dialog
+          theme="pixel-signal"
           isOpen={Boolean(reportTarget)}
           onClose={() => {
             if (!isReporting) setReportTarget(null);
@@ -1047,7 +1069,7 @@ export default function MatchesPage() {
             className="flex flex-col gap-4"
           >
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-ash">
+              <label className="text-xs font-mono uppercase tracking-wider text-[#8797B0]">
                 Report category
               </label>
               <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-1">
@@ -1056,8 +1078,8 @@ export default function MatchesPage() {
                     key={opt.value}
                     className={`flex items-start gap-2.5 p-2.5 rounded-[8px] border cursor-pointer transition-colors ${
                       reportCategory === opt.value
-                        ? 'bg-slate border-iris text-chalk'
-                        : 'bg-coal border-edge text-silver hover:border-[#465261]'
+                        ? 'bg-[#1B2C49] border-[#6489C4] text-[#F1F5FB]'
+                        : 'bg-[#14213A] border-[#2B4266] text-[#B6C3D6] hover:border-[#48699B]'
                     }`}
                   >
                     <input
@@ -1066,11 +1088,11 @@ export default function MatchesPage() {
                       value={opt.value}
                       checked={reportCategory === opt.value}
                       onChange={() => setReportCategory(opt.value)}
-                      className="mt-0.5 accent-[#8580C4]"
+                      className="mt-0.5 accent-[#1263CC]"
                     />
                     <span className="text-xs">
-                      <strong className="block font-medium text-chalk">{opt.label}</strong>
-                      <span className="text-ash">{opt.description}</span>
+                      <strong className="block font-medium text-[#F1F5FB]">{opt.label}</strong>
+                      <span className="text-[#8797B0]">{opt.description}</span>
                     </span>
                   </label>
                 ))}
@@ -1083,33 +1105,34 @@ export default function MatchesPage() {
               placeholder="Share what happened (optional)..."
               rows={3}
               maxLength={800}
-              className="w-full p-2.5 rounded-[8px] bg-coal border border-edge text-sm text-chalk placeholder:text-ash focus-visible:outline-2 focus-visible:outline-iris"
+              className="w-full p-2.5 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-sm text-[#F1F5FB] placeholder:text-[#8797B0] focus:outline-none focus:border-[#5CB8FF]"
             />
 
-            <label className="flex items-center gap-2 text-xs text-silver cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-[#B6C3D6] cursor-pointer">
               <input
                 type="checkbox"
                 checked={reportAlsoBlock}
                 onChange={(e) => setReportAlsoBlock(e.target.checked)}
-                className="accent-[#8580C4]"
+                className="accent-[#1263CC]"
               />
               <span>Also block {reportTarget.candidate.displayName} immediately</span>
             </label>
 
-            {reportError && <p className="text-xs text-danger">{reportError}</p>}
+            {reportError && <p className="text-xs text-[#F07878]">{reportError}</p>}
 
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-edge">
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#2B4266]">
               <Button
+                theme="pixel-signal"
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => setReportTarget(null)}
                 disabled={isReporting}
-                className="!bg-coal !border !border-edge"
               >
                 Cancel
               </Button>
               <Button
+                theme="pixel-signal"
                 type="submit"
                 variant="destructive"
                 size="sm"
@@ -1123,6 +1146,6 @@ export default function MatchesPage() {
           </form>
         </Dialog>
       )}
-    </main>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '../lib/auth-context';
 import { sanitizeDisplayName } from '../lib/api';
 import { Logo } from './brand/Logo';
-import { Badge, Button, Avatar } from './ui';
+import { Avatar } from './ui';
 import {
   CompassIcon,
   HeartIcon,
@@ -21,19 +21,22 @@ export interface NavbarProps {
 }
 
 /**
- * SayMyName Navigation Bar (Document 10)
- * - Mineral Night Surfaces: Coal #12161B with Edge #343D48 bottom separator
- * - Logo Lockup: Approved Interval Symbol + Grotesk Wordmark (strictly preserved)
- * - Visitor Header: Logo + Eligibility Guide + Safety & Consent + Sign In + Register
- *   (or Editorial scoped variant on `/` when LANDING_PAGE_EDITORIAL_ENABLED=true)
- * - Member Header (ACTIVE_MEMBER only): Member tabs + Avatar/Display Name + Verified badge + Sign Out
- * - Mobile Visitor Drawer (< 768px): Accessible toggle menu with Escape close & focus return
+ * SayMyName Production Navigation Bar — Pixel Signal Phase 4 Global Shell
+ *
+ * - Solid deep-navy header (#0D172A) with restrained #2B4266 hairline bottom boundary.
+ * - Resolves pre-migration 640-767px public drawer mismatch (strictly unified at md: 768px).
+ * - Resolves 768px tablet member navigation collision by keeping verified indicator compact
+ *   and moving verbose profile name/sign-out controls into a clean Account menu below lg (1024px).
+ * - Connects strictly to live AuthProvider session and eligibility verification state.
  */
 export default function Navbar({ editorialEnabled = false }: NavbarProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
   const { authState, lifecycleState, user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const accountToggleRef = useRef<HTMLButtonElement | null>(null);
 
   const isActiveMember =
     lifecycleState === 'ACTIVE_MEMBER' || authState === 'VERIFIED_MEMBER';
@@ -41,24 +44,70 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
     !isActiveMember &&
     lifecycleState !== 'UNAUTHENTICATED' &&
     authState !== 'UNAUTHENTICATED';
+  const isVerifiedActive =
+    isActiveMember &&
+    (user?.lifecycleState === 'ACTIVE_MEMBER' || Boolean(user?.eligibility?.discoveryEligible));
   const useEditorialVisitorNav =
     editorialEnabled && pathname === '/' && !isActiveMember && !isAuthenticatedIncomplete;
 
+  // Close menus on route change
   useEffect(() => {
     setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
   }, [pathname]);
 
+  // Escape & outside-click dismissal for mobile public drawer
   useEffect(() => {
     if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setMobileMenuOpen(false);
         mobileToggleRef.current?.focus();
       }
     }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    }
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
   }, [mobileMenuOpen]);
+
+  // Escape & outside-click dismissal for member tablet/mobile account menu
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        accountToggleRef.current?.focus();
+      }
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [accountMenuOpen]);
 
   const cleanDisplayName = sanitizeDisplayName(user?.displayName);
 
@@ -77,57 +126,74 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         { label: 'Safety', href: '/safety' },
       ]
     : [
-        { label: 'Eligibility Guide', href: '/eligibility' },
-        { label: 'Safety & Consent', href: '/safety' },
+        { label: 'Eligibility', href: '/eligibility' },
+        { label: 'Safety', href: '/safety' },
       ];
 
+  const isSignUpRoute = pathname === '/onboarding' || pathname === '/register';
+
   return (
-    <header className="smn-solid-nav border-b sticky top-0 z-50 font-ui select-none">
-      <div className="container-app flex items-center justify-between gap-4 h-[68px]">
-        {/* Brand Logo (Left Anchor) */}
+    <header
+      ref={headerRef}
+      data-testid="production-navbar"
+      data-shell-mode={isActiveMember ? 'member' : isAuthenticatedIncomplete ? 'incomplete' : 'public'}
+      className="bg-[#0D172A] border-b border-[#2B4266] sticky top-0 z-50 font-ui select-none"
+    >
+      <div className="container-app flex items-center justify-between gap-2 lg:gap-4 h-[64px] md:h-[68px]">
+        {/* Brand Lockup (Left Anchor) */}
         <div className="flex items-center shrink-0">
-          <span className="sm:hidden">
-            <Logo size="sm" symbolConcept="A" />
+          <span className="lg:hidden inline-flex items-center">
+            <Logo
+              href={isActiveMember ? '/discover' : '/'}
+              size="sm"
+              brandSystem="pixel-signal"
+              markVariant="compact"
+              centerTone="rose"
+              ariaLabel={isActiveMember ? 'SayMyName Discover' : 'SayMyName home'}
+            />
           </span>
-          <span className="hidden sm:inline-flex">
-            <Logo size="md" symbolConcept="A" />
+          <span className="hidden lg:inline-flex items-center">
+            <Logo
+              href={isActiveMember ? '/discover' : '/'}
+              size="sm"
+              brandSystem="pixel-signal"
+              markVariant="color"
+              centerTone="rose"
+              ariaLabel={isActiveMember ? 'SayMyName Discover' : 'SayMyName home'}
+            />
           </span>
         </div>
 
-        {/* Centered Architectural Desktop Navigation */}
+        {/* Centered Architectural Desktop Navigation (Strictly md+ 768px+) */}
         {isActiveMember ? (
           <nav
-            className="hidden md:flex items-center justify-center gap-2 lg:gap-6 h-full min-w-0"
+            className="hidden md:flex items-center justify-center gap-1 lg:gap-4 h-full min-w-0"
             aria-label="Member Navigation"
           >
             {memberNavItems.map((tab) => {
-              const isActive = pathname.startsWith(tab.href);
+              const isActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
               const Icon = tab.icon;
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative h-full inline-flex items-center gap-2 px-2 lg:px-3 text-sm font-medium transition-colors duration-120 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-iris focus-visible:outline-offset-2 ${
+                  className={`relative h-full inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 text-[13px] lg:text-sm font-medium transition-colors duration-120 whitespace-nowrap ps-focus-ring ${
                     isActive
-                      ? 'text-chalk font-semibold'
-                      : 'text-silver/80 hover:text-chalk'
+                      ? 'text-[#F1F5FB] font-semibold'
+                      : 'text-[#B6C3D6] hover:text-[#F1F5FB]'
                   }`}
                 >
                   <Icon
                     size={16}
-                    color={
-                      isActive
-                        ? 'var(--smn-accent-iris, #8580C4)'
-                        : 'var(--smn-text-tertiary, #8B949E)'
-                    }
-                    strokeWidth={isActive ? 2 : 1.75}
+                    color={isActive ? '#6BB5FF' : 'currentColor'}
+                    strokeWidth={isActive ? 2.1 : 1.75}
                   />
                   <span>{tab.label}</span>
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0 left-2 right-2 h-[2px] bg-iris"
+                      className="absolute bottom-0 left-2 right-2 h-[2px] bg-[#1677F2]"
                     />
                   )}
                 </Link>
@@ -136,25 +202,25 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
           </nav>
         ) : (
           <nav
-            className="hidden md:flex items-center justify-center gap-6 h-full"
+            className="hidden md:flex items-center justify-center gap-6 lg:gap-7 h-full min-w-0"
             aria-label="Public Navigation"
           >
             {publicNavItems.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative h-full inline-flex items-center px-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-iris focus-visible:outline-offset-2 ${
-                    isActive ? 'text-chalk font-semibold' : 'text-silver/85 hover:text-chalk'
+                  className={`relative h-full inline-flex items-center px-2 text-sm font-medium transition-colors duration-120 whitespace-nowrap ps-focus-ring ${
+                    isActive ? 'text-[#F1F5FB] font-semibold' : 'text-[#B6C3D6] hover:text-[#F1F5FB]'
                   }`}
                 >
                   {item.label}
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0 left-2 right-2 h-[2px] bg-iris"
+                      className="absolute bottom-0 left-1 right-1 h-[2px] bg-[#1677F2]"
                     />
                   )}
                 </Link>
@@ -164,92 +230,163 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         )}
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 relative">
           {isActiveMember ? (
             <>
-              <Link
-                href="/safety"
-                className="hidden lg:inline-flex items-center gap-1.5 text-[13px] font-medium text-silver hover:text-chalk px-2.5 h-10 rounded-[6px] transition-colors focus-visible:outline-2 focus-visible:outline-iris"
-                title="Safety and Consent Commitments"
-              >
-                <ShieldIcon size={15} color="currentColor" />
-                <span>Safety</span>
-              </Link>
+              {/* Single compact verification state connected to live session */}
+              {isVerifiedActive && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-2 lg:px-2.5 py-1 rounded-[6px] bg-[#132B24] border border-[#77C5A1]/35 text-[#77C5A1] text-xs font-medium"
+                  title="Verified 18+ IIT Madras BS Member"
+                >
+                  <ShieldIcon size={13} color="#77C5A1" aria-hidden="true" />
+                  <span className="sr-only lg:not-sr-only">Verified</span>
+                </span>
+              )}
 
-              <div className="flex items-center gap-2.5">
+              {/* Desktop (lg+ 1024px+): Profile Identity + Direct Sign Out */}
+              <div className="hidden lg:flex items-center gap-2.5">
                 <Link
                   href="/profile"
-                  className="flex items-center gap-2 group focus-visible:outline-2 focus-visible:outline-iris rounded-[6px] py-1"
+                  aria-label={cleanDisplayName ? `Account profile (${cleanDisplayName})` : 'Account profile'}
+                  className="inline-flex items-center gap-2 rounded-[6px] px-1.5 py-1 text-sm font-medium text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring"
                 >
-                  <span className="hidden lg:inline-flex">
-                    <Avatar size="sm" name={cleanDisplayName || 'Member'} verified={false} />
-                  </span>
-                  <span className="hidden lg:inline text-sm font-semibold text-chalk group-hover:text-silver transition-colors max-w-[130px] truncate">
-                    {cleanDisplayName || 'Member'}
-                  </span>
-                  <span className="hidden min-[380px]:inline-flex">
-                    <Badge variant="verified" size="sm">
-                      Verified
-                    </Badge>
+                  <Avatar theme="pixel-signal" size="sm" name={cleanDisplayName || 'Member'} verified={false} />
+                  <span className="hidden xl:inline max-w-[120px] truncate text-[#F1F5FB] font-semibold">
+                    {cleanDisplayName || 'Account'}
                   </span>
                 </Link>
 
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => logout()}
+                <button
+                  type="button"
+                  onClick={() => void logout()}
                   title="Sign out of session"
-                  className="!px-3 sm:!px-3.5"
+                  className="min-h-[38px] px-3.5 rounded-[8px] border border-[#48699B] bg-[#14213A] hover:bg-[#1B2C49] text-xs font-medium text-[#F1F5FB] transition-colors ps-focus-ring whitespace-nowrap"
                 >
                   Sign Out
-                </Button>
+                </button>
               </div>
+
+              {/* Tablet (768-1023px) & Mobile (<768px): Compact Account Menu preventing header collisions */}
+              <button
+                ref={accountToggleRef}
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                aria-expanded={accountMenuOpen}
+                aria-controls="member-account-menu"
+                aria-label="Member account menu"
+                className="lg:hidden min-w-[44px] min-h-[40px] px-3 inline-flex items-center justify-center rounded-[8px] border border-[#48699B] bg-[#14213A] hover:bg-[#1B2C49] text-xs font-medium text-[#F1F5FB] transition-colors ps-focus-ring whitespace-nowrap"
+              >
+                <span>Account</span>
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  id="member-account-menu"
+                  role="region"
+                  aria-label="Member Account Actions"
+                  className="lg:hidden absolute right-0 top-12 w-56 rounded-[10px] border border-[#48699B] bg-[#14213A] p-2 shadow-xl flex flex-col gap-1 z-50"
+                >
+                  <div className="px-2.5 py-2 border-b border-[#2B4266]">
+                    <p className="text-xs font-semibold text-[#F1F5FB] truncate">
+                      {cleanDisplayName || 'Verified Member'}
+                    </p>
+                    <p className="text-[11px] text-[#77C5A1] mt-0.5">
+                      {isVerifiedActive ? '18+ IITM BS Verified' : 'Session Active'}
+                    </p>
+                  </div>
+                  <Link
+                    href="/profile"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="min-h-[40px] px-2.5 rounded-[6px] text-xs font-medium text-[#B6C3D6] hover:bg-[#1B2C49] hover:text-[#F1F5FB] flex items-center ps-focus-ring"
+                  >
+                    Profile &amp; Account
+                  </Link>
+                  <Link
+                    href="/safety"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="min-h-[40px] px-2.5 rounded-[6px] text-xs font-medium text-[#B6C3D6] hover:bg-[#1B2C49] hover:text-[#F1F5FB] flex items-center ps-focus-ring"
+                  >
+                    Safety &amp; Consent
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      void logout();
+                    }}
+                    className="min-h-[40px] px-2.5 rounded-[6px] text-left text-xs font-medium text-[#F07878] hover:bg-[#34161D] flex items-center ps-focus-ring"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <>
+              {/* Desktop Public/Auth Actions — aligned strictly at md (768px+) to eliminate 640-767px overlap */}
               {isAuthenticatedIncomplete ? (
-                <div className="hidden sm:flex items-center gap-2.5">
-                  <Link href="/onboarding">
-                    <Badge variant="warning" size="md">
-                      Continue Setup →
-                    </Badge>
+                <div className="hidden md:flex items-center gap-2.5">
+                  <Link
+                    href="/onboarding"
+                    className="min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white text-sm font-semibold transition-colors ps-focus-ring whitespace-nowrap"
+                  >
+                    Continue Setup
                   </Link>
-                  <Button variant="secondary" size="sm" onClick={() => logout()}>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="min-h-[40px] px-3.5 inline-flex items-center justify-center rounded-[8px] border border-[#48699B] bg-[#14213A] hover:bg-[#1B2C49] text-sm font-medium text-[#F1F5FB] transition-colors ps-focus-ring whitespace-nowrap"
+                  >
                     Sign Out
-                  </Button>
+                  </button>
                 </div>
               ) : (
-                <div className="hidden sm:flex items-center gap-2.5">
-                  <Link href="/login">
-                    <Button variant="secondary" size="sm">
-                      Sign In
-                    </Button>
+                <div className="hidden md:flex items-center gap-2.5">
+                  <Link
+                    href="/login"
+                    aria-current={pathname === '/login' ? 'page' : undefined}
+                    className={`min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] text-sm font-medium transition-colors ps-focus-ring whitespace-nowrap ${
+                      pathname === '/login'
+                        ? 'bg-[#14213A] text-[#F1F5FB] border border-[#6489C4]'
+                        : 'text-[#B6C3D6] border border-[#2B4266] hover:bg-[#14213A] hover:border-[#48699B] hover:text-[#F1F5FB]'
+                    }`}
+                  >
+                    Sign In
                   </Link>
-                  <Link href="/onboarding">
-                    <Button variant="primary" size="sm">
-                      {useEditorialVisitorNav ? 'Create Account' : 'Register'}
-                    </Button>
+                  <Link
+                    href="/onboarding"
+                    aria-current={isSignUpRoute ? 'page' : undefined}
+                    className={`min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] text-sm font-semibold transition-colors ps-focus-ring whitespace-nowrap ${
+                      isSignUpRoute
+                        ? 'bg-[#0F56B5] text-white ring-2 ring-[#5CB8FF]'
+                        : 'bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white'
+                    }`}
+                  >
+                    Sign Up
                   </Link>
                 </div>
               )}
 
+              {/* Mobile Menu Toggle (< 768px only) */}
               <button
                 ref={mobileToggleRef}
                 type="button"
-                className="md:hidden inline-flex items-center justify-center w-[44px] h-[44px] rounded-[6px] border border-edge bg-iron text-chalk hover:bg-slate transition-colors"
+                className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[8px] border border-[#48699B] bg-[#14213A] text-[#F1F5FB] hover:bg-[#1B2C49] transition-colors ps-focus-ring"
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-public-drawer"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
               >
                 <svg
-                  width="18"
-                  height="18"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
                   strokeLinecap="round"
+                  aria-hidden="true"
                 >
                   {mobileMenuOpen ? (
                     <path d="M6 6l12 12M18 6L6 18" />
@@ -263,49 +400,66 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer for Visitors & Incomplete Accounts (Strictly hidden on desktop md+) */}
+      {/* Mobile Navigation Drawer for Visitors & Incomplete Accounts (Strictly < 768px) */}
       {!isActiveMember && mobileMenuOpen && (
         <nav
           id="mobile-public-drawer"
           aria-label="Mobile Public Navigation"
-          className="md:hidden border-t border-edge bg-coal px-4 py-4 flex flex-col gap-2"
+          className="md:hidden border-t border-[#2B4266] bg-[#070B16] px-4 py-4 flex flex-col gap-2 max-h-[calc(100dvh-64px)] overflow-y-auto"
         >
-          {publicNavItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2.5 rounded-[6px] text-sm font-medium ${
-                pathname === item.href
-                  ? 'bg-iron text-chalk border border-edge'
-                  : 'text-silver hover:bg-iron/60 hover:text-chalk'
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
-          {isAuthenticatedIncomplete ? (
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-edge/70 mt-1 sm:hidden">
-              <Link href="/onboarding" className="w-full" onClick={() => setMobileMenuOpen(false)}>
-                <Button variant="primary" size="sm" className="w-full">
-                  Continue Setup
-                </Button>
+          {publicNavItems.map((item) => {
+            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`min-h-[44px] px-3.5 rounded-[8px] text-sm font-medium flex items-center transition-colors ps-focus-ring ${
+                  isActive
+                    ? 'bg-[#14213A] text-[#F1F5FB] border border-[#48699B]'
+                    : 'text-[#B6C3D6] hover:bg-[#14213A] hover:text-[#F1F5FB]'
+                }`}
+              >
+                {item.label}
               </Link>
-              <Button variant="secondary" size="sm" className="w-full" onClick={() => logout()}>
+            );
+          })}
+          {isAuthenticatedIncomplete ? (
+            <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-[#2B4266] mt-1">
+              <Link
+                href="/onboarding"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] rounded-[8px] bg-[#1263CC] hover:bg-[#0F56B5] text-white text-sm font-semibold flex items-center justify-center ps-focus-ring"
+              >
+                Continue Setup
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void logout();
+                }}
+                className="min-h-[44px] rounded-[8px] border border-[#48699B] bg-[#0D172A] text-[#F1F5FB] text-sm font-medium flex items-center justify-center ps-focus-ring"
+              >
                 Sign Out
-              </Button>
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-edge/70 mt-1 sm:hidden">
-              <Link href="/login" className="w-full" onClick={() => setMobileMenuOpen(false)}>
-                <Button variant="secondary" size="sm" className="w-full">
-                  Sign In
-                </Button>
+            <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-[#2B4266] mt-1">
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] rounded-[8px] border border-[#48699B] bg-[#0D172A] hover:bg-[#14213A] text-[#F1F5FB] text-sm font-medium flex items-center justify-center ps-focus-ring"
+              >
+                Sign In
               </Link>
-              <Link href="/onboarding" className="w-full" onClick={() => setMobileMenuOpen(false)}>
-                <Button variant="primary" size="sm" className="w-full">
-                  {useEditorialVisitorNav ? 'Create Account' : 'Register'}
-                </Button>
+              <Link
+                href="/onboarding"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] rounded-[8px] bg-[#1263CC] hover:bg-[#0F56B5] text-white text-sm font-semibold flex items-center justify-center ps-focus-ring"
+              >
+                Sign Up
               </Link>
             </div>
           )}

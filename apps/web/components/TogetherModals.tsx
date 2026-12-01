@@ -222,13 +222,13 @@ export function TogetherGamesModal({
     const partnerScore = members.find((m) => m.accountId !== selfAccountId)?.score ?? 0;
     return (
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="p-3 rounded-[8px] bg-stage border border-edge flex items-center justify-between">
-          <span className="text-xs text-silver">You</span>
-          <span className="text-sm font-semibold font-mono text-iris">{selfScore} pts</span>
+        <div className="p-3 rounded-[8px] bg-[#070B16] border border-[#2B4266] flex items-center justify-between">
+          <span className="text-xs text-[#B6C3D6]">You</span>
+          <span className="text-sm font-semibold font-mono text-[#6BB5FF]">{selfScore} pts</span>
         </div>
-        <div className="p-3 rounded-[8px] bg-stage border border-edge flex items-center justify-between">
-          <span className="text-xs text-silver truncate">{partnerName}</span>
-          <span className="text-sm font-semibold font-mono text-terracotta">{partnerScore} pts</span>
+        <div className="p-3 rounded-[8px] bg-[#070B16] border border-[#2B4266] flex items-center justify-between gap-2">
+          <span className="text-xs text-[#B6C3D6] truncate">{partnerName}</span>
+          <span className="text-sm font-semibold font-mono text-[#77C5A1] shrink-0">{partnerScore} pts</span>
         </div>
       </div>
     );
@@ -243,19 +243,19 @@ export function TogetherGamesModal({
       return (
         <div className="flex flex-col gap-4">
           {renderScoreboard(session)}
-          <div className="p-4 rounded-[10px] bg-iron border border-edge text-center">
-            <span className="text-[11px] uppercase tracking-[0.12em] text-iris font-semibold">
+          <div className="p-4 rounded-[10px] bg-[#14213A] border border-[#48699B] text-center">
+            <span className="text-[11px] uppercase tracking-[0.12em] font-mono text-[#6BB5FF] font-semibold">
               Word {wordNumber} of {totalWords}
             </span>
-            <div className="mt-2 text-2xl font-mono font-bold tracking-[0.22em] text-chalk">
+            <div className="mt-2 text-2xl font-mono font-bold tracking-[0.22em] text-[#F1F5FB]">
               {String(state.scrambled || '')}
             </div>
-            {state.hint && <p className="text-xs text-silver mt-2">Hint: {String(state.hint)}</p>}
+            {state.hint && <p className="text-xs text-[#B6C3D6] mt-2">Hint: {String(state.hint)}</p>}
             {state.lastAttempt === 'incorrect' && (
-              <p className="text-xs text-warning mt-2">Not quite — try another combination.</p>
+              <p className="text-xs text-[#E6BC69] mt-2">Not quite — try another combination.</p>
             )}
             {state.lastCorrectGuess && (
-              <p className="text-xs text-success mt-2">Solved previous word: {String(state.lastCorrectGuess)}</p>
+              <p className="text-xs text-[#77C5A1] mt-2">Solved previous word: {String(state.lastCorrectGuess)}</p>
             )}
           </div>
 
@@ -267,12 +267,13 @@ export function TogetherGamesModal({
             className="flex gap-2"
           >
             <Input
+              theme="pixel-signal"
               value={wordGuess}
               onChange={(e) => setWordGuess(e.target.value)}
               placeholder="Type unscrambled word..."
               maxLength={40}
             />
-            <Button type="submit" variant="primary" disabled={busy || !wordGuess.trim()}>
+            <Button theme="pixel-signal" type="submit" variant="primary" disabled={busy || !wordGuess.trim()}>
               Submit
             </Button>
           </form>
@@ -287,18 +288,18 @@ export function TogetherGamesModal({
       return (
         <div className="flex flex-col gap-4">
           {renderScoreboard(session)}
-          <div className="p-4 rounded-[10px] bg-iron border border-edge">
-            <span className="text-[11px] uppercase tracking-[0.12em] text-iris font-semibold">
+          <div className="p-4 rounded-[10px] bg-[#14213A] border border-[#48699B]">
+            <span className="text-[11px] uppercase tracking-[0.12em] font-mono text-[#6BB5FF] font-semibold">
               Question {qIndex} of {totalQ}
             </span>
-            <p className="text-sm font-medium text-chalk mt-2">{String(state.question || '')}</p>
+            <p className="text-sm font-medium text-[#F1F5FB] mt-2">{String(state.question || '')}</p>
             {typeof state.lastQuestionCorrect === 'boolean' && (
               <p
                 className={`text-xs mt-2 ${
-                  state.lastQuestionCorrect ? 'text-success' : 'text-warning'
+                  state.lastQuestionCorrect ? 'text-[#77C5A1]' : 'text-[#E6BC69]'
                 }`}
               >
-                {state.lastQuestionCorrect ? 'Previous answer was right (+10 pts)!' : 'Previous round missed — next question active.'}
+                {state.lastQuestionCorrect ? 'Previous answer was right (+10 pts).' : 'Previous round missed — next question active.'}
               </p>
             )}
           </div>
@@ -310,7 +311,7 @@ export function TogetherGamesModal({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleSubmitMove('submit_trivia', { selectedOption: idx })}
-                className="w-full text-left px-4 py-2.5 rounded-[8px] bg-stage border border-edge hover:border-iris text-xs font-medium text-chalk transition-colors"
+                className="w-full text-left px-4 py-2.5 min-h-[44px] rounded-[8px] bg-[#070B16] border border-[#48699B] hover:border-[#6BB5FF] hover:bg-[#14213A] text-xs font-medium text-[#F1F5FB] transition-colors ps-focus-ring"
               >
                 {opt}
               </button>
@@ -330,26 +331,26 @@ export function TogetherGamesModal({
     return (
       <div className="flex flex-col gap-4">
         {renderScoreboard(session)}
-        <div className="p-4 rounded-[10px] bg-iron border border-edge">
-          <span className="text-[11px] uppercase tracking-[0.12em] text-iris font-semibold">
+        <div className="p-4 rounded-[10px] bg-[#14213A] border border-[#48699B]">
+          <span className="text-[11px] uppercase tracking-[0.12em] font-mono text-[#6BB5FF] font-semibold">
             Prompt {promptIndex} of {totalPrompts}
           </span>
-          <p className="text-sm font-medium text-chalk mt-2">{String(state.prompt || '')}</p>
-          <p className="text-[11px] text-ash mt-2">
+          <p className="text-sm font-medium text-[#F1F5FB] mt-2">{String(state.prompt || '')}</p>
+          <p className="text-[11px] text-[#8797B0] mt-2">
             {responses.length === 0
               ? 'Both partners submit their answer to unlock the next round (+10 pts each).'
               : myResponse
                 ? 'Your reflection is saved — waiting for partner to answer to advance.'
-                : `${partnerName} already answered! Submit yours to reveal and advance.`}
+                : `${partnerName} already answered. Submit yours to reveal and advance.`}
           </p>
         </div>
 
         {Array.isArray(state.lastCompletedResponses) && state.lastCompletedResponses.length > 0 && (
-          <div className="p-3 rounded-[8px] bg-stage border border-edge/80 space-y-1.5 text-xs">
-            <div className="text-[11px] font-semibold text-success">Last Completed Round:</div>
-            <div className="text-silver italic">{String(state.lastCompletedPrompt || '')}</div>
+          <div className="p-3 rounded-[8px] bg-[#070B16] border border-[#2B4266] space-y-1.5 text-xs">
+            <div className="text-[11px] font-semibold text-[#77C5A1]">Last Completed Round:</div>
+            <div className="text-[#B6C3D6] italic">{String(state.lastCompletedPrompt || '')}</div>
             {state.lastCompletedResponses.map((r: any, i: number) => (
-              <div key={i} className="text-chalk">
+              <div key={i} className="text-[#F1F5FB]">
                 <strong>{r.accountId === selfAccountId ? 'You' : partnerName}:</strong> {r.answer}
               </div>
             ))}
@@ -369,9 +370,9 @@ export function TogetherGamesModal({
             value={promptAnswerText}
             onChange={(e) => setPromptAnswerText(e.target.value)}
             placeholder={myResponse ? 'Update your reflection...' : 'Share your thoughtful answer...'}
-            className="w-full p-3 rounded-[8px] bg-stage border border-edge text-xs text-chalk focus:border-iris outline-none resize-none"
+            className="w-full p-3 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-xs text-[#F1F5FB] placeholder:text-[#8797B0] focus:border-[#5CB8FF] outline-none resize-none"
           />
-          <Button type="submit" variant="primary" size="sm" disabled={busy || !promptAnswerText.trim()}>
+          <Button theme="pixel-signal" type="submit" variant="primary" size="sm" disabled={busy || !promptAnswerText.trim()}>
             {myResponse ? 'Update Answer' : 'Submit Answer'}
           </Button>
         </form>
@@ -381,6 +382,7 @@ export function TogetherGamesModal({
 
   return (
     <Dialog
+      theme="pixel-signal"
       isOpen={isOpen}
       onClose={onClose}
       title="Cooperative Mini-Games"
@@ -389,15 +391,15 @@ export function TogetherGamesModal({
       footer={
         currentSession?.sessionStatus === GameSessionStatus.ACTIVE ? (
           <div className="flex w-full justify-between gap-2">
-            <Button variant="secondary" size="sm" disabled={busy} onClick={handleEndSession}>
+            <Button theme="pixel-signal" variant="secondary" size="sm" disabled={busy} onClick={handleEndSession}>
               End Game
             </Button>
-            <Button variant="ghost" size="sm" onClick={onClose}>
+            <Button theme="pixel-signal" variant="ghost" size="sm" onClick={onClose}>
               Keep Playing Later
             </Button>
           </div>
         ) : (
-          <Button variant="secondary" onClick={onClose}>
+          <Button theme="pixel-signal" variant="secondary" onClick={onClose}>
             Close
           </Button>
         )
@@ -405,36 +407,37 @@ export function TogetherGamesModal({
     >
       <div className="flex flex-col gap-4" data-testid="together-games-modal">
         {error && (
-          <div className="p-3 rounded-[8px] bg-[#2E1417] border border-danger/40 text-xs text-danger">
+          <div className="p-3 rounded-[8px] bg-[#34161D] border border-[#F07878]/40 text-xs text-[#F07878]">
             {error}
           </div>
         )}
         {notice && (
-          <div className="p-3 rounded-[8px] bg-iron border border-success/40 text-xs text-success">
+          <div className="p-3 rounded-[8px] bg-[#132B24] border border-[#77C5A1]/40 text-xs text-[#77C5A1]">
             {notice}
           </div>
         )}
 
         {loading ? (
-          <p className="text-xs text-silver py-4 text-center">Loading interactive games...</p>
+          <p className="text-xs text-[#B6C3D6] py-4 text-center">Loading interactive games...</p>
         ) : currentSession?.sessionStatus === GameSessionStatus.INVITED ? (
-          <div className="p-5 rounded-[10px] bg-iron border border-edge flex flex-col gap-4">
+          <div className="p-5 rounded-[10px] bg-[#14213A] border border-[#48699B] flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-chalk font-semibold text-sm">
-                <GameIcon size={16} color="#E18A62" />
+              <div className="flex items-center gap-2 text-[#F1F5FB] font-semibold text-sm">
+                <GameIcon size={16} color="#6BB5FF" />
                 <span>{currentSession.title}</span>
               </div>
-              <Badge variant="programme" size="sm">
+              <Badge theme="pixel-signal" variant="programme" size="sm">
                 Pending Acceptance
               </Badge>
             </div>
             {iSentInvite ? (
               <>
-                <p className="text-xs text-silver">
+                <p className="text-xs text-[#B6C3D6]">
                   Waiting for {partnerName} to explicitly accept your game invitation.
                 </p>
                 <div className="flex justify-end">
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     disabled={busy}
@@ -446,11 +449,12 @@ export function TogetherGamesModal({
               </>
             ) : (
               <>
-                <p className="text-xs text-silver">
+                <p className="text-xs text-[#B6C3D6]">
                   {partnerName} invited you to play <strong>{currentSession.title}</strong>.
                 </p>
                 <div className="flex justify-end gap-2">
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     disabled={busy}
@@ -459,6 +463,7 @@ export function TogetherGamesModal({
                     Decline
                   </Button>
                   <Button
+                    theme="pixel-signal"
                     variant="primary"
                     size="sm"
                     disabled={busy}
@@ -476,15 +481,15 @@ export function TogetherGamesModal({
         ) : (
           <div className="flex flex-col gap-3">
             {currentSession?.sessionStatus === GameSessionStatus.COMPLETED && (
-              <div className="p-3.5 rounded-[8px] bg-stage border border-success/40 space-y-2">
+              <div className="p-3.5 rounded-[8px] bg-[#070B16] border border-[#77C5A1]/40 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-success">
+                  <span className="font-semibold text-[#77C5A1]">
                     Completed: {currentSession.title}
                   </span>
-                  <span className="text-silver">
+                  <span className="text-[#B6C3D6]">
                     {currentSession.winnerAccountId === selfAccountId
-                      ? 'You led in points!'
-                      : `${partnerName} led in points!`}
+                      ? 'You led in points'
+                      : `${partnerName} led in points`}
                   </span>
                 </div>
                 {renderScoreboard(currentSession)}
@@ -507,14 +512,14 @@ export function TogetherGamesModal({
                     key={item.gameKey}
                     type="button"
                     onClick={() => setSelectedKey(key)}
-                    className={`text-left p-3.5 rounded-[8px] border transition-colors ${
+                    className={`text-left p-3.5 rounded-[8px] border transition-colors ps-focus-ring ${
                       active
-                        ? 'border-iris bg-iris/[0.12]'
-                        : 'border-edge bg-iron hover:border-[#465261]'
+                        ? 'border-[#6489C4] bg-[#1B2C49]'
+                        : 'border-[#2B4266] bg-[#14213A] hover:border-[#48699B]'
                     }`}
                   >
-                    <div className="text-sm font-semibold text-chalk">{item.title}</div>
-                    <div className="text-xs text-silver mt-0.5">{item.description}</div>
+                    <div className="text-sm font-semibold text-[#F1F5FB]">{item.title}</div>
+                    <div className="text-xs text-[#B6C3D6] mt-0.5">{item.description}</div>
                   </button>
                 );
               })}
@@ -522,6 +527,7 @@ export function TogetherGamesModal({
 
             <div className="pt-1 flex justify-end">
               <Button
+                theme="pixel-signal"
                 variant="primary"
                 disabled={busy || Boolean(isInvitedOrActive)}
                 isLoading={busy}
@@ -681,44 +687,45 @@ export function TogetherVirtualDateModal({
 
   return (
     <Dialog
+      theme="pixel-signal"
       isOpen={isOpen}
       onClose={onClose}
       title="Virtual Dates"
       description={`Propose and mutually confirm a low-pressure virtual session with ${partnerName}.`}
       maxWidth="md"
       footer={
-        <Button variant="secondary" onClick={onClose}>
+        <Button theme="pixel-signal" variant="secondary" onClick={onClose}>
           Close
         </Button>
       }
     >
       <div className="flex flex-col gap-5" data-testid="together-dates-modal">
         {error && (
-          <div className="p-3 rounded-[8px] bg-[#2E1417] border border-danger/40 text-xs text-danger">
+          <div className="p-3 rounded-[8px] bg-[#34161D] border border-[#F07878]/40 text-xs text-[#F07878]">
             {error}
           </div>
         )}
         {notice && (
-          <div className="p-3 rounded-[8px] bg-iron border border-success/40 text-xs text-success">
+          <div className="p-3 rounded-[8px] bg-[#132B24] border border-[#77C5A1]/40 text-xs text-[#77C5A1]">
             {notice}
           </div>
         )}
 
-        <form onSubmit={handlePropose} className="p-4 rounded-[10px] bg-iron border border-edge flex flex-col gap-3">
-          <div className="text-xs font-semibold text-chalk flex items-center gap-2">
-            <CalendarIcon size={15} color="#8580C4" />
+        <form onSubmit={handlePropose} className="p-4 rounded-[10px] bg-[#14213A] border border-[#2B4266] flex flex-col gap-3">
+          <div className="text-xs font-semibold text-[#F1F5FB] flex items-center gap-2">
+            <CalendarIcon size={15} color="#6BB5FF" />
             <span>Propose New Session</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.1em] text-ash mb-1 font-semibold">
+              <label className="block text-[11px] uppercase tracking-[0.1em] font-mono text-[#8797B0] mb-1 font-semibold">
                 Activity
               </label>
               <select
                 value={activityType}
                 onChange={(e) => setActivityType(e.target.value as any)}
-                className="w-full h-10 px-3 rounded-[8px] bg-stage border border-edge text-xs text-chalk outline-none focus:border-iris"
+                className="w-full h-10 px-3 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-xs text-[#F1F5FB] outline-none focus:border-[#5CB8FF]"
               >
                 {VIRTUAL_ACTIVITY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -728,7 +735,7 @@ export function TogetherVirtualDateModal({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-[0.1em] text-ash mb-1 font-semibold">
+              <label className="block text-[11px] uppercase tracking-[0.1em] font-mono text-[#8797B0] mb-1 font-semibold">
                 Date &amp; Time ({timezone})
               </label>
               <input
@@ -736,16 +743,17 @@ export function TogetherVirtualDateModal({
                 value={scheduledForLocal}
                 onChange={(e) => setScheduledForLocal(e.target.value)}
                 required
-                className="w-full h-10 px-3 rounded-[8px] bg-stage border border-edge text-xs text-chalk outline-none focus:border-iris"
+                className="w-full h-10 px-3 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-xs text-[#F1F5FB] outline-none focus:border-[#5CB8FF]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] uppercase tracking-[0.1em] text-ash mb-1 font-semibold">
+            <label className="block text-[11px] uppercase tracking-[0.1em] font-mono text-[#8797B0] mb-1 font-semibold">
               Optional Note
             </label>
             <Input
+              theme="pixel-signal"
               value={proposalNotes}
               onChange={(e) => setProposalNotes(e.target.value)}
               placeholder="e.g. Quick filter coffee & catching up before quiz week..."
@@ -754,20 +762,20 @@ export function TogetherVirtualDateModal({
           </div>
 
           <div className="flex justify-end">
-            <Button type="submit" variant="primary" size="sm" disabled={busy} isLoading={busy} data-testid="propose-date-btn">
+            <Button theme="pixel-signal" type="submit" variant="primary" size="sm" disabled={busy} isLoading={busy} data-testid="propose-date-btn">
               Send Date Proposal
             </Button>
           </div>
         </form>
 
         <div className="flex flex-col gap-2.5 max-h-[260px] overflow-y-auto">
-          <div className="text-[11px] uppercase tracking-[0.12em] text-ash font-semibold">
+          <div className="text-[11px] uppercase tracking-[0.12em] font-mono text-[#8797B0] font-semibold">
             Scheduled &amp; Pending Proposals
           </div>
           {loading ? (
-            <p className="text-xs text-silver">Loading virtual dates...</p>
+            <p className="text-xs text-[#B6C3D6]">Loading virtual dates...</p>
           ) : dates.length === 0 ? (
-            <p className="text-xs text-silver">No virtual dates proposed in this chat yet.</p>
+            <p className="text-xs text-[#B6C3D6]">No virtual dates proposed in this chat yet.</p>
           ) : (
             dates.map((d) => {
               const iProposed = Boolean(selfAccountId && d.proposedById === selfAccountId);
@@ -779,10 +787,11 @@ export function TogetherVirtualDateModal({
                 timeStyle: 'short',
               });
               return (
-                <div key={d.id} className="p-3.5 rounded-[8px] bg-stage border border-edge flex flex-col gap-2">
+                <div key={d.id} className="p-3.5 rounded-[8px] bg-[#070B16] border border-[#2B4266] flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-chalk">{activityLabel}</span>
+                    <span className="text-xs font-semibold text-[#F1F5FB]">{activityLabel}</span>
                     <Badge
+                      theme="pixel-signal"
                       variant={
                         d.status === VirtualDateStatus.ACCEPTED
                           ? 'verified'
@@ -795,14 +804,15 @@ export function TogetherVirtualDateModal({
                       {d.status}
                     </Badge>
                   </div>
-                  <div className="text-xs text-silver">
+                  <div className="text-xs text-[#B6C3D6]">
                     {formattedDate} ({d.timezone}) · {iProposed ? 'Proposed by you' : `Proposed by ${partnerName}`}
                   </div>
-                  {d.proposalNotes && <p className="text-xs text-ash italic">{d.proposalNotes}</p>}
+                  {d.proposalNotes && <p className="text-xs text-[#8797B0] italic">{d.proposalNotes}</p>}
                   {(d.status === VirtualDateStatus.PROPOSED || d.status === VirtualDateStatus.ACCEPTED) && (
                     <div className="flex justify-end gap-2 pt-1">
                       {d.status === VirtualDateStatus.PROPOSED && !iProposed && (
                         <Button
+                          theme="pixel-signal"
                           variant="primary"
                           size="sm"
                           disabled={busy}
@@ -813,6 +823,7 @@ export function TogetherVirtualDateModal({
                         </Button>
                       )}
                       <Button
+                        theme="pixel-signal"
                         variant="secondary"
                         size="sm"
                         disabled={busy}
@@ -1026,52 +1037,53 @@ export function TogetherRelationshipModal({
 
   return (
     <Dialog
+      theme="pixel-signal"
       isOpen={isOpen}
       onClose={onClose}
       title="Relationship Mode"
       description="Opt-in mutual space requiring two independent affirmative actions, with unilateral independent exit anytime."
       maxWidth="md"
       footer={
-        <Button variant="secondary" onClick={onClose}>
+        <Button theme="pixel-signal" variant="secondary" onClick={onClose}>
           Close
         </Button>
       }
     >
       <div className="flex flex-col gap-4" data-testid="together-relationship-modal">
         {error && (
-          <div className="p-3 rounded-[8px] bg-[#2E1417] border border-danger/40 text-xs text-danger">
+          <div className="p-3 rounded-[8px] bg-[#34161D] border border-[#F07878]/40 text-xs text-[#F07878]">
             {error}
           </div>
         )}
         {notice && (
-          <div className="p-3 rounded-[8px] bg-iron border border-success/40 text-xs text-success">
+          <div className="p-3 rounded-[8px] bg-[#132B24] border border-[#77C5A1]/40 text-xs text-[#77C5A1]">
             {notice}
           </div>
         )}
 
-        <div className="p-3.5 rounded-[8px] bg-iron border border-edge flex items-start gap-2.5 text-xs text-silver">
-          <LockIcon size={15} color="#8580C4" className="shrink-0 mt-0.5" />
+        <div className="p-3.5 rounded-[8px] bg-[#14213A] border border-[#2B4266] flex items-start gap-2.5 text-xs text-[#B6C3D6]">
+          <LockIcon size={15} color="#6BB5FF" className="shrink-0 mt-0.5" />
           <span>
             Zero GPS tracking, zero activity surveillance, and either partner can exit independently without permission.
           </span>
         </div>
 
         {loading || !status ? (
-          <p className="text-xs text-silver py-4 text-center">Loading Relationship Mode...</p>
+          <p className="text-xs text-[#B6C3D6] py-4 text-center">Loading Relationship Mode...</p>
         ) : status.isActive && status.space ? (
           <div className="flex flex-col gap-4">
-            <div className="p-4 rounded-[10px] bg-stage border border-iris/50 flex items-center justify-between gap-3">
+            <div className="p-4 rounded-[10px] bg-[#070B16] border border-[#6489C4] flex items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 text-sm font-semibold text-chalk">
-                  <HeartHandshakeIcon size={16} color="#8580C4" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5FB]">
+                  <HeartHandshakeIcon size={16} color="#6BB5FF" />
                   <span>Active with {partnerName}</span>
                 </div>
-                <p className="text-xs text-ash mt-0.5">
+                <p className="text-xs text-[#8797B0] mt-0.5">
                   Day {status.space.activeDays} · Activated{' '}
                   {new Date(status.space.activatedAt).toLocaleDateString()}
                 </p>
               </div>
-              <Badge variant="verified" size="sm">
+              <Badge theme="pixel-signal" variant="verified" size="sm">
                 Mutual Opt-In
               </Badge>
             </div>
@@ -1080,10 +1092,10 @@ export function TogetherRelationshipModal({
               <button
                 type="button"
                 onClick={() => setActiveSection('milestones')}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border transition-colors ${
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border transition-colors ps-focus-ring ${
                   activeSection === 'milestones'
-                    ? 'bg-iris/[0.14] border-iris text-chalk'
-                    : 'bg-stage border-edge text-silver'
+                    ? 'bg-[#1B2C49] border-[#6489C4] text-[#F1F5FB]'
+                    : 'bg-[#070B16] border-[#2B4266] text-[#B6C3D6] hover:border-[#48699B]'
                 }`}
               >
                 Milestones ({milestones.length})
@@ -1091,10 +1103,10 @@ export function TogetherRelationshipModal({
               <button
                 type="button"
                 onClick={() => setActiveSection('journal')}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border transition-colors ${
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border transition-colors ps-focus-ring ${
                   activeSection === 'journal'
-                    ? 'bg-iris/[0.14] border-iris text-chalk'
-                    : 'bg-stage border-edge text-silver'
+                    ? 'bg-[#1B2C49] border-[#6489C4] text-[#F1F5FB]'
+                    : 'bg-[#070B16] border-[#2B4266] text-[#B6C3D6] hover:border-[#48699B]'
                 }`}
               >
                 Shared Journal ({journals.length})
@@ -1105,30 +1117,32 @@ export function TogetherRelationshipModal({
               <div className="flex flex-col gap-3">
                 <div className="max-h-[180px] overflow-y-auto space-y-2">
                   {milestones.map((m) => (
-                    <div key={m.id} className="p-3 rounded-[8px] bg-stage border border-edge text-xs">
+                    <div key={m.id} className="p-3 rounded-[8px] bg-[#070B16] border border-[#2B4266] text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <strong className="text-chalk">{m.title}</strong>
-                        <span className="text-[11px] font-mono text-ash">{m.milestoneDate}</span>
+                        <strong className="text-[#F1F5FB]">{m.title}</strong>
+                        <span className="text-[11px] font-mono text-[#8797B0]">{m.milestoneDate}</span>
                       </div>
-                      {m.description && <p className="text-silver mt-1">{m.description}</p>}
+                      {m.description && <p className="text-[#B6C3D6] mt-1">{m.description}</p>}
                     </div>
                   ))}
                 </div>
-                <form onSubmit={handleAddMilestone} className="flex flex-col gap-2 pt-2 border-t border-edge">
+                <form onSubmit={handleAddMilestone} className="flex flex-col gap-2 pt-2 border-t border-[#2B4266]">
                   <Input
+                    theme="pixel-signal"
                     value={milestoneTitle}
                     onChange={(e) => setMilestoneTitle(e.target.value)}
                     placeholder="Add shared milestone title..."
                     maxLength={120}
                   />
                   <Input
+                    theme="pixel-signal"
                     value={milestoneDesc}
                     onChange={(e) => setMilestoneDesc(e.target.value)}
                     placeholder="Short memory or note (optional)..."
                     maxLength={500}
                   />
                   <div className="flex justify-end">
-                    <Button type="submit" variant="primary" size="sm" disabled={busy || !milestoneTitle.trim()}>
+                    <Button theme="pixel-signal" type="submit" variant="primary" size="sm" disabled={busy || !milestoneTitle.trim()}>
                       Save Milestone
                     </Button>
                   </div>
@@ -1138,30 +1152,30 @@ export function TogetherRelationshipModal({
               <div className="flex flex-col gap-3">
                 <div className="max-h-[180px] overflow-y-auto space-y-2">
                   {journals.length === 0 ? (
-                    <p className="text-xs text-silver">No shared journal reflections yet.</p>
+                    <p className="text-xs text-[#B6C3D6]">No shared journal reflections yet.</p>
                   ) : (
                     journals.map((j) => (
-                      <div key={j.id} className="p-3 rounded-[8px] bg-stage border border-edge text-xs">
-                        <div className="flex items-center justify-between text-[11px] text-ash mb-1">
+                      <div key={j.id} className="p-3 rounded-[8px] bg-[#070B16] border border-[#2B4266] text-xs">
+                        <div className="flex items-center justify-between text-[11px] text-[#8797B0] mb-1">
                           <span>{j.createdById === selfAccountId ? 'You' : partnerName}</span>
                           <span className="font-mono">{j.entryDate}</span>
                         </div>
-                        <p className="text-chalk whitespace-pre-wrap">{j.entryText}</p>
+                        <p className="text-[#F1F5FB] whitespace-pre-wrap">{j.entryText}</p>
                       </div>
                     ))
                   )}
                 </div>
-                <form onSubmit={handleAddJournal} className="flex flex-col gap-2 pt-2 border-t border-edge">
+                <form onSubmit={handleAddJournal} className="flex flex-col gap-2 pt-2 border-t border-[#2B4266]">
                   <textarea
                     rows={2}
                     maxLength={1500}
                     value={journalText}
                     onChange={(e) => setJournalText(e.target.value)}
                     placeholder="Write a reflection visible only to you and your partner..."
-                    className="w-full p-3 rounded-[8px] bg-stage border border-edge text-xs text-chalk focus:border-iris outline-none resize-none"
+                    className="w-full p-3 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-xs text-[#F1F5FB] placeholder:text-[#8797B0] focus:border-[#5CB8FF] outline-none resize-none"
                   />
                   <div className="flex justify-end">
-                    <Button type="submit" variant="primary" size="sm" disabled={busy || !journalText.trim()}>
+                    <Button theme="pixel-signal" type="submit" variant="primary" size="sm" disabled={busy || !journalText.trim()}>
                       Save Reflection
                     </Button>
                   </div>
@@ -1169,9 +1183,10 @@ export function TogetherRelationshipModal({
               </div>
             )}
 
-            <div className="pt-3 border-t border-edge">
+            <div className="pt-3 border-t border-[#2B4266]">
               {!confirmExit ? (
                 <Button
+                  theme="pixel-signal"
                   variant="destructive"
                   size="sm"
                   onClick={() => setConfirmExit(true)}
@@ -1180,15 +1195,16 @@ export function TogetherRelationshipModal({
                   Exit Relationship Mode Independently
                 </Button>
               ) : (
-                <div className="p-3.5 rounded-[8px] bg-[#2E1417] border border-danger/40 flex flex-col gap-2.5 text-xs">
-                  <p className="text-chalk">
+                <div className="p-3.5 rounded-[8px] bg-[#34161D] border border-[#F07878]/40 flex flex-col gap-2.5 text-xs">
+                  <p className="text-[#F1F5FB]">
                     Deactivate Relationship Mode now? Your active conversation and match stay intact unless you separately unmatch, and no partner approval is required.
                   </p>
                   <div className="flex justify-end gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setConfirmExit(false)}>
+                    <Button theme="pixel-signal" variant="secondary" size="sm" onClick={() => setConfirmExit(false)}>
                       Keep Active
                     </Button>
                     <Button
+                      theme="pixel-signal"
                       variant="destructive"
                       size="sm"
                       disabled={busy}
@@ -1203,17 +1219,18 @@ export function TogetherRelationshipModal({
             </div>
           </div>
         ) : status.proposalStatus === 'proposed' ? (
-          <div className="p-5 rounded-[10px] bg-iron border border-edge flex flex-col gap-3">
+          <div className="p-5 rounded-[10px] bg-[#14213A] border border-[#48699B] flex flex-col gap-3">
             {proposedByMe ? (
               <>
-                <div className="text-sm font-semibold text-chalk">
+                <div className="text-sm font-semibold text-[#F1F5FB]">
                   Proposal Sent to {partnerName}
                 </div>
-                <p className="text-xs text-silver">
+                <p className="text-xs text-[#B6C3D6]">
                   Relationship Mode requires two independent affirmative actions. Waiting for {partnerName} to confirm.
                 </p>
                 <div className="flex justify-end">
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     disabled={busy}
@@ -1225,14 +1242,15 @@ export function TogetherRelationshipModal({
               </>
             ) : (
               <>
-                <div className="text-sm font-semibold text-chalk">
+                <div className="text-sm font-semibold text-[#F1F5FB]">
                   {partnerName} proposed Relationship Mode
                 </div>
-                <p className="text-xs text-silver">
+                <p className="text-xs text-[#B6C3D6]">
                   Confirming activates your shared Milestones and Journal space. You may still exit independently at any time.
                 </p>
                 <div className="flex justify-end gap-2">
                   <Button
+                    theme="pixel-signal"
                     variant="secondary"
                     size="sm"
                     disabled={busy}
@@ -1241,6 +1259,7 @@ export function TogetherRelationshipModal({
                     Decline
                   </Button>
                   <Button
+                    theme="pixel-signal"
                     variant="primary"
                     size="sm"
                     disabled={busy}
@@ -1254,15 +1273,16 @@ export function TogetherRelationshipModal({
             )}
           </div>
         ) : (
-          <div className="p-5 rounded-[10px] bg-iron border border-edge flex flex-col gap-4">
-            <div className="text-sm font-semibold text-chalk">
+          <div className="p-5 rounded-[10px] bg-[#14213A] border border-[#2B4266] flex flex-col gap-4">
+            <div className="text-sm font-semibold text-[#F1F5FB]">
               Enter Relationship Mode Together
             </div>
-            <p className="text-xs text-silver leading-relaxed">
+            <p className="text-xs text-[#B6C3D6] leading-relaxed">
               Send a gentle, opt-in invitation to {partnerName}. Nothing changes until both of you independently choose to activate.
             </p>
             <div className="flex justify-end">
               <Button
+                theme="pixel-signal"
                 variant="primary"
                 disabled={busy}
                 isLoading={busy}

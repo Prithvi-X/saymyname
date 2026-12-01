@@ -1,20 +1,22 @@
 import React from 'react';
 
 export interface DividerProps extends React.HTMLAttributes<HTMLHRElement> {
+  theme?: 'legacy' | 'pixel-signal';
   spacing?: 'sm' | 'md' | 'lg';
   label?: string;
 }
 
 /**
- * SayMyName Architectural Divider (Document 10, Section 11)
- * - Clean horizontal separator using Edge #343D48
+ * SayMyName Shared Divider
  */
 export const Divider: React.FC<DividerProps> = ({
+  theme = 'legacy',
   spacing = 'md',
   label,
   className = '',
   ...props
 }) => {
+  const isPixelSignal = theme === 'pixel-signal';
   const spaceMap = {
     sm: 'my-3',
     md: 'my-6',
@@ -23,19 +25,29 @@ export const Divider: React.FC<DividerProps> = ({
 
   if (label) {
     return (
-      <div className={`flex items-center gap-4 ${spaceMap[spacing]} ${className}`}>
-        <div className="flex-1 h-[1px] bg-edge" />
-        <span className="text-xs font-medium text-ash uppercase tracking-wider font-ui select-none">
+      <div
+        data-ui-theme={theme}
+        className={`flex items-center gap-4 ${spaceMap[spacing]} ${className}`}
+      >
+        <div className={`flex-1 h-[1px] ${isPixelSignal ? 'bg-[#2B4266]' : 'bg-edge'}`} />
+        <span
+          className={`text-xs font-medium font-ui select-none ${
+            isPixelSignal ? 'text-[#8797B0]' : 'text-ash uppercase tracking-wider'
+          }`}
+        >
           {label}
         </span>
-        <div className="flex-1 h-[1px] bg-edge" />
+        <div className={`flex-1 h-[1px] ${isPixelSignal ? 'bg-[#2B4266]' : 'bg-edge'}`} />
       </div>
     );
   }
 
   return (
     <hr
-      className={`border-0 border-t border-edge w-full ${spaceMap[spacing]} ${className}`}
+      data-ui-theme={theme}
+      className={`border-0 border-t w-full ${
+        isPixelSignal ? 'border-[#2B4266]' : 'border-edge'
+      } ${spaceMap[spacing]} ${className}`}
       {...props}
     />
   );

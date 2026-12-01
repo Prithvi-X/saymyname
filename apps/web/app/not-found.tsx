@@ -1,53 +1,54 @@
 import React from 'react';
 import Link from 'next/link';
-import { ThresholdMark } from '../components/brand';
+import { PixelSignalMark } from '../components/pixel-signal/PixelSignalMark';
 import { Button } from '../components/ui';
 
 export default function NotFound() {
   return (
     <section
       aria-labelledby="not-found-heading"
-      className="container-app py-14 sm:py-24 font-ui"
+      className="ps-container-shell max-w-[820px] py-14 sm:py-24 font-ui"
     >
-      <div className="max-w-3xl mx-auto rounded-[12px] border border-edge bg-coal p-7 sm:p-10 grid grid-cols-1 sm:grid-cols-12 gap-8 items-center">
-        <div className="sm:col-span-4 flex flex-col items-start gap-4 border-b sm:border-b-0 sm:border-r border-edge pb-6 sm:pb-0 sm:pr-6">
-          <ThresholdMark variant="separated" size="md" />
-          <p className="text-[13px] font-medium text-silver">404 · Route unavailable</p>
+      <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-7 sm:p-10 grid grid-cols-1 sm:grid-cols-12 gap-8 items-center">
+        <div className="sm:col-span-4 flex flex-col items-start gap-4 border-b sm:border-b-0 sm:border-r border-[#2B4266] pb-6 sm:pb-0 sm:pr-6">
+          <PixelSignalMark variant="color" size={44} centerTone="rose" decorative />
+          <p className="text-[13px] font-medium text-[#6BB5FF]">Page unavailable</p>
         </div>
 
         <div className="sm:col-span-8 flex flex-col gap-4">
           <h1
             id="not-found-heading"
-            className="text-2xl sm:text-3xl font-semibold tracking-tight text-chalk"
+            className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F1F5FB]"
           >
             This page is outside the directory.
           </h1>
-          <p className="text-sm sm:text-base text-silver leading-relaxed">
-            The route you opened may have moved or does not exist. Return to the main site or continue to member sign-in.
+          <p className="text-sm sm:text-base text-[#B6C3D6] leading-relaxed">
+            The address you opened may have moved or does not exist. Return to the main site or
+            continue to sign in.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link href="/">
-              <Button variant="primary" size="lg">
+              <Button theme="pixel-signal" variant="primary" size="lg">
                 Return Home
               </Button>
             </Link>
             <Link href="/login">
-              <Button variant="secondary" size="lg">
-                Member Sign In
+              <Button theme="pixel-signal" variant="secondary" size="lg">
+                Sign In
               </Button>
             </Link>
           </div>
 
-          <div className="flex flex-wrap gap-4 pt-3 border-t border-edge/80 text-[13px] text-silver">
-            <Link href="/eligibility" className="hover:text-chalk transition-colors">
-              Eligibility Guide
+          <div className="flex flex-wrap gap-5 pt-3 border-t border-[#2B4266] text-[13px] text-[#B6C3D6]">
+            <Link href="/eligibility" className="hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]">
+              Eligibility
             </Link>
-            <Link href="/safety" className="hover:text-chalk transition-colors">
-              Safety &amp; Consent
+            <Link href="/safety" className="hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]">
+              Safety
             </Link>
-            <Link href="/support" className="hover:text-chalk transition-colors">
-              Member Support
+            <Link href="/support" className="hover:text-[#F1F5FB] transition-colors ps-focus-ring rounded-[4px]">
+              Support
             </Link>
           </div>
         </div>

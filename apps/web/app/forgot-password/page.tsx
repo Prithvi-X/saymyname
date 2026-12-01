@@ -3,117 +3,125 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { isApprovedIitmBsEmail, normalizeInstitutionalEmail } from '@saymyname/validation';
-import { api } from '../../lib/api';
+import { AuthSplitShell } from '../../components/auth';
+import { OnboardingAlert } from '../../components/onboarding';
+import { PixelSignalMark } from '../../components/pixel-signal/PixelSignalMark';
 import { Button, Input } from '../../components/ui';
-import { ThresholdMark } from '../../components/brand';
+import { api } from '../../lib/api';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
+  const [submittedMsg, setSubmittedMsg] = useState('');
   const [devResetToken, setDevResetToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSubmittedMsg(null);
+    setError('');
+    setSubmittedMsg('');
     setDevResetToken(null);
 
-    const clean = normalizeInstitutionalEmail(email);
-    if (!isApprovedIitmBsEmail(clean)) {
-      setError('Enter your approved @*.study.iitm.ac.in institutional email address.');
+    const normalized = normalizeInstitutionalEmail(email || '');
+    if (!isApprovedIitmBsEmail(normalized)) {
+      setError('Enter your verified IITM student email address.');
       return;
     }
 
-    setIsLoading(true);
+    setLoading(true);
     try {
-      const res = await api.forgotPassword(clean);
+      const res = await api.forgotPassword(normalized);
       setSubmittedMsg(res.message);
       if (res.devResetToken) {
         setDevResetToken(res.devResetToken);
       }
-    } catch (err: any) {
-      setError(err.message || 'Unable to process recovery request.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to process recovery request right now.',
+      );
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-void flex items-center py-10 sm:py-14 font-ui">
-      <div className="container-app grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-        <section className="lg:col-span-5 flex flex-col gap-5 min-w-0">
-          <div className="inline-flex items-center p-3 rounded-[10px] border border-edge bg-coal self-start">
-            <ThresholdMark variant="aligned" size="sm" />
+    <AuthSplitShell
+      variant="quiet"
+      footerNote="Password reset tokens are single-use and do not reveal account registration status."
+    >
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-[10px] bg-[#0A1430] border border-[#2B4266] flex items-center justify-center shrink-0">
+            <PixelSignalMark variant="compact" size={24} centerTone="rose" decorative />
           </div>
-          <p className="text-[13px] font-medium text-iris">Account recovery</p>
-          <h1 className="text-[2rem] sm:text-[2.25rem] font-semibold text-chalk tracking-[-0.02em] leading-[1.1]">
-            Reset or set your password
-          </h1>
-          <p className="text-sm sm:text-base text-silver leading-relaxed max-w-md">
-            Enter your approved IIT Madras BS study email. Single-use links expire in 30 minutes and sign out previous browser sessions cleanly.
-          </p>
-        </section>
-
-        <section className="lg:col-span-7 w-full flex lg:justify-end">
-          <div className="w-full max-w-[540px] bg-coal border border-edge rounded-[12px] p-6 sm:p-9 lg:p-10">
-            <h2 className="text-2xl font-semibold text-chalk mb-2">Recovery Request</h2>
-            <p className="text-sm text-silver mb-6 leading-relaxed">
-              We will never reveal whether an email is registered on screen.
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8CE7FF]">
+              Account Recovery
             </p>
-
-            {error && (
-              <div
-                role="alert"
-                className="mb-4 p-3.5 rounded-[6px] bg-danger-subtle border border-danger/40 text-sm text-danger"
-              >
-                {error}
-              </div>
-            )}
-
-            {submittedMsg && (
-              <div className="mb-5 p-4 rounded-[6px] bg-success-subtle border border-success/40 text-sm text-chalk space-y-2 leading-relaxed">
-                <p>{submittedMsg}</p>
-                {devResetToken && (
-                  <div className="pt-2 border-t border-success/30">
-                    <p className="text-silver mb-1">Local non-production recovery link:</p>
-                    <Link
-                      href={`/reset-password?token=${encodeURIComponent(devResetToken)}`}
-                      className="text-iris font-mono underline break-all"
-                    >
-                      Open Password Reset Page →
-                    </Link>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-              <Input
-                label="Institutional BS Email"
-                id="forgot-email"
-                type="email"
-                required
-                placeholder="name@study.iitm.ac.in"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-
-              <Button type="submit" variant="primary" size="lg" isLoading={isLoading} className="w-full">
-                Send Recovery Instructions
-              </Button>
-            </form>
-
-            <div className="mt-6 pt-5 border-t border-edge flex items-center justify-between text-sm text-silver">
-              <span>Remembered your password?</span>
-              <Link href="/login" className="text-iris hover:text-iris-hover font-semibold">
-                Back to Sign In
-              </Link>
-            </div>
+            <h1 className="text-[22px] font-display font-bold tracking-[-0.015em] text-[#F1F5FB]">
+              Reset your password
+            </h1>
           </div>
-        </section>
+        </div>
+
+        <p className="text-[13px] leading-relaxed text-[#B6C3D6]">
+          Enter your IIT Madras BS institutional email to receive a password reset link.
+        </p>
+
+        {error ? <OnboardingAlert variant="danger">{error}</OnboardingAlert> : null}
+
+        {submittedMsg ? (
+          <OnboardingAlert variant="success">
+            <p>{submittedMsg}</p>
+            {devResetToken ? (
+              <div className="mt-3 pt-2.5 border-t border-[#77C5A1]/25 space-y-2 text-[#F1F5FB]">
+                <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#8CE7FF]">
+                  Development Recovery Link
+                </p>
+                <Link
+                  href={`/reset-password?token=${encodeURIComponent(devResetToken)}`}
+                  className="inline-block font-medium text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
+                >
+                  Open Reset Password Page
+                </Link>
+              </div>
+            ) : null}
+          </OnboardingAlert>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <Input
+              theme="pixel-signal"
+              label="IITM Student Email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="rollnumber@ds.study.iitm.ac.in"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+
+            <Button
+              theme="pixel-signal"
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              isLoading={loading}
+            >
+              Send Reset Link
+            </Button>
+          </form>
+        )}
+
+        <div className="pt-4 border-t border-[#2B4266]/70 flex items-center justify-center">
+          <Link
+            href="/login"
+            className="text-[13px] font-medium text-[#8CE7FF] hover:text-[#F1F5FB] ps-focus-ring rounded-[6px] px-2 py-1 transition-colors"
+          >
+            Back to Sign In
+          </Link>
+        </div>
       </div>
-    </div>
+    </AuthSplitShell>
   );
 }

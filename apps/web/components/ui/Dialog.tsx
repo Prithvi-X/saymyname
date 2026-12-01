@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 
 export interface DialogProps {
+  theme?: 'legacy' | 'pixel-signal';
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -16,14 +17,12 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * SayMyName Accessible Dialog / Modal (Document 10 — Solid Surface Architecture)
- * - Backdrop: Void #0B0D10 at 85% opacity (solid dim, no heavy backdrop blur)
- * - Surface: Solid Iron #1A2027 with Edge #343D48 boundary
- * - Radii: 12px panel radius (--smn-radius-panel)
- * - Enforces Escape close, keyboard Tab focus containment, and focus return without
- *   resetting focus on parent re-renders
+ * SayMyName Accessible Dialog / Modal
+ * Enforces Escape close, keyboard Tab focus trap, focus restoration, mobile max-height
+ * containment, and zero excessive glassmorphism.
  */
 export const Dialog: React.FC<DialogProps> = ({
+  theme = 'legacy',
   isOpen,
   onClose,
   title,
@@ -38,6 +37,7 @@ export const Dialog: React.FC<DialogProps> = ({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const isPixelSignal = theme === 'pixel-signal';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -107,27 +107,44 @@ export const Dialog: React.FC<DialogProps> = ({
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      data-ui-theme={theme}
     >
-      {/* Backdrop */}
+      {/* Solid Dim Backdrop (zero blur/glass) */}
       <div
-        className="fixed inset-0 bg-stage/85 transition-opacity duration-180"
+        className={`fixed inset-0 transition-opacity duration-180 ${
+          isPixelSignal ? 'bg-[#070B16]/85' : 'bg-stage/85'
+        }`}
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Solid Architectural Surface Panel */}
+      {/* Scroll-Contained Surface Panel */}
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative w-full ${widthMap[maxWidth]} smn-dialog-surface smn-dialog-enter rounded-[12px] p-6 sm:p-7 flex flex-col gap-5 z-10 focus:outline-none`}
+        className={`relative w-full ${widthMap[maxWidth]} max-h-[90dvh] rounded-[12px] p-5 sm:p-7 flex flex-col gap-4 z-10 focus:outline-none overflow-hidden ${
+          isPixelSignal
+            ? 'bg-[#0D172A] border border-[#48699B] shadow-2xl'
+            : 'smn-dialog-surface smn-dialog-enter'
+        }`}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={titleId} className="text-xl font-semibold text-chalk tracking-tight">
+        <div className="flex items-start justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              className={`text-lg sm:text-xl font-semibold tracking-tight ${
+                isPixelSignal ? 'text-[#F1F5FB]' : 'text-chalk'
+              }`}
+            >
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="text-sm text-silver mt-1 leading-relaxed">
+              <p
+                id={descriptionId}
+                className={`text-sm mt-1 leading-relaxed ${
+                  isPixelSignal ? 'text-[#B6C3D6]' : 'text-silver'
+                }`}
+              >
                 {description}
               </p>
             )}
@@ -136,20 +153,32 @@ export const Dialog: React.FC<DialogProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="text-silver hover:text-chalk w-11 h-11 inline-flex items-center justify-center rounded-[6px] hover:bg-slate transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-iris"
+            className={`min-w-[44px] min-h-[44px] w-11 h-11 inline-flex items-center justify-center rounded-[8px] transition-colors shrink-0 ${
+              isPixelSignal
+                ? 'text-[#B6C3D6] hover:text-[#F1F5FB] hover:bg-[#14213A] ps-focus-ring'
+                : 'text-silver hover:text-chalk hover:bg-slate focus-visible:outline-2 focus-visible:outline-iris'
+            }`}
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
-        <div className="text-sm text-silver leading-relaxed">
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto pr-1 text-sm leading-relaxed ${
+            isPixelSignal ? 'text-[#B6C3D6]' : 'text-silver'
+          }`}
+        >
           {children}
         </div>
 
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-edge">
+          <div
+            className={`flex flex-wrap items-center justify-end gap-3 pt-4 border-t shrink-0 ${
+              isPixelSignal ? 'border-[#2B4266]' : 'border-edge'
+            }`}
+          >
             {footer}
           </div>
         )}

@@ -1,0 +1,1888 @@
+{
+  "stage": "after",
+  "routes": [
+    {
+      "route": "home",
+      "path": "/",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "eligibility",
+      "path": "/eligibility",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "safety",
+      "path": "/safety",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "privacy",
+      "path": "/privacy",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "terms",
+      "path": "/terms",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "support",
+      "path": "/support",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "not-found",
+      "path": "/this-route-should-404",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "login",
+      "path": "/login",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "forgot-password",
+      "path": "/forgot-password",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "reset-password",
+      "path": "/reset-password",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 1,
+          "nestedMains": 0,
+          "skipTarget": true,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "discover",
+      "path": "/__dev/pixel-signal/phase7-audit?page=discover",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "likes",
+      "path": "/__dev/pixel-signal/phase7-audit?page=likes",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "matches",
+      "path": "/__dev/pixel-signal/phase8-audit?page=matches",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "chats",
+      "path": "/__dev/pixel-signal/phase8-audit?page=chats",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        }
+      ]
+    },
+    {
+      "route": "profile",
+      "path": "/__dev/pixel-signal/phase9-audit",
+      "viewports": [
+        {
+          "viewport": "desktop-1920",
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "scrollWidth": 1920,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1440",
+          "innerWidth": 1440,
+          "innerHeight": 900,
+          "scrollWidth": 1440,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "desktop-1024",
+          "innerWidth": 1024,
+          "innerHeight": 768,
+          "scrollWidth": 1024,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "tablet-768",
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "scrollWidth": 768,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": []
+        },
+        {
+          "viewport": "mobile-430",
+          "innerWidth": 430,
+          "innerHeight": 932,
+          "scrollWidth": 430,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": [],
+          "profileTabsGeom": {
+            "tablistScrollable": false,
+            "tabs": [
+              {
+                "label": "Overview",
+                "left": 16,
+                "right": 102,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Edit Profile",
+                "left": 106,
+                "right": 201,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Photos2",
+                "left": 205,
+                "right": 305,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Preferences",
+                "left": 309,
+                "right": 412,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Visibility",
+                "left": 16,
+                "right": 96,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Account",
+                "left": 100,
+                "right": 180,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              }
+            ]
+          }
+        },
+        {
+          "viewport": "mobile-390",
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": [],
+          "profileTabsGeom": {
+            "tablistScrollable": false,
+            "tabs": [
+              {
+                "label": "Overview",
+                "left": 16,
+                "right": 102,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Edit Profile",
+                "left": 106,
+                "right": 201,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Photos2",
+                "left": 205,
+                "right": 305,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Preferences",
+                "left": 16,
+                "right": 119,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Visibility",
+                "left": 123,
+                "right": 203,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Account",
+                "left": 207,
+                "right": 286,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              }
+            ]
+          }
+        },
+        {
+          "viewport": "short-mobile-390x540",
+          "innerWidth": 390,
+          "innerHeight": 540,
+          "scrollWidth": 390,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": [],
+          "profileTabsGeom": {
+            "tablistScrollable": false,
+            "tabs": [
+              {
+                "label": "Overview",
+                "left": 16,
+                "right": 102,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Edit Profile",
+                "left": 106,
+                "right": 201,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Photos2",
+                "left": 205,
+                "right": 305,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Preferences",
+                "left": 16,
+                "right": 119,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Visibility",
+                "left": 123,
+                "right": 203,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Account",
+                "left": 207,
+                "right": 286,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              }
+            ]
+          }
+        },
+        {
+          "viewport": "mobile-360",
+          "innerWidth": 360,
+          "innerHeight": 800,
+          "scrollWidth": 360,
+          "htmlOverflow": false,
+          "bodyOverflow": false,
+          "mainCount": 0,
+          "nestedMains": 0,
+          "skipTarget": false,
+          "visibleH1s": 1,
+          "unlabeledControls": [],
+          "profileTabsGeom": {
+            "tablistScrollable": false,
+            "tabs": [
+              {
+                "label": "Overview",
+                "left": 16,
+                "right": 102,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Edit Profile",
+                "left": 106,
+                "right": 201,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Photos2",
+                "left": 205,
+                "right": 305,
+                "top": 266,
+                "bottom": 310,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Preferences",
+                "left": 16,
+                "right": 119,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Visibility",
+                "left": 123,
+                "right": 203,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              },
+              {
+                "label": "Account",
+                "left": 207,
+                "right": 286,
+                "top": 314,
+                "bottom": 358,
+                "clippedHorizontally": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "specialChecks": {
+    "photoUploadKeyboard": {
+      "found": true,
+      "display": "block",
+      "canReceiveFocus": true
+    },
+    "incomingCallMobile390x540": {
+      "callBannerPresent": false,
+      "callBannerBottom": null,
+      "composerTop": null,
+      "composerBottom": null,
+      "navTop": null,
+      "composerOverlapsCallBanner": null,
+      "composerOverlapsBottomNav": null,
+      "composerUsableHeight": null
+    },
+    "dialogEscapeAndRestore": {
+      "dialogStillOpen": false,
+      "restoredToTrigger": false
+    }
+  }
+}

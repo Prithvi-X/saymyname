@@ -1,17 +1,18 @@
 import React from 'react';
 
 export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
+  theme?: 'legacy' | 'pixel-signal';
   width?: string | number;
   height?: string | number;
   rounded?: 'none' | 'tight' | 'control' | 'panel';
 }
 
 /**
- * SayMyName Architectural Skeleton Loader (Document 10, Section 11 & 19)
- * - Subtle shimmer against Coal/Iron surfaces
- * - Zero exaggerated purple/cyan glow or extreme pulsation
+ * SayMyName Shared Skeleton Loader
+ * Restrained loading placeholder honoring prefers-reduced-motion cleanly.
  */
 export const Skeleton: React.FC<SkeletonProps> = ({
+  theme = 'legacy',
   width,
   height,
   rounded = 'tight',
@@ -19,6 +20,8 @@ export const Skeleton: React.FC<SkeletonProps> = ({
   style,
   ...props
 }) => {
+  const isPixelSignal = theme === 'pixel-signal';
+
   const roundMap = {
     none: 'rounded-none',
     tight: 'rounded-[4px]',
@@ -28,7 +31,10 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 
   return (
     <div
-      className={`bg-iron/80 animate-pulse ${roundMap[rounded]} ${className}`}
+      data-ui-theme={theme}
+      className={`animate-pulse motion-reduce:animate-none ${
+        isPixelSignal ? 'bg-[#14213A]' : 'bg-iron/80'
+      } ${roundMap[rounded]} ${className}`}
       style={{
         width: width !== undefined ? width : undefined,
         height: height !== undefined ? height : undefined,

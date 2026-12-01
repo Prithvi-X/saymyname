@@ -4,6 +4,7 @@ export interface WordmarkProps extends React.SVGProps<SVGSVGElement> {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'full' | 'compact';
   color?: string;
+  dotColor?: string;
 }
 
 /**
@@ -17,6 +18,7 @@ export const Wordmark: React.FC<WordmarkProps> = ({
   size = 'md',
   variant = 'full',
   color = 'currentColor',
+  dotColor = 'var(--smn-accent-iris, #8580C4)',
   className = '',
   ...props
 }) => {
@@ -67,8 +69,8 @@ export const Wordmark: React.FC<WordmarkProps> = ({
             {/* e */}
             <path d="M115.8 10.3H110.1C110.3 11.8 111.3 12.8 112.7 12.8C113.6 12.8 114.4 12.3 114.7 11.7H117C116.4 13.8 114.7 14.9 112.6 14.9C109.8 14.9 107.6 12.9 107.6 10C107.6 7.1 109.7 5 112.5 5C115.3 5 117.3 7.1 117.3 10.1C117.3 10.2 117.3 10.3 115.8 10.3ZM110.1 8.7H114.8C114.5 7.4 113.6 6.8 112.4 6.8C111.2 6.8 110.4 7.5 110.1 8.7Z" />
             
-            {/* Interval Signature Detail: Architectural dot/notch in Iris accent */}
-            <rect x="120" y="11" width="3.5" height="3.5" rx="1" fill="var(--smn-accent-iris, #8580C4)" />
+            {/* Interval Signature Detail: Architectural dot/notch */}
+            <rect x="120" y="11" width="3.5" height="3.5" rx="0.5" fill={dotColor} />
           </>
         )}
       </g>

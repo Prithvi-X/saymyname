@@ -2,6 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@saymyname/contracts', '@saymyname/validation', '@saymyname/design-tokens'],
+  ...(process.env.NODE_ENV !== 'production' ? { devIndicators: false } : {}),
   ...(process.env.NODE_ENV === 'production'
     ? {
         experimental: {

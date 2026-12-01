@@ -1,5 +1,6 @@
 export * from './Button';
 export * from './Input';
+export * from './PasswordInput';
 export * from './Badge';
 export * from './Avatar';
 export * from './Dialog';

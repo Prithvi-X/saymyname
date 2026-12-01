@@ -399,7 +399,7 @@ button {
   display: none !important;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .nav-mobile-bar {
     display: flex !important;
   }
@@ -413,7 +413,7 @@ button {
   padding-bottom: 24px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .app-main-content {
     min-height: calc(100vh - 128px);
     padding-bottom: 76px;
@@ -610,5 +610,119 @@ button {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* ============================================================================
+ * THE INTERVAL: PIXEL SIGNAL — Additive Phase 1 Foundation Utilities
+ * Scoped with `.ps-*` prefix so existing Mineral Night styles stay intact.
+ * ============================================================================ */
+
+.ps-focus-ring:focus-visible {
+  outline: 2px solid var(--smn-ps-focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--smn-ps-focus-halo);
+}
+
+.ps-container-wide,
+.ps-container-shell,
+.ps-container-reading,
+.ps-container-form {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--smn-ps-gutter);
+}
+
+.ps-container-wide {
+  max-width: var(--smn-ps-container-wide);
+}
+
+.ps-container-shell {
+  max-width: var(--smn-ps-container-shell);
+}
+
+.ps-container-reading {
+  max-width: var(--smn-ps-container-reading);
+}
+
+.ps-container-form {
+  max-width: var(--smn-ps-container-form);
+}
+
+.ps-touch-target {
+  min-width: var(--smn-ps-touch-min);
+  min-height: var(--smn-ps-touch-min);
+}
+
+.ps-control {
+  min-height: var(--smn-ps-control-height);
+  border-radius: var(--smn-ps-radius-control);
+  transition-property: background-color, border-color, color, box-shadow, transform;
+  transition-duration: var(--smn-ps-duration-micro);
+  transition-timing-function: var(--smn-ps-ease-enter);
+}
+
+.ps-control:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Pixel Signal Field & Study Subtle Motion (static by default; honors reduced motion) */
+@keyframes smn-ps-field-breathe {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.smn-ps-field-drift-0 {
+  animation: smn-ps-field-breathe 9s ease-in-out infinite;
+}
+
+.smn-ps-field-drift-1 {
+  animation: smn-ps-field-breathe 12s ease-in-out 2.5s infinite;
+}
+
+.smn-ps-field-drift-2 {
+  animation: smn-ps-field-breathe 15s ease-in-out 5s infinite;
+}
+
+@keyframes smn-ps-step-pulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.smn-ps-load-0 { animation: smn-ps-step-pulse 1.4s ease-in-out 0ms infinite; }
+.smn-ps-load-1 { animation: smn-ps-step-pulse 1.4s ease-in-out 180ms infinite; }
+.smn-ps-load-2 { animation: smn-ps-step-pulse 1.4s ease-in-out 360ms infinite; }
+.smn-ps-load-3 { animation: smn-ps-step-pulse 1.4s ease-in-out 540ms infinite; }
+.smn-ps-load-4 { animation: smn-ps-step-pulse 1.4s ease-in-out 720ms infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-control {
+    transition-duration: 0.01ms !important;
+  }
+
+  .ps-control:active:not(:disabled) {
+    transform: none !important;
+  }
+
+  .smn-ps-field-drift-0,
+  .smn-ps-field-drift-1,
+  .smn-ps-field-drift-2,
+  .smn-ps-load-0,
+  .smn-ps-load-1,
+  .smn-ps-load-2,
+  .smn-ps-load-3,
+  .smn-ps-load-4,
+  .animate-spin,
+  .animate-pulse {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }

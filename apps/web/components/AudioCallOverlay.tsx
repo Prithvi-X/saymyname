@@ -8,6 +8,7 @@ import {
   isLiveAudioPhase,
 } from '../lib/calling-state';
 import { Button } from './ui';
+import { PixelConnectionIndicator } from './pixel-signal/PixelSignalStudies';
 import { LockIcon, MicIcon, PhoneIcon } from './icons';
 
 export interface AudioCallOverlayProps {
@@ -51,34 +52,58 @@ export function AudioCallOverlay({
   const isIncoming = phase === 'incoming_ringing';
   const isTerminal = !liveAudio && !isOutgoing && !isIncoming;
 
+  const containerStyles =
+    phase === 'connected'
+      ? 'border-[#77C5A1]/45 bg-[#132B24]/65'
+      : phase === 'muted' || phase === 'reconnecting' || phase === 'connecting' || phase === 'accepting'
+        ? 'border-[#E6BC69]/45 bg-[#0D172A]'
+        : phase === 'incoming_ringing' || phase === 'inviting' || phase === 'ringing_outgoing'
+          ? 'border-[#6489C4] bg-[#0D172A]'
+          : phase === 'ended'
+            ? 'border-[#2B4266] bg-[#0D172A]'
+            : 'border-[#F07878]/45 bg-[#34161D]/65';
+
   const badgeStyles =
     phase === 'connected'
-      ? 'bg-sage/15 text-sage border-sage/35'
+      ? 'bg-[#132B24] text-[#77C5A1] border-[#77C5A1]/40'
       : phase === 'incoming_ringing' || phase === 'inviting' || phase === 'ringing_outgoing'
-        ? 'bg-iris/15 text-iris border-iris/35'
+        ? 'bg-[#0A1430] text-[#6BB5FF] border-[#48699B]'
         : phase === 'reconnecting' || phase === 'muted' || phase === 'connecting' || phase === 'accepting'
-          ? 'bg-warning/15 text-warning border-warning/35'
-          : 'bg-danger/15 text-danger border-danger/35';
+          ? 'bg-[#2E2412] text-[#E6BC69] border-[#E6BC69]/40'
+          : phase === 'ended'
+            ? 'bg-[#14213A] text-[#B6C3D6] border-[#48699B]'
+            : 'bg-[#34161D] text-[#F07878] border-[#F07878]/40';
+
+  const indicatorStatus =
+    phase === 'connected' || phase === 'muted'
+      ? 'connected'
+      : phase === 'reconnecting'
+        ? 'reconnecting'
+        : phase === 'connecting' || phase === 'accepting' || phase === 'inviting' || phase === 'ringing_outgoing'
+          ? 'connecting'
+          : null;
 
   return (
     <section
       role="region"
       aria-label="Audio call controls"
+      data-ui-theme="pixel-signal"
       data-testid="audio-call-banner"
       data-call-phase={phase}
-      className="mx-3 sm:mx-6 mt-3 rounded-[10px] border border-edge bg-iron px-4 py-3.5"
+      className={`shrink-0 mx-3 sm:mx-5 mt-2.5 rounded-[10px] border px-3.5 sm:px-4 py-3 ${containerStyles}`}
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         {/* Partner identity + audio status */}
         <div className="flex items-center gap-3 min-w-0">
           {partnerAvatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={partnerAvatarUrl}
               alt={partnerName}
-              className="w-11 h-11 rounded-[8px] object-cover border border-edge shrink-0"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-[8px] object-cover border border-[#48699B] shrink-0"
             />
           ) : (
-            <div className="w-11 h-11 rounded-[8px] bg-slate border border-edge flex items-center justify-center text-sm font-semibold text-chalk shrink-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-[8px] bg-[#14213A] border border-[#48699B] flex items-center justify-center text-xs sm:text-sm font-semibold text-[#F1F5FB] shrink-0">
               {partnerInitials}
             </div>
           )}
@@ -86,29 +111,32 @@ export function AudioCallOverlay({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[5px] border text-xs font-medium ${badgeStyles}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border text-xs font-medium ${badgeStyles}`}
               >
-                <PhoneIcon size={12} />
+                <PhoneIcon size={12} aria-hidden="true" />
                 {copy.badge}
               </span>
+              {indicatorStatus && (
+                <PixelConnectionIndicator status={indicatorStatus} />
+              )}
               {(phase === 'connected' || phase === 'muted') && (
                 <span
                   data-testid="call-timer"
-                  className="text-xs font-mono text-chalk tabular-nums"
+                  className="text-xs font-mono text-[#F1F5FB] tabular-nums"
                 >
                   {formatCallDuration(elapsedSeconds)}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 text-xs text-silver">
-                <LockIcon size={12} color="#8580C4" />
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#B6C3D6]">
+                <LockIcon size={11} color="#6BB5FF" aria-hidden="true" />
                 Audio-only · No recording
               </span>
             </div>
 
-            <p className="text-sm font-semibold text-chalk truncate mt-1">
+            <p className="text-sm font-semibold text-[#F1F5FB] truncate mt-1">
               {copy.title}
             </p>
-            <p className="text-xs text-silver leading-snug">{copy.subtitle}</p>
+            <p className="text-xs text-[#B6C3D6] leading-snug">{copy.subtitle}</p>
           </div>
         </div>
 
@@ -117,6 +145,7 @@ export function AudioCallOverlay({
           {isIncoming && (
             <>
               <Button
+                theme="pixel-signal"
                 variant="secondary"
                 size="sm"
                 onClick={onDecline}
@@ -126,6 +155,7 @@ export function AudioCallOverlay({
                 Decline
               </Button>
               <Button
+                theme="pixel-signal"
                 variant="primary"
                 size="sm"
                 onClick={onAccept}
@@ -140,6 +170,7 @@ export function AudioCallOverlay({
 
           {isOutgoing && (
             <Button
+              theme="pixel-signal"
               variant="destructive"
               size="sm"
               onClick={onCancelOutgoing}
@@ -153,6 +184,7 @@ export function AudioCallOverlay({
           {liveAudio && (
             <>
               <Button
+                theme="pixel-signal"
                 variant="secondary"
                 size="sm"
                 onClick={onToggleMute}
@@ -163,6 +195,7 @@ export function AudioCallOverlay({
                 {isMuted ? 'Unmute' : 'Mute'}
               </Button>
               <Button
+                theme="pixel-signal"
                 variant="destructive"
                 size="sm"
                 onClick={onEndCall}
@@ -176,6 +209,7 @@ export function AudioCallOverlay({
 
           {isTerminal && (
             <Button
+              theme="pixel-signal"
               variant="secondary"
               size="sm"
               onClick={onDismiss}
