@@ -497,7 +497,6 @@ function OnboardingContent() {
           intensity="low"
           pixelScale="medium"
           pinkAccent="none"
-          motion="static"
         />
       </div>
 

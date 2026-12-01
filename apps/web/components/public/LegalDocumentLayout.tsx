@@ -1,4 +1,5 @@
 import React from 'react';
+import { PixelSignalField } from '../pixel-signal/PixelSignalField';
 
 export interface LegalSectionItem {
   id: string;
@@ -30,8 +31,15 @@ export const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
 }) => {
   return (
     <div className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui">
-      <header className="border-b border-[#2B4266]/70 bg-[#070B16]">
-        <div className="ps-container-shell max-w-[1040px] py-10 sm:py-14">
+      <header className="relative border-b border-[#2B4266]/70 bg-[#070B16] overflow-hidden">
+        <PixelSignalField
+          variant="ambient"
+          intensity="low"
+          pixelScale="medium"
+          pinkAccent="none"
+          className="absolute inset-0 opacity-30"
+        />
+        <div className="relative z-10 ps-container-shell max-w-[1040px] py-10 sm:py-14">
           <p className="text-xs sm:text-[13px] font-medium text-[#6BB5FF] mb-2">{eyebrow}</p>
           <h1 className="text-[2rem] sm:text-[2.5rem] font-semibold text-[#F1F5FB] tracking-[-0.025em] leading-[1.1] max-w-2xl">
             {title}

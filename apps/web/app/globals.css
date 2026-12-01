@@ -683,6 +683,28 @@ button {
   animation: smn-ps-field-breathe 15s ease-in-out 5s infinite;
 }
 
+/* Shell-governed ambient breathing: enabled only in interactive non-legal modes */
+[data-living-ambient="1"] [data-ps-interactive="1"] .smn-ps-ambient-0 {
+  animation: smn-ps-field-breathe 10s ease-in-out infinite;
+}
+
+[data-living-ambient="1"] [data-ps-interactive="1"] .smn-ps-ambient-1 {
+  animation: smn-ps-field-breathe 13s ease-in-out 2.8s infinite;
+}
+
+[data-living-ambient="1"] [data-ps-interactive="1"] .smn-ps-ambient-2 {
+  animation: smn-ps-field-breathe 16s ease-in-out 5.4s infinite;
+}
+
+[data-living-mode="member-quiet"] .smn-ps-field-drift-0,
+[data-living-mode="member-quiet"] .smn-ps-field-drift-1,
+[data-living-mode="member-quiet"] .smn-ps-field-drift-2,
+[data-living-mode="member-quiet"] .smn-ps-ambient-0,
+[data-living-mode="member-quiet"] .smn-ps-ambient-1,
+[data-living-mode="member-quiet"] .smn-ps-ambient-2 {
+  animation: none !important;
+}
+
 @keyframes smn-ps-step-pulse {
   0%, 100% {
     opacity: 0.35;
@@ -710,6 +732,9 @@ button {
   .smn-ps-field-drift-0,
   .smn-ps-field-drift-1,
   .smn-ps-field-drift-2,
+  .smn-ps-ambient-0,
+  .smn-ps-ambient-1,
+  .smn-ps-ambient-2,
   .smn-ps-load-0,
   .smn-ps-load-1,
   .smn-ps-load-2,

@@ -1,0 +1,325 @@
+{
+  "viewports": [
+    {
+      "route": "/",
+      "vp": "1920x1080",
+      "vw": 1920,
+      "vh": 1080,
+      "scrollW": 1920,
+      "scrollH": 2433,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    {
+      "route": "/",
+      "vp": "1440x900",
+      "vw": 1440,
+      "vh": 900,
+      "scrollW": 1440,
+      "scrollH": 2433,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    {
+      "route": "/",
+      "vp": "1280x800",
+      "vw": 1280,
+      "vh": 800,
+      "scrollW": 1280,
+      "scrollH": 2455,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    {
+      "route": "/",
+      "vp": "430x932",
+      "vw": 430,
+      "vh": 932,
+      "scrollW": 430,
+      "scrollH": 3861,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    {
+      "route": "/",
+      "vp": "390x844",
+      "vw": 390,
+      "vh": 844,
+      "scrollW": 390,
+      "scrollH": 3976,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    {
+      "route": "/",
+      "vp": "390x540",
+      "vw": 390,
+      "vh": 540,
+      "scrollW": 390,
+      "scrollH": 3976,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    {
+      "route": "/",
+      "vp": "360x800",
+      "vw": 360,
+      "vh": 800,
+      "scrollW": 360,
+      "scrollH": 4061,
+      "horizOv": false,
+      "mode": "public-interactive",
+      "preset": "home",
+      "fieldCount": 1,
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "home",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    }
+  ],
+  "interactions": {
+    "blueHoverMetrics": {
+      "mode": "auth-interactive",
+      "presetId": "auth-login",
+      "listenersAttached": true,
+      "hostCount": 1,
+      "rafScheduled": true,
+      "frameCount": 16,
+      "activePixelCount": 34,
+      "lastFrameDurationMs": 0.2
+    },
+    "pinkHoverMetrics": {
+      "mode": "auth-interactive",
+      "presetId": "auth-login",
+      "listenersAttached": true,
+      "hostCount": 1,
+      "rafScheduled": true,
+      "frameCount": 47,
+      "activePixelCount": 34,
+      "lastFrameDurationMs": 0.3
+    },
+    "rippleActiveCount": 8,
+    "idleAfterSettle": {
+      "metrics": {
+        "mode": "auth-interactive",
+        "presetId": "auth-login",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 89,
+        "activePixelCount": 34,
+        "lastFrameDurationMs": 0.8
+      },
+      "activeRipples": 0,
+      "activeTrails": 0
+    },
+    "rippleOnInputClick": 0,
+    "homeInteractiveMetrics": {
+      "mode": "public-interactive",
+      "presetId": "home",
+      "listenersAttached": true,
+      "hostCount": 1,
+      "rafScheduled": true,
+      "frameCount": 20,
+      "activePixelCount": 1,
+      "lastFrameDurationMs": 0
+    }
+  },
+  "transitions": {
+    "route_login": {
+      "mode": "auth-interactive",
+      "preset": "auth-login",
+      "ambient": "1",
+      "ctrl": {
+        "mode": "auth-interactive",
+        "presetId": "auth-login",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    "route_eligibility": {
+      "mode": "public-interactive",
+      "preset": "editorial",
+      "ambient": "1",
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "editorial",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    "route_privacy": {
+      "mode": "public-interactive",
+      "preset": "legal",
+      "ambient": "0",
+      "ctrl": {
+        "mode": "public-interactive",
+        "presetId": "legal",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    "route_onboarding": {
+      "mode": "auth-interactive",
+      "preset": "auth-flow",
+      "ambient": "1",
+      "ctrl": {
+        "mode": "auth-interactive",
+        "presetId": "auth-flow",
+        "listenersAttached": true,
+        "hostCount": 1,
+        "rafScheduled": false,
+        "frameCount": 0,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0
+      }
+    },
+    "memberDiscoverState": {
+      "mode": "member-quiet",
+      "ambient": "0",
+      "ctrl": {
+        "mode": "member-quiet",
+        "presetId": "member-quiet",
+        "listenersAttached": false,
+        "hostCount": 0,
+        "rafScheduled": false,
+        "frameCount": 5,
+        "activePixelCount": 0,
+        "lastFrameDurationMs": 0.1
+      }
+    },
+    "memberChatsState": {
+      "mode": "member-quiet",
+      "presetId": "member-quiet",
+      "listenersAttached": false,
+      "hostCount": 0,
+      "rafScheduled": false,
+      "frameCount": 0,
+      "activePixelCount": 0,
+      "lastFrameDurationMs": 0
+    },
+    "memberProfileState": {
+      "mode": "member-quiet",
+      "presetId": "member-quiet",
+      "listenersAttached": false,
+      "hostCount": 0,
+      "rafScheduled": false,
+      "frameCount": 0,
+      "activePixelCount": 0,
+      "lastFrameDurationMs": 0
+    },
+    "postLogoutHomeState": {
+      "mode": "public-interactive",
+      "presetId": "home",
+      "listenersAttached": true,
+      "hostCount": 1,
+      "rafScheduled": true,
+      "frameCount": 9,
+      "activePixelCount": 29,
+      "lastFrameDurationMs": 0.3
+    }
+  },
+  "reducedMotion": {
+    "ambientAttr": "0",
+    "ctrl": {
+      "mode": "public-interactive",
+      "presetId": "home",
+      "listenersAttached": false,
+      "hostCount": 0,
+      "rafScheduled": false,
+      "frameCount": 0,
+      "activePixelCount": 0,
+      "lastFrameDurationMs": 0
+    }
+  }
+}

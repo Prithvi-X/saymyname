@@ -44,7 +44,6 @@ export const AuthSplitShell: React.FC<AuthSplitShellProps> = ({
             intensity="low"
             pixelScale="medium"
             pinkAccent="none"
-            motion="static"
           />
         </div>
 
@@ -89,7 +88,6 @@ export const AuthSplitShell: React.FC<AuthSplitShellProps> = ({
                 intensity="medium"
                 pixelScale="medium"
                 pinkAccent="subtle"
-                motion="static"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#070B16]/90 via-[#070B16]/25 to-transparent" />
             </div>

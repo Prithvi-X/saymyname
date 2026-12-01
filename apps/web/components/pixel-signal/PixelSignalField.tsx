@@ -30,6 +30,8 @@ export interface PixelSignalFieldProps {
   pixelScale?: PixelSignalScale;
   pinkAccent?: PixelSignalPinkAccent;
   motion?: PixelSignalMotion;
+  /** Disables runtime LivingField binding explicitly when false (member quiet / static tiles). */
+  interactive?: boolean;
   className?: string;
 }
 
@@ -51,6 +53,10 @@ const PINK_MULTIPLIER: Record<PixelSignalPinkAccent, number> = {
   subtle: 0.52,
   default: 1.0,
 };
+
+const TRAIL_POOL_SIZE = 10;
+const RIPPLE_POOL_SIZE = 2;
+const RIPPLE_RECTS_PER_RING = 8;
 
 function computeCellRenderProps(
   cell: PixelCell,
@@ -102,8 +108,13 @@ function renderPixelLayer(
   pixelScale: PixelSignalScale,
   pinkMult: number,
   motion: PixelSignalMotion,
+  rawMotionProvided: boolean,
+  layerFilter: 'main' | 'fore',
 ): React.ReactNode {
   return cells.map((cell) => {
+    const isForeground = cell.tier === 'micro' || cell.group === 'edge';
+    if ((layerFilter === 'fore') !== isForeground) return null;
+
     const computed = computeCellRenderProps(
       cell,
       variant,
@@ -114,7 +125,11 @@ function renderPixelLayer(
     if (!computed.visible) return null;
 
     const motionClass =
-      motion === 'subtle' ? `smn-ps-field-drift-${cell.driftPhase}` : undefined;
+      motion === 'subtle'
+        ? `smn-ps-field-drift-${cell.driftPhase}`
+        : !rawMotionProvided && variant !== 'member'
+          ? `smn-ps-ambient-${cell.driftPhase}`
+          : undefined;
 
     return (
       <rect
@@ -128,6 +143,10 @@ function renderPixelLayer(
         stroke={cell.outlined ? '#5CB8FF' : undefined}
         strokeOpacity={cell.outlined ? Math.min(0.24, computed.opacity * 0.35) : undefined}
         strokeWidth={cell.outlined ? 1 : undefined}
+        data-ps-cell={cell.id}
+        data-ps-base-op={computed.opacity}
+        data-ps-pink={cell.group === 'bloom' ? '1' : '0'}
+        data-ps-fore={isForeground ? '1' : '0'}
         className={motionClass}
       />
     );
@@ -135,11 +154,11 @@ function renderPixelLayer(
 }
 
 /**
- * PixelSignalField — Phase 2 Original Pixel Artwork Engine
+ * PixelSignalField — Pure Server-Component-Compatible Pixel Artwork & Living Field Canvas
  *
- * Server-Component-compatible decorative vector + atmospheric CSS field.
- * Preserves high-contrast dark negative space over right-side content regions
- * and adapts natively to mobile viewports via a dedicated mobile vector lattice.
+ * Preserves 100% deterministic SSR SVG rendering (zero hooks, zero Math.random()) while
+ * exposing lightweight SVG/layer hooks (`data-ps-interactive`, `data-ps-cell`, `data-ps-trail`,
+ * `data-ps-ripple-ring`) animated cleanly at runtime by the single global LivingFieldController.
  */
 export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
   variant: rawVariant,
@@ -147,16 +166,19 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
   pixelScale: rawScale,
   pinkAccent: rawPink,
   motion: rawMotion,
+  interactive = true,
   className = '',
 }) => {
   const variant = normalizeVariant(rawVariant);
   const intensity = normalizeIntensity(rawIntensity);
   const pixelScale = normalizeScale(rawScale);
   const pinkAccent = normalizePinkAccent(rawPink);
-  const motion = normalizeMotion(rawMotion);
+  const motion = variant === 'member' ? 'static' : normalizeMotion(rawMotion);
+  const rawMotionProvided = rawMotion !== undefined;
 
   const intensityMult = INTENSITY_MULTIPLIER[intensity];
   const pinkMult = PINK_MULTIPLIER[pinkAccent];
+  const hostInteractiveFlag = interactive && variant !== 'member' ? '1' : '0';
 
   const blueBeamAlpha = Math.min(0.46, 0.28 * intensityMult * VARIANT_MULTIPLIER[variant]);
   const cyanCrestAlpha = Math.min(0.24, 0.14 * intensityMult * VARIANT_MULTIPLIER[variant]);
@@ -169,6 +191,7 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
     <div
       aria-hidden="true"
       data-pixel-signal-field="true"
+      data-ps-interactive={hostInteractiveFlag}
       data-variant={variant}
       data-intensity={intensity}
       data-pixel-scale={pixelScale}
@@ -176,8 +199,9 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
       data-motion={motion}
       className={`pointer-events-none select-none overflow-hidden bg-[#070B16] ${className}`}
     >
-      {/* Atmospheric Lighting Layer: upper diagonal Electric Blue/Cyan beam + lower-left Rose diagonal + deep Midnight field */}
+      {/* Layer 1: Atmospheric Lighting Gradient */}
       <div
+        data-ps-bg-gradient="true"
         className="absolute inset-0"
         style={{
           backgroundImage: [
@@ -216,6 +240,7 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
 
       {/* Desktop & Tablet Composition (md and above) */}
       <svg
+        data-ps-canvas="desktop"
         viewBox="0 0 1600 1000"
         preserveAspectRatio="xMinYMid slice"
         fill="none"
@@ -231,12 +256,62 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
             pixelScale,
             pinkMult,
             motion,
+            rawMotionProvided,
+            'main',
           )}
         </g>
+        <g data-layer="desktop-foreground-lattice">
+          {renderPixelLayer(
+            DESKTOP_PIXEL_CELLS,
+            variant,
+            intensityMult,
+            pixelScale,
+            pinkMult,
+            motion,
+            rawMotionProvided,
+            'fore',
+          )}
+        </g>
+        {variant !== 'member' && (
+          <>
+            <g data-layer="living-trail-pool">
+              {Array.from({ length: TRAIL_POOL_SIZE }).map((_, idx) => (
+                <rect
+                  key={`dt-${idx}`}
+                  data-ps-trail={idx}
+                  x={0}
+                  y={0}
+                  width={idx % 2 === 0 ? 12 : 9}
+                  height={idx % 2 === 0 ? 12 : 9}
+                  fill={idx % 3 === 0 ? '#35C8F4' : '#1677F2'}
+                  fillOpacity={0}
+                />
+              ))}
+            </g>
+            <g data-layer="living-ripple-pool">
+              {Array.from({ length: RIPPLE_POOL_SIZE }).map((_, rIdx) => (
+                <g key={`dr-${rIdx}`} data-ps-ripple-ring={rIdx}>
+                  {Array.from({ length: RIPPLE_RECTS_PER_RING }).map((__, pIdx) => (
+                    <rect
+                      key={`dr-${rIdx}-${pIdx}`}
+                      x={0}
+                      y={0}
+                      width={8}
+                      height={8}
+                      fill={pIdx % 2 === 0 ? '#35C8F4' : '#6BB5FF'}
+                      fillOpacity={0}
+                    />
+                  ))}
+                </g>
+              ))}
+            </g>
+          </>
+        )}
       </svg>
 
-      {/* Dedicated Mobile Composition (below md): preserves top-left signal & form legibility */}
+      {/* Dedicated Mobile Composition (below md) */}
       <svg
+        data-ps-canvas="mobile"
         viewBox="0 0 430 880"
         preserveAspectRatio="xMidYMin slice"
         fill="none"
@@ -252,8 +327,41 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
             pixelScale,
             pinkMult,
             motion,
+            rawMotionProvided,
+            'main',
           )}
         </g>
+        <g data-layer="mobile-foreground-lattice">
+          {renderPixelLayer(
+            MOBILE_PIXEL_CELLS,
+            variant,
+            intensityMult,
+            pixelScale,
+            pinkMult,
+            motion,
+            rawMotionProvided,
+            'fore',
+          )}
+        </g>
+        {variant !== 'member' && (
+          <g data-layer="mobile-living-ripple-pool">
+            {Array.from({ length: RIPPLE_POOL_SIZE }).map((_, rIdx) => (
+              <g key={`mr-${rIdx}`} data-ps-ripple-ring={rIdx}>
+                {Array.from({ length: RIPPLE_RECTS_PER_RING }).map((__, pIdx) => (
+                  <rect
+                    key={`mr-${rIdx}-${pIdx}`}
+                    x={0}
+                    y={0}
+                    width={7}
+                    height={7}
+                    fill={pIdx % 2 === 0 ? '#35C8F4' : '#6BB5FF'}
+                    fillOpacity={0}
+                  />
+                ))}
+              </g>
+            ))}
+          </g>
+        )}
       </svg>
     </div>
   );

@@ -7,6 +7,7 @@ import BottomNav from './BottomNav';
 import PublicFooter from './PublicFooter';
 import { AuthProvider } from '../lib/auth-context';
 import { classifyShellRoute, shouldShowPublicFooter } from '../lib/shell-routes';
+import { LivingFieldProvider } from './pixel-signal/LivingFieldContext';
 
 export interface SiteChromeGuardProps {
   editorialEnabled: boolean;
@@ -37,24 +38,26 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
 
   return (
     <AuthProvider>
-      <div
-        data-shell-root={routeKind}
-        className="min-h-[100dvh] flex flex-col bg-[#070B16] text-[#F1F5FB]"
-      >
-        <Navbar editorialEnabled={editorialEnabled} />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          data-shell-route={routeKind}
-          className="app-main-content focus:outline-none"
+      <LivingFieldProvider>
+        <div
+          data-shell-root={routeKind}
+          className="min-h-[100dvh] flex flex-col bg-[#070B16] text-[#F1F5FB]"
         >
-          {children}
-        </main>
-        {showFooter && (
-          <PublicFooter supportEmail={supportEmail} editorialEnabled={editorialEnabled} />
-        )}
-        <BottomNav />
-      </div>
+          <Navbar editorialEnabled={editorialEnabled} />
+          <main
+            id="main-content"
+            tabIndex={-1}
+            data-shell-route={routeKind}
+            className="app-main-content focus:outline-none"
+          >
+            {children}
+          </main>
+          {showFooter && (
+            <PublicFooter supportEmail={supportEmail} editorialEnabled={editorialEnabled} />
+          )}
+          <BottomNav />
+        </div>
+      </LivingFieldProvider>
     </AuthProvider>
   );
 };

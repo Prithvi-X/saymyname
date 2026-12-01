@@ -79,7 +79,6 @@ export const LoginCanvas: React.FC<LoginCanvasProps> = ({ children }) => {
         intensity="medium"
         pixelScale="mixed"
         pinkAccent="default"
-        motion="static"
         className="absolute inset-0"
       />
 

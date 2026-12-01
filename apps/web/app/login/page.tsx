@@ -83,7 +83,11 @@ function LoginFormContent() {
     setLoading(true);
     try {
       const response = await api.login({ email: normalizedEmail, password });
-      const user = await hydrateSessionUser(response.account);
+      const user = await hydrateSessionUser({
+        ...(response.account || {}),
+        profile: response.profile ?? response.account?.profile ?? null,
+        lifecycleState: response.lifecycleState ?? response.account?.lifecycleState,
+      });
       if (user?.lifecycleState === 'ACTIVE_MEMBER') {
         router.push(resolveSafeReturnUrl(rawReturn, '/discover'));
       } else {
