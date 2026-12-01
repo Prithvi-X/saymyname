@@ -64,9 +64,7 @@ export const Tabs: React.FC<TabsProps> = ({
       role="tablist"
       aria-label={ariaLabel}
       data-ui-theme={theme}
-      className={`${
-        mobileWrap ? 'flex flex-wrap sm:inline-flex sm:flex-nowrap' : 'inline-flex overflow-x-auto'
-      } items-center border-b gap-1 w-full ${
+      className={`flex flex-wrap sm:inline-flex sm:flex-nowrap items-center border-b gap-1 w-full ${
         isPixelSignal ? 'border-[#2B4266]' : 'border-edge'
       } ${className}`}
     >

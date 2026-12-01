@@ -60,7 +60,7 @@ export const CandidateProfileModal: React.FC<CandidateProfileModalProps> = ({
       maxWidth="lg"
       footer={footer}
     >
-      <div data-testid={testId} className="max-h-[65vh] overflow-y-auto pr-1 flex flex-col gap-5">
+      <div data-testid={testId} className="flex flex-col gap-5">
         {refreshing && (
           <p className="text-xs text-[#8797B0]">Refreshing live profile availability...</p>
         )}
@@ -83,7 +83,7 @@ export const CandidateProfileModal: React.FC<CandidateProfileModalProps> = ({
           </div>
 
           {photos.length > 1 && (
-            <div className="flex gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266] overflow-x-auto">
+            <div className="flex flex-wrap gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266]">
               {photos.map((p, idx) => (
                 <button
                   key={p.id}

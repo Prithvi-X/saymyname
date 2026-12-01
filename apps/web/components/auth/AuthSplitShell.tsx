@@ -64,7 +64,7 @@ export const AuthSplitShell: React.FC<AuthSplitShellProps> = ({
 
   return (
     <div className="relative flex-1 min-h-full bg-[#070B16] overflow-x-clip">
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-14">
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-10">
         {/* Compact Mobile Identity Strip (< lg): keeps Sign In controls cleanly above the fold */}
         <div className="lg:hidden mb-5 flex items-center gap-3 px-1">
           <div className="shrink-0 w-10 h-10 rounded-[10px] bg-[#0A1430] border border-[#2B4266] flex items-center justify-center">
@@ -82,7 +82,7 @@ export const AuthSplitShell: React.FC<AuthSplitShellProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
           {/* Desktop Pixel Signal Brand Canvas (>= lg) */}
-          <aside className="hidden lg:flex lg:col-span-6 relative rounded-[12px] bg-[#0A1430] border border-[#2B4266] overflow-hidden p-10 flex-col justify-between min-h-[520px]">
+          <aside className="hidden lg:flex lg:col-span-6 relative rounded-[12px] bg-[#0A1430] border border-[#2B4266] overflow-hidden p-10 flex-col justify-between lg:min-h-[440px]">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">
               <PixelSignalField
                 variant="auth"

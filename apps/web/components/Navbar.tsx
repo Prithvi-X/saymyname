@@ -405,7 +405,7 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         <nav
           id="mobile-public-drawer"
           aria-label="Mobile Public Navigation"
-          className="md:hidden border-t border-[#2B4266] bg-[#070B16] px-4 py-4 flex flex-col gap-2 max-h-[calc(100dvh-64px)] overflow-y-auto"
+          className="md:hidden border-t border-[#2B4266] bg-[#070B16] px-4 py-4 flex flex-col gap-2 max-h-[calc(100dvh-65px)] overflow-y-auto"
         >
           {publicNavItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);

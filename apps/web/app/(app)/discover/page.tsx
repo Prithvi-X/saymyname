@@ -486,7 +486,7 @@ export default function DiscoverPage() {
     !isLoading && !loadError && viewerState === 'ready' && Boolean(currentCandidate);
 
   return (
-    <div className="relative min-h-[calc(100vh-68px)] bg-[#070B16] text-[#F1F5FB] overflow-x-clip font-ui">
+    <div className="relative flex-1 bg-[#070B16] text-[#F1F5FB] overflow-x-clip font-ui">
       {/* Subtle Pixel Signal Header Backdrop (Fades cleanly before profile copy) */}
       <div
         aria-hidden="true"
@@ -504,7 +504,7 @@ export default function DiscoverPage() {
 
       <div
         className={`relative z-10 ps-container-shell max-w-[980px] pt-5 sm:pt-7 ${
-          showMobileStickyDock ? 'pb-40 md:pb-12' : 'pb-28 md:pb-12'
+          showMobileStickyDock ? 'pb-40 md:pb-12' : 'pb-24 md:pb-12'
         } flex flex-col gap-4 sm:gap-5`}
       >
         {/* Clean Minimal Header + Filters Toggle */}

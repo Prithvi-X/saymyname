@@ -609,7 +609,7 @@ export default function LikesPage() {
         : null;
 
   return (
-    <div className="relative min-h-[calc(100vh-68px)] bg-[#070B16] text-[#F1F5FB] overflow-x-clip font-ui">
+    <div className="relative flex-1 bg-[#070B16] text-[#F1F5FB] overflow-x-clip font-ui">
       {/* Restrained Pixel Signal Ambient Backdrop Over Header Only */}
       <div
         aria-hidden="true"
@@ -625,7 +625,7 @@ export default function LikesPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#070B16]/50 to-[#070B16]" />
       </div>
 
-      <div className="relative z-10 ps-container-shell max-w-[920px] pt-5 pb-28 sm:pt-7 md:pb-12 flex flex-col gap-5">
+      <div className="relative z-10 ps-container-shell max-w-[920px] pt-5 pb-24 sm:pt-7 md:pb-12 flex flex-col gap-5">
         <PageHeader
           theme="pixel-signal"
           contextLabel="Private mutual consent"

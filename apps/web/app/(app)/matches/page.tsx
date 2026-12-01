@@ -347,7 +347,7 @@ export default function MatchesPage() {
       <div className="flex flex-col gap-5">
         {/* Photo Stage (Zero pixel distraction behind photos) */}
         <div className="rounded-[10px] border border-[#2B4266] bg-[#070B16] overflow-hidden">
-          <div className={`relative ${inModal ? 'aspect-[4/3.6] max-h-[340px]' : 'aspect-[4/3.2] max-h-[360px]'} bg-[#070B16] overflow-hidden`}>
+          <div className={`relative w-full ${inModal ? 'aspect-[4/3.6] max-h-[340px]' : 'aspect-[4/3.2] max-h-[360px]'} bg-[#070B16] overflow-hidden`}>
             {activePhoto?.photoUrl && !photoBroken ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -369,7 +369,7 @@ export default function MatchesPage() {
           </div>
 
           {photos.length > 1 && (
-            <div className="flex items-center gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266] overflow-x-auto">
+            <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266]">
               {photos.map((ph, idx) => (
                 <button
                   key={ph.id}
@@ -565,7 +565,7 @@ export default function MatchesPage() {
   return (
     <div
       data-ui-theme="pixel-signal"
-      className="flex-1 min-h-[calc(100vh-68px)] bg-[#070B16] text-[#F1F5FB] font-ui"
+      className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui"
     >
       <div className="ps-container-shell pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-6">
         <PageHeader
@@ -930,10 +930,7 @@ export default function MatchesPage() {
           description={formatProgrammeLabel(mobileDetailMatch.candidate.programmeFamily)}
           maxWidth="lg"
         >
-          <div
-            data-testid="match-profile-modal"
-            className="max-h-[70vh] overflow-y-auto pr-1"
-          >
+          <div data-testid="match-profile-modal">
             {renderWorkbenchProfile(
               mobileDetailMatch,
               mobilePhotoIndex,
@@ -1072,7 +1069,7 @@ export default function MatchesPage() {
               <label className="text-xs font-mono uppercase tracking-wider text-[#8797B0]">
                 Report category
               </label>
-              <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 gap-2">
                 {REPORT_CATEGORY_OPTIONS.map((opt) => (
                   <label
                     key={opt.value}

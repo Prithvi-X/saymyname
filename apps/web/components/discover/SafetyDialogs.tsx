@@ -129,7 +129,7 @@ export const ReportCandidateDialog: React.FC<ReportCandidateDialogProps> = ({
     <form
       onSubmit={onSubmit}
       data-testid="report-modal"
-      className="flex flex-col gap-3.5 max-h-[70vh] overflow-y-auto pr-1"
+      className="flex flex-col gap-3.5"
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="text-xs font-medium text-[#B6C3D6] mb-1">

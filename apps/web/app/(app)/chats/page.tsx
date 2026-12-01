@@ -1762,7 +1762,7 @@ function ChatsContent() {
         data-ui-theme="pixel-signal"
         className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui ps-container-shell pt-4 pb-24 sm:pt-6 md:pb-8"
       >
-        <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[580px]">
+        <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[320px] md:min-h-[440px]">
           <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#2B4266] p-5 flex flex-col gap-3">
             <Skeleton theme="pixel-signal" width="45%" height="20px" />
             <Skeleton theme="pixel-signal" width="100%" height="64px" rounded="control" />
@@ -1785,7 +1785,7 @@ function ChatsContent() {
       data-ui-theme="pixel-signal"
       className={
         isViewportLocked
-          ? 'bg-[#070B16] text-[#F1F5FB] font-ui md:ps-container-shell pt-0 md:py-4 pb-[calc(62px+env(safe-area-inset-bottom,0px))] md:pb-4 h-[calc(100dvh-64px)] md:h-[calc(100dvh-68px)] overflow-hidden flex flex-col gap-2.5'
+          ? 'bg-[#070B16] text-[#F1F5FB] font-ui md:ps-container-shell pt-0 md:py-4 pb-[calc(62px+env(safe-area-inset-bottom,0px))] md:pb-4 h-[calc(100dvh-65px)] md:h-[calc(100dvh-69px)] overflow-hidden flex flex-col gap-2.5'
           : 'flex-1 bg-[#070B16] text-[#F1F5FB] font-ui ps-container-shell pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-4'
       }
     >

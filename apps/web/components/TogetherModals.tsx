@@ -768,7 +768,7 @@ export function TogetherVirtualDateModal({
           </div>
         </form>
 
-        <div className="flex flex-col gap-2.5 max-h-[260px] overflow-y-auto">
+        <div className="flex flex-col gap-2.5">
           <div className="text-[11px] uppercase tracking-[0.12em] font-mono text-[#8797B0] font-semibold">
             Scheduled &amp; Pending Proposals
           </div>
@@ -1115,7 +1115,7 @@ export function TogetherRelationshipModal({
 
             {activeSection === 'milestones' ? (
               <div className="flex flex-col gap-3">
-                <div className="max-h-[180px] overflow-y-auto space-y-2">
+                <div className="space-y-2">
                   {milestones.map((m) => (
                     <div key={m.id} className="p-3 rounded-[8px] bg-[#070B16] border border-[#2B4266] text-xs">
                       <div className="flex items-center justify-between gap-2">
@@ -1150,7 +1150,7 @@ export function TogetherRelationshipModal({
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <div className="max-h-[180px] overflow-y-auto space-y-2">
+                <div className="space-y-2">
                   {journals.length === 0 ? (
                     <p className="text-xs text-[#B6C3D6]">No shared journal reflections yet.</p>
                   ) : (
