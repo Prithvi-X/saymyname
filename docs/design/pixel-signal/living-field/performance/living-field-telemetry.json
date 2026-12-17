@@ -162,9 +162,9 @@
       "listenersAttached": true,
       "hostCount": 1,
       "rafScheduled": true,
-      "frameCount": 16,
+      "frameCount": 13,
       "activePixelCount": 34,
-      "lastFrameDurationMs": 0.2
+      "lastFrameDurationMs": 0.9
     },
     "pinkHoverMetrics": {
       "mode": "auth-interactive",
@@ -172,21 +172,21 @@
       "listenersAttached": true,
       "hostCount": 1,
       "rafScheduled": true,
-      "frameCount": 47,
+      "frameCount": 35,
       "activePixelCount": 34,
-      "lastFrameDurationMs": 0.3
+      "lastFrameDurationMs": 0.5
     },
-    "rippleActiveCount": 8,
+    "rippleActiveCount": 12,
     "idleAfterSettle": {
       "metrics": {
         "mode": "auth-interactive",
         "presetId": "auth-login",
         "listenersAttached": true,
         "hostCount": 1,
-        "rafScheduled": false,
-        "frameCount": 89,
+        "rafScheduled": true,
+        "frameCount": 63,
         "activePixelCount": 34,
-        "lastFrameDurationMs": 0.8
+        "lastFrameDurationMs": 1.5
       },
       "activeRipples": 0,
       "activeTrails": 0
@@ -198,9 +198,9 @@
       "listenersAttached": true,
       "hostCount": 1,
       "rafScheduled": true,
-      "frameCount": 20,
+      "frameCount": 18,
       "activePixelCount": 1,
-      "lastFrameDurationMs": 0
+      "lastFrameDurationMs": 0.3
     }
   },
   "transitions": {
@@ -273,7 +273,7 @@
         "listenersAttached": false,
         "hostCount": 0,
         "rafScheduled": false,
-        "frameCount": 5,
+        "frameCount": 12,
         "activePixelCount": 0,
         "lastFrameDurationMs": 0.1
       }
@@ -304,9 +304,9 @@
       "listenersAttached": true,
       "hostCount": 1,
       "rafScheduled": true,
-      "frameCount": 9,
-      "activePixelCount": 29,
-      "lastFrameDurationMs": 0.3
+      "frameCount": 8,
+      "activePixelCount": 34,
+      "lastFrameDurationMs": 3.6
     }
   },
   "reducedMotion": {

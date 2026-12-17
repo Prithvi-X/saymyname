@@ -8,8 +8,9 @@ export interface LoginCanvasProps {
 
 /**
  * Pixel Signal Corner Staircase Accent (exclusive to primary /login sign-in frame).
- * Masks the underlying rounded border curve behind an opaque stroke and draws an
- * even 4px-grid cyan/cobalt pixel staircase at top-left and bottom-right corners.
+ * Renders an even 4px-grid cyan/cobalt pixel staircase at top-left and bottom-right
+ * corners with a fully transparent backdrop so the ambient PixelSignalField shows
+ * cleanly outside the stepped cutout.
  */
 function SteppedPixelCorner({ position }: { position: 'top-left' | 'bottom-right' }) {
   const isTopLeft = position === 'top-left';
@@ -22,19 +23,9 @@ function SteppedPixelCorner({ position }: { position: 'top-left' | 'bottom-right
       viewBox="0 0 32 32"
       fill="none"
       className={`pointer-events-none select-none absolute z-20 ${
-        isTopLeft ? '-top-[2px] -left-[2px]' : '-bottom-[2px] -right-[2px] rotate-180'
+        isTopLeft ? 'top-0 left-0' : 'bottom-0 right-0 rotate-180'
       }`}
     >
-      {/* Mask underlying 16px rounded border curve cleanly so no arc peeks outside steps */}
-      <path
-        d="M 2 28 V 18 A 16 16 0 0 1 18 2 H 28"
-        stroke="#060A15"
-        strokeWidth="6"
-        strokeLinecap="square"
-      />
-      {/* Outer/inner clean corner fills preventing background bleed behind grid */}
-      <path d="M 0 0 H 18 C 8 0 0 8 0 18 Z" fill="#060A15" />
-
       {/* Symmetrical 4px orthographic stepped pixel staircase */}
       <rect x="24" y="0" width="4" height="4" fill="#2C6EC4" />
       <rect x="20" y="0" width="4" height="4" fill="#1677F2" />
@@ -57,6 +48,9 @@ function SteppedPixelCorner({ position }: { position: 'top-left' | 'bottom-right
     </svg>
   );
 }
+
+const LOGIN_PANEL_CLIP_PATH =
+  'polygon(0 28px, 2px 24px, 2px 18px, 6px 14px, 10px 10px, 14px 6px, 18px 2px, 24px 2px, 28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 2px) calc(100% - 24px), calc(100% - 2px) calc(100% - 18px), calc(100% - 6px) calc(100% - 14px), calc(100% - 10px) calc(100% - 10px), calc(100% - 14px) calc(100% - 6px), calc(100% - 18px) calc(100% - 2px), calc(100% - 24px) calc(100% - 2px), calc(100% - 28px) 100%, 0 100%)';
 
 /**
  * LoginCanvas — Scoped full-bleed Pixel Signal composition exclusively for /login.
@@ -89,7 +83,7 @@ export const LoginCanvas: React.FC<LoginCanvasProps> = ({ children }) => {
       />
 
       {/* Main Two-Column Composition */}
-      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12 xl:px-16 py-6 sm:py-10 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-8 items-center">
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12 xl:px-16 py-4 sm:py-5 lg:py-2 xl:py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-8 items-center">
         {/* Left Unboxed Visual Brand Composition */}
         <section
           aria-label="SayMyName brand introduction"
@@ -126,8 +120,52 @@ export const LoginCanvas: React.FC<LoginCanvasProps> = ({ children }) => {
         <div className="lg:col-span-6 w-full flex justify-center lg:justify-end">
           <div
             data-testid="login-form-panel"
-            className="relative w-full max-w-[540px] lg:max-w-[580px] rounded-[16px] bg-[#070E20]/[0.92] border border-[#2C6EC4]/65 p-6 sm:p-10 lg:p-11 shadow-[0_0_48px_rgba(22,119,242,0.12),inset_0_1px_0_rgba(107,181,255,0.18)]"
+            className="relative w-full max-w-[540px] lg:max-w-[560px] p-5 sm:p-6 lg:p-6 xl:p-7 drop-shadow-[0_0_24px_rgba(22,119,242,0.12)]"
           >
+            {/* Stepped-cutout translucent card background (zero opaque corner patches) */}
+            <div
+              aria-hidden="true"
+              style={{
+                clipPath: LOGIN_PANEL_CLIP_PATH,
+                boxShadow: 'inset 0 1px 0 rgba(107, 181, 255, 0.18)',
+              }}
+              className="pointer-events-none absolute inset-0 rounded-tr-[16px] rounded-bl-[16px] bg-[#070E20]/[0.92]"
+            />
+
+            {/* Frame perimeter that stops flush at top-left & bottom-right pixel staircases */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <span className="absolute top-0 left-[28px] right-[16px] h-px bg-[#2C6EC4]/65" />
+              <span className="absolute right-0 top-[16px] bottom-[28px] w-px bg-[#2C6EC4]/65" />
+              <span className="absolute bottom-0 left-[16px] right-[28px] h-px bg-[#2C6EC4]/65" />
+              <span className="absolute left-0 top-[28px] bottom-[16px] w-px bg-[#2C6EC4]/65" />
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="absolute top-0 right-0"
+              >
+                <path
+                  d="M 0 0.5 A 15.5 15.5 0 0 1 15.5 16"
+                  stroke="rgba(44, 110, 196, 0.65)"
+                  strokeWidth="1"
+                />
+              </svg>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="absolute bottom-0 left-0"
+              >
+                <path
+                  d="M 0.5 0 A 15.5 15.5 0 0 0 16 15.5"
+                  stroke="rgba(44, 110, 196, 0.65)"
+                  strokeWidth="1"
+                />
+              </svg>
+            </div>
+
             <SteppedPixelCorner position="top-left" />
             <SteppedPixelCorner position="bottom-right" />
             <div className="relative z-10">{children}</div>
