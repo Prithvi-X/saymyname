@@ -5,6 +5,8 @@ import {
   verifyOriginAndCsrf,
   setAuthCookies,
   clearAuthCookies,
+  buildBffForwardHeaders,
+  copyRateLimitResponseHeaders,
 } from '../../../../lib/server-bff';
 
 export async function POST(request: NextRequest) {
@@ -21,21 +23,28 @@ export async function POST(request: NextRequest) {
   try {
     const res = await fetch(`${getBackendBaseUrl()}/identity/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildBffForwardHeaders(request, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 429 || res.status === 503) {
+      const transientRes = NextResponse.json(data, { status: res.status });
+      copyRateLimitResponseHeaders(res.headers, transientRes.headers);
+      return transientRes;
+    }
     if (!res.ok || !data.accessToken) {
       const response = NextResponse.json(
         { message: data.message || 'Session refresh failed.' },
         { status: res.status === 403 ? 403 : 401 },
       );
+      copyRateLimitResponseHeaders(res.headers, response.headers);
       clearAuthCookies(request, response);
       return response;
     }
 
     const response = NextResponse.json({ ok: true, expiresIn: data.expiresIn || 900 }, { status: 200 });
+    copyRateLimitResponseHeaders(res.headers, response.headers);
     setAuthCookies(request, response, data.accessToken, data.refreshToken);
     return response;
   } catch {

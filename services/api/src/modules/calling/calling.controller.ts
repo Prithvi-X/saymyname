@@ -10,6 +10,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import { EligibilityGuard } from '../identity/guards/eligibility.guard';
+import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
 import { CallingService } from './calling.service';
 import {
   CallInviteDto,
@@ -25,18 +26,21 @@ export class CallingController {
   constructor(private readonly callingService: CallingService) {}
 
   @Post('invite')
+  @RateLimitPolicy('calling_invite')
   @ApiOperation({ summary: 'Initiate 1:1 LiveKit audio-only call invitation' })
   async inviteCall(@Request() req: any, @Body() dto: CallInviteDto) {
     return this.callingService.inviteCall(req.user?.sub ?? req.user?.id, dto);
   }
 
   @Post('call-sessions/invite')
+  @RateLimitPolicy('calling_invite')
   @ApiOperation({ summary: 'Initiate 1:1 LiveKit audio-only call invitation (alias)' })
   async inviteCallAlias(@Request() req: any, @Body() dto: CallInviteDto) {
     return this.callingService.inviteCall(req.user?.sub ?? req.user?.id, dto);
   }
 
   @Get('conversations/:conversationId/active')
+  @RateLimitPolicy('calling_read')
   @ApiOperation({ summary: 'Get active or ringing call session for a conversation' })
   async getActiveCall(
     @Request() req: any,
@@ -49,6 +53,7 @@ export class CallingController {
   }
 
   @Post(':callId/respond')
+  @RateLimitPolicy('calling_respond')
   @ApiOperation({ summary: 'Respond to call invitation (accept, decline, busy, cancel)' })
   async respondToCall(
     @Request() req: any,
@@ -59,12 +64,14 @@ export class CallingController {
   }
 
   @Post(':callId/token')
+  @RateLimitPolicy('calling_token')
   @ApiOperation({ summary: 'Issue fresh short-lived audio-only LiveKit token for accepted/active call' })
   async issueJoinToken(@Request() req: any, @Param('callId') callId: string) {
     return this.callingService.issueJoinToken(req.user?.sub ?? req.user?.id, callId);
   }
 
   @Post(':callId/state')
+  @RateLimitPolicy('calling_respond')
   @ApiOperation({ summary: 'Update non-terminal call connection state (ringing, connecting, active, reconnecting)' })
   async updateCallState(
     @Request() req: any,
@@ -75,12 +82,14 @@ export class CallingController {
   }
 
   @Post(':callId/end')
+  @RateLimitPolicy('calling_respond')
   @ApiOperation({ summary: 'Hang up and terminate active or ringing call' })
   async endCall(@Request() req: any, @Param('callId') callId: string) {
     return this.callingService.endCall(req.user?.sub ?? req.user?.id, callId);
   }
 
   @Get(':callId')
+  @RateLimitPolicy('calling_read')
   @ApiOperation({ summary: 'Get call session details' })
   async getCallSession(@Request() req: any, @Param('callId') callId: string) {
     return this.callingService.getCallSession(req.user?.sub ?? req.user?.id, callId);

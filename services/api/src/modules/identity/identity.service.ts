@@ -8,6 +8,7 @@ import {
   MatchAuthorizationService,
 } from '../safety/match-authorization.service';
 import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
+import { RateLimitingService } from '../rate-limiting/rate-limiting.service';
 import {
   RegisterDto,
   LoginDto,
@@ -42,6 +43,7 @@ export class IdentityService {
     private readonly verificationService: VerificationService,
     @Optional() matchAuthService?: MatchAuthorizationService,
     @Optional() private readonly realtimeBus?: RealtimeEventBusService,
+    @Optional() private readonly rateLimitingService?: RateLimitingService,
   ) {
     this.matchAuth = matchAuthService ?? new MatchAuthorizationService(this.prisma);
   }
@@ -457,8 +459,12 @@ export class IdentityService {
   /**
    * 2b. Password Login (D-P2-02: Password login + Email OTP verification only; no passwordless OTP login)
    */
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, clientIp: string = '0.0.0.0') {
     const email = normalizeInstitutionalEmail(dto.email);
+    if (this.rateLimitingService) {
+      await this.rateLimitingService.acquireLoginAttemptSlots(clientIp, email);
+    }
+
     let account: any;
     try {
       account = await this.prisma.account.findUnique({
@@ -486,10 +492,25 @@ export class IdentityService {
     }
 
     if (!account.emailVerifiedAt || account.accountStatus === 'registered') {
+      if (this.rateLimitingService) {
+        await this.rateLimitingService.releaseLoginAttemptSlotsOnValidPassword(
+          clientIp,
+          email,
+          false,
+        );
+      }
       throw new ForbiddenException({
         message: 'Verify your institutional email with your OTP code before signing in.',
         code: 'EMAIL_NOT_VERIFIED',
       });
+    }
+
+    if (this.rateLimitingService) {
+      await this.rateLimitingService.releaseLoginAttemptSlotsOnValidPassword(
+        clientIp,
+        email,
+        true,
+      );
     }
 
     const isDiscoveryEligible =
@@ -652,6 +673,10 @@ export class IdentityService {
         },
       });
     });
+
+    if (this.rateLimitingService && record.account?.email) {
+      await this.rateLimitingService.clearEmailLoginLock(record.account.email);
+    }
 
     return {
       message:

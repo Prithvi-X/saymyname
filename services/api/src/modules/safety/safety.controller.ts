@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagg
 import { SafetyService } from './safety.service';
 import { BlockUserDto, ReportUserDto } from './dto/safety.dto';
 import { JwtAuthGuard, AuthenticatedRequest } from '../identity/guards/jwt-auth.guard';
+import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
 
 @ApiTags('Trust, Safety, Blocking & Reporting')
 @Controller('safety')
@@ -12,6 +13,7 @@ export class SafetyController {
   constructor(private readonly safetyService: SafetyService) {}
 
   @Post('block')
+  @RateLimitPolicy('safety_block')
   @ApiOperation({ summary: 'Instant bi-directional user block (unmatches and hides profiles)' })
   @ApiResponse({ status: 200, description: 'User blocked' })
   blockUser(@Req() req: AuthenticatedRequest, @Body() dto: BlockUserDto) {
@@ -19,6 +21,7 @@ export class SafetyController {
   }
 
   @Post('report')
+  @RateLimitPolicy('safety_report')
   @ApiOperation({ summary: 'Report a profile or chat violation to Trust & Safety team' })
   @ApiResponse({ status: 200, description: 'Report registered for moderation investigation' })
   reportUser(
