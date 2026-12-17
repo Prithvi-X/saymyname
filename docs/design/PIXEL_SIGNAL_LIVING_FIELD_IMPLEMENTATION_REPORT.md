@@ -8,7 +8,8 @@
 ## 1. Summary of Implementation
 
 - Implemented the unified **PIXEL SIGNAL: LIVING FIELD** system across all public (`/` editorial/support/legal) and unauthenticated auth routes (`/login`, `/onboarding`, `/forgot-password`, `/reset-password`) while preserving calm, non-interactive **Member Quiet** workspaces (`/discover`, `/likes`, `/matches`, `/chats`, `/profile`) and isolated error/not-found/dev boundaries.
-- Preserved the restored full-bleed `/login` art direction verbatim at rest while activating smooth proximity illumination, bounded `2–4px` displacement, a 10-slot short cursor trail, safe square-pixel background ripples, 3-layer subtle parallax, and CSS-only ambient drift on eligible routes.
+- Preserved the restored full-bleed `/login` art direction verbatim at rest while activating smooth proximity illumination, crisp cyan/rose border & tint highlighting, cursor spotlight halo in open negative space, bounded `2–4px` displacement, a `12`-slot orthographic cursor trail, `12`-square background ripples, 3-layer subtle parallax, and CSS-only ambient drift on eligible routes.
+- Updated capability detection in [apps/web/components/pixel-signal/LivingFieldContext.tsx](file:///i:/saymyname/apps/web/components/pixel-signal/LivingFieldContext.tsx) to evaluate `(any-pointer: fine)` alongside `(pointer: fine)` so Windows touch-capable laptops with a mouse/trackpad receive full pointer interactivity.
 - Fixed a frontend login hydration issue uncovered during live transition testing in [apps/web/app/login/page.tsx](file:///i:/saymyname/apps/web/app/login/page.tsx): forwarded top-level `response.lifecycleState` and `response.profile` into `hydrateSessionUser(...)` so active verified members redirect straight to `/discover` without temporarily bouncing through `/onboarding`.
 
 ---

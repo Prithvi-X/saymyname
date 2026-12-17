@@ -54,9 +54,9 @@ const PINK_MULTIPLIER: Record<PixelSignalPinkAccent, number> = {
   default: 1.0,
 };
 
-const TRAIL_POOL_SIZE = 10;
+const TRAIL_POOL_SIZE = 12;
 const RIPPLE_POOL_SIZE = 2;
-const RIPPLE_RECTS_PER_RING = 8;
+const RIPPLE_RECTS_PER_RING = 12;
 
 function computeCellRenderProps(
   cell: PixelCell,
@@ -145,6 +145,8 @@ function renderPixelLayer(
         strokeWidth={cell.outlined ? 1 : undefined}
         data-ps-cell={cell.id}
         data-ps-base-op={computed.opacity}
+        data-ps-base-fill={PIXEL_TONE_HEX[cell.tone]}
+        data-ps-base-stroke={cell.outlined ? Math.min(0.24, computed.opacity * 0.35) : 0}
         data-ps-pink={cell.group === 'bloom' ? '1' : '0'}
         data-ps-fore={isForeground ? '1' : '0'}
         className={motionClass}
@@ -248,6 +250,25 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
         className="hidden md:block absolute inset-0 w-full h-full"
         focusable="false"
       >
+        {variant !== 'member' && (
+          <defs>
+            <radialGradient id="ps-lf-glow-d" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#35C8F4" stopOpacity="0.28" />
+              <stop offset="45%" stopColor="#1677F2" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#1677F2" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+        )}
+        {variant !== 'member' && (
+          <circle
+            data-ps-cursor-glow="true"
+            cx={0}
+            cy={0}
+            r={210}
+            fill="url(#ps-lf-glow-d)"
+            opacity={0}
+          />
+        )}
         <g data-layer="desktop-pixel-lattice">
           {renderPixelLayer(
             DESKTOP_PIXEL_CELLS,
@@ -281,8 +302,8 @@ export const PixelSignalField: React.FC<PixelSignalFieldProps> = ({
                   data-ps-trail={idx}
                   x={0}
                   y={0}
-                  width={idx % 2 === 0 ? 12 : 9}
-                  height={idx % 2 === 0 ? 12 : 9}
+                  width={idx % 2 === 0 ? 18 : 14}
+                  height={idx % 2 === 0 ? 18 : 14}
                   fill={idx % 3 === 0 ? '#35C8F4' : '#1677F2'}
                   fillOpacity={0}
                 />

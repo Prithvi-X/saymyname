@@ -35,7 +35,10 @@ function detectCapabilities(): DeviceCapabilityState {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return { finePointer: false, reducedMotion: false, lowPower: false };
   }
-  const finePointer = window.matchMedia('(pointer: fine)').matches;
+  // Support Windows touchscreen laptops & hybrid devices where primary pointer may report coarse while a mouse/trackpad is present
+  const finePointer =
+    window.matchMedia('(any-pointer: fine)').matches ||
+    window.matchMedia('(pointer: fine)').matches;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cores =
     typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
@@ -64,6 +67,7 @@ function collectHostFromContainer(
   if (!svgEl) return null;
 
   const bgGradientEl = containerEl.querySelector<HTMLElement>('[data-ps-bg-gradient="true"]');
+  const cursorGlowEl = svgEl.querySelector<SVGCircleElement>('circle[data-ps-cursor-glow]');
   const mainLayerEl = svgEl.querySelector<SVGGElement>(
     mode === 'desktop' ? 'g[data-layer="desktop-pixel-lattice"]' : 'g[data-layer="mobile-pixel-lattice"]',
   );
@@ -79,9 +83,11 @@ function collectHostFromContainer(
     const y = Number.parseFloat(el.getAttribute('y') || '0');
     const size = Number.parseFloat(el.getAttribute('width') || '20');
     const baseOpacity = Number.parseFloat(el.getAttribute('data-ps-base-op') || '0.4');
+    const baseFill = el.getAttribute('data-ps-base-fill') || el.getAttribute('fill') || '#1677F2';
+    const baseStrokeOpacity = Number.parseFloat(el.getAttribute('data-ps-base-stroke') || '0');
     const isPink = el.getAttribute('data-ps-pink') === '1';
     const isForeground = el.getAttribute('data-ps-fore') === '1';
-    pixels.push({ el, x, y, size, baseOpacity, isPink, isForeground });
+    pixels.push({ el, x, y, size, baseOpacity, baseFill, baseStrokeOpacity, isPink, isForeground });
   });
 
   const trailPool: TrailNodeRecord[] = [];
@@ -111,6 +117,7 @@ function collectHostFromContainer(
     viewBoxW: mode === 'desktop' ? 1600 : 430,
     viewBoxH: mode === 'desktop' ? 1000 : 880,
     bgGradientEl,
+    cursorGlowEl,
     mainLayerEl,
     foreLayerEl,
     pixels,
@@ -153,13 +160,16 @@ export const LivingFieldProvider: React.FC<LivingFieldProviderProps> = ({
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
 
     const pointerMq = window.matchMedia('(pointer: fine)');
+    const anyPointerMq = window.matchMedia('(any-pointer: fine)');
     const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = () => setCapabilities(detectCapabilities());
 
     pointerMq.addEventListener('change', onChange);
+    anyPointerMq.addEventListener('change', onChange);
     motionMq.addEventListener('change', onChange);
     return () => {
       pointerMq.removeEventListener('change', onChange);
+      anyPointerMq.removeEventListener('change', onChange);
       motionMq.removeEventListener('change', onChange);
     };
   }, []);
