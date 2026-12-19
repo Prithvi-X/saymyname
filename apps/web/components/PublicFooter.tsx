@@ -4,7 +4,15 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { shouldShowPublicFooter } from '../lib/shell-routes';
+import type { LivingFieldUserPref } from '../lib/living-field-config';
 import { Logo } from './brand/Logo';
+import { useLivingField } from './pixel-signal/LivingFieldContext';
+
+const EFFECT_PREF_OPTIONS: ReadonlyArray<{ id: LivingFieldUserPref; label: string }> = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'full', label: 'Full' },
+  { id: 'quiet', label: 'Quiet' },
+];
 
 export interface PublicFooterProps {
   supportEmail?: string | null;
@@ -24,6 +32,7 @@ export default function PublicFooter({
   editorialEnabled = false,
 }: PublicFooterProps) {
   const pathname = usePathname() || '/';
+  const livingField = useLivingField();
 
   if (!shouldShowPublicFooter(pathname)) {
     return null;
@@ -138,9 +147,39 @@ export default function PublicFooter({
       </div>
 
       <div className="border-t border-[#2B4266]/80">
-        <div className="container-app py-4 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-2 text-xs text-[#8797B0] leading-relaxed">
+        <div className="container-app py-4 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 text-xs text-[#8797B0] leading-relaxed">
           <span>&copy; {new Date().getFullYear()} SayMyName.in — Phase 1 Non-Campus BS Cohort</span>
-          <span>18+ &amp; IITM BS verified community · Independent platform</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span>18+ &amp; IITM BS verified community · Independent platform</span>
+            {livingField && (
+              <div
+                role="group"
+                aria-label="Visual effects preference"
+                data-testid="effects-pref-toggle"
+                className="inline-flex items-center rounded-[6px] border border-[#2B4266] bg-[#0B1222] p-0.5 gap-0.5"
+              >
+                <span className="px-2 text-[12px] text-[#8797B0] select-none">Effects</span>
+                {EFFECT_PREF_OPTIONS.map((opt) => {
+                  const active = livingField.userPref === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => livingField.setUserPref(opt.id)}
+                      className={`px-2 py-1 rounded-[4px] text-[12px] font-medium transition-colors ps-focus-ring ${
+                        active
+                          ? 'bg-[#1677F2]/25 text-[#F1F5FB] border border-[#35C8F4]/50'
+                          : 'text-[#B6C3D6] hover:text-[#F1F5FB] border border-transparent'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </footer>

@@ -4,11 +4,15 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { usePathname } from 'next/navigation';
 import {
   applyCapabilityOverrides,
+  LIVING_FIELD_PREF_STORAGE_KEY,
   LIVING_FIELD_PRESETS,
+  parseLivingFieldUserPref,
   resolveLivingFieldPreset,
   type DeviceCapabilityState,
   type LivingFieldPreset,
+  type LivingFieldUserPref,
 } from '../../lib/living-field-config';
+import { PixelCursorReticle } from './PixelCursorReticle';
 import {
   LivingFieldController,
   type LivingFieldHost,
@@ -22,6 +26,8 @@ import { useAuth } from '../../lib/auth-context';
 export interface LivingFieldContextValue {
   preset: LivingFieldPreset;
   capabilities: DeviceCapabilityState;
+  userPref: LivingFieldUserPref;
+  setUserPref: (pref: LivingFieldUserPref) => void;
   getMetrics: () => LivingFieldMetrics | null;
 }
 
@@ -154,6 +160,27 @@ export const LivingFieldProvider: React.FC<LivingFieldProviderProps> = ({
     reducedMotion: false,
     lowPower: false,
   });
+  const [userPref, setUserPrefState] = useState<LivingFieldUserPref>('auto');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LIVING_FIELD_PREF_STORAGE_KEY);
+      if (saved) {
+        setUserPrefState(parseLivingFieldUserPref(saved));
+      }
+    } catch {
+      // Ignore storage access errors in private/restricted browsers
+    }
+  }, []);
+
+  const setUserPref = React.useCallback((nextPref: LivingFieldUserPref) => {
+    setUserPrefState(nextPref);
+    try {
+      window.localStorage.setItem(LIVING_FIELD_PREF_STORAGE_KEY, nextPref);
+    } catch {
+      // Ignore storage access errors in private/restricted browsers
+    }
+  }, []);
 
   useEffect(() => {
     setCapabilities(detectCapabilities());
@@ -179,8 +206,8 @@ export const LivingFieldProvider: React.FC<LivingFieldProviderProps> = ({
       isErrorBoundary,
       isActiveMemberSession,
     });
-    return applyCapabilityOverrides(base, capabilities);
-  }, [pathname, isErrorBoundary, isActiveMemberSession, capabilities]);
+    return applyCapabilityOverrides(base, capabilities, userPref);
+  }, [pathname, isErrorBoundary, isActiveMemberSession, capabilities, userPref]);
 
   const controllerRef = useRef<LivingFieldController | null>(null);
   if (!controllerRef.current) {
@@ -204,7 +231,9 @@ export const LivingFieldProvider: React.FC<LivingFieldProviderProps> = ({
     const shouldBind =
       effectivePreset.mode !== 'member-quiet' &&
       effectivePreset.mode !== 'static' &&
-      (effectivePreset.pointerInteractive || effectivePreset.rippleEnabled);
+      (effectivePreset.pointerInteractive ||
+        Boolean(effectivePreset.opticalHoverEnabled) ||
+        effectivePreset.rippleEnabled);
 
     const activeUnregisters: Array<() => void> = [];
     const syncHosts = () => {
@@ -271,10 +300,17 @@ export const LivingFieldProvider: React.FC<LivingFieldProviderProps> = ({
     () => ({
       preset: effectivePreset,
       capabilities,
+      userPref,
+      setUserPref,
       getMetrics: () => controllerRef.current?.getMetrics() ?? null,
     }),
-    [effectivePreset, capabilities],
+    [effectivePreset, capabilities, userPref, setUserPref],
   );
+
+  const reticleActive =
+    Boolean(effectivePreset.reticleEnabled) &&
+    effectivePreset.mode !== 'member-quiet' &&
+    effectivePreset.mode !== 'static';
 
   return (
     <LivingFieldContext.Provider value={contextValue}>
@@ -282,9 +318,11 @@ export const LivingFieldProvider: React.FC<LivingFieldProviderProps> = ({
         data-living-mode={effectivePreset.mode}
         data-living-preset={effectivePreset.id}
         data-living-ambient={effectivePreset.ambientMotion ? '1' : '0'}
+        data-living-pref={userPref}
         className="contents"
       >
         {children}
+        <PixelCursorReticle enabled={reticleActive} />
       </div>
     </LivingFieldContext.Provider>
   );
