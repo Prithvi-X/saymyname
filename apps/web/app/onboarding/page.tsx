@@ -22,6 +22,7 @@ import {
   StepVerificationReview,
   type ProfileSubStep,
 } from '../../components/onboarding';
+import { LoginCanvas } from '../../components/auth';
 import { PixelSignalField } from '../../components/pixel-signal/PixelSignalField';
 import { PixelSignalMark } from '../../components/pixel-signal/PixelSignalMark';
 import { api, type VerificationCaseSummary } from '../../lib/api';
@@ -651,15 +652,40 @@ function OnboardingContent() {
     PROGRAMME_OPTIONS.find((opt) => opt.value === programmeFamily)?.label ||
     'IITM BS Programme';
 
-  const isMinimalGoogleEntry =
-    view === 'register' && googleEnabled && !googleSignupActive && !emailFormExpanded;
+  const isUnifiedSignupCanvas = view === 'register' && !googleSignupActive;
+
+  if (isUnifiedSignupCanvas) {
+    return (
+      <LoginCanvas>
+        <StepAccountForm
+          email={email}
+          password={password}
+          confirmPassword={confirmPassword}
+          displayName={regDisplayName}
+          error={error}
+          notice={notice}
+          loading={busy}
+          loginHref={loginHref}
+          googleEnabled={googleEnabled}
+          googleLoading={googleLoading}
+          googleSignupActive={googleSignupActive}
+          googleEmailHint={googleEmailHint}
+          emailFormExpanded={emailFormExpanded}
+          onToggleEmailForm={setEmailFormExpanded}
+          onEmailChange={setEmail}
+          onPasswordChange={setPassword}
+          onConfirmPasswordChange={setConfirmPassword}
+          onDisplayNameChange={setRegDisplayName}
+          onGoogleContinue={handleGoogleContinue}
+          onCancelGoogleSignup={() => void handleCancelGoogleSignup()}
+          onSubmit={handleRegister}
+        />
+      </LoginCanvas>
+    );
+  }
 
   return (
-    <div
-      className={`relative flex-1 min-h-full bg-[#070B16] text-[#F1F5FB] overflow-x-clip ${
-        isMinimalGoogleEntry ? 'flex flex-col justify-center' : ''
-      }`}
-    >
+    <div className="relative flex-1 min-h-full bg-[#070B16] text-[#F1F5FB] overflow-x-clip">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden opacity-60"
@@ -672,48 +698,37 @@ function OnboardingContent() {
         />
       </div>
 
-      <div
-        className={`relative z-10 mx-auto w-full ${
-          isMinimalGoogleEntry ? 'max-w-[500px] py-8' : 'max-w-4xl py-6 sm:py-10'
-        } px-4 sm:px-6 lg:px-8`}
-      >
-        {/* Hide the multi-step progress rail on the minimal Google-first entry screen */}
-        {!isMinimalGoogleEntry ? (
-          <header className="mb-6 rounded-[12px] border border-[#2B4266] bg-[#0D172A]/95 p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="shrink-0 w-9 h-9 rounded-[8px] bg-[#0A1430] border border-[#2B4266] flex items-center justify-center">
-                  <PixelSignalMark variant="compact" size={22} centerTone="rose" decorative />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8CE7FF]">
-                    SayMyName · Phase 1 Onboarding
-                  </p>
-                  <h1 className="text-[18px] sm:text-[20px] font-display font-bold tracking-[-0.015em] text-[#F1F5FB] truncate">
-                    Verified IITM BS Access
-                  </h1>
-                </div>
+      <div className="relative z-10 mx-auto w-full max-w-4xl py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
+        <header className="mb-6 rounded-[12px] border border-[#2B4266] bg-[#0D172A]/95 p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="shrink-0 w-9 h-9 rounded-[8px] bg-[#0A1430] border border-[#2B4266] flex items-center justify-center">
+                <PixelSignalMark variant="compact" size={22} centerTone="rose" decorative />
               </div>
-              <span className="text-[11px] font-mono text-[#8797B0] px-2.5 py-1 rounded-[6px] border border-[#2B4266] bg-[#070B16]">
-                18+ Cohort Only
-              </span>
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8CE7FF]">
+                  SayMyName · Phase 1 Onboarding
+                </p>
+                <h1 className="text-[18px] sm:text-[20px] font-display font-bold tracking-[-0.015em] text-[#F1F5FB] truncate">
+                  Verified IITM BS Access
+                </h1>
+              </div>
             </div>
+            <span className="text-[11px] font-mono text-[#8797B0] px-2.5 py-1 rounded-[6px] border border-[#2B4266] bg-[#070B16]">
+              18+ Cohort Only
+            </span>
+          </div>
 
-            {view !== 'suspended' ? (
-              <OnboardingProgress
-                currentStepIndex={activeStepIdx}
-                mode={isSmartGoogleFlow ? 'smart-google' : 'standard'}
-              />
-            ) : null}
-          </header>
-        ) : null}
+          {view !== 'suspended' ? (
+            <OnboardingProgress
+              currentStepIndex={activeStepIdx}
+              mode={isSmartGoogleFlow ? 'smart-google' : 'standard'}
+            />
+          ) : null}
+        </header>
 
         {/* Main Step Surface */}
-        <div
-          className={`rounded-[12px] border border-[#2B4266] bg-[#0D172A]/95 shadow-[0_20px_48px_rgba(3,7,18,0.65)] ${
-            isMinimalGoogleEntry ? 'p-6 sm:p-8' : 'p-5 sm:p-8'
-          }`}
-        >
+        <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A]/95 shadow-[0_20px_48px_rgba(3,7,18,0.65)] p-5 sm:p-8">
           {isSmartGoogleFlow &&
           user?.emailVerified &&
           (view === 'age' || view === 'student' || view === 'review' || view === 'profile') ? (

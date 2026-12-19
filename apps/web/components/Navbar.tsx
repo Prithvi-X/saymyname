@@ -132,7 +132,9 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
 
   const isSignUpRoute = pathname === '/onboarding' || pathname === '/register';
   const isLoginCanvasNav =
-    pathname === '/login' && !isActiveMember && !isAuthenticatedIncomplete;
+    (pathname === '/login' || pathname === '/onboarding') &&
+    !isActiveMember &&
+    !isAuthenticatedIncomplete;
 
   return (
     <header
