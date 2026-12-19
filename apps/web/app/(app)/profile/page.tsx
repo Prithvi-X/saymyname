@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { isPrivateIdentifierLike } from '@saymyname/validation';
 import { useAuth } from '../../../lib/auth-context';
 import { api, sanitizeDisplayName } from '../../../lib/api';
+import { resolveGoogleOAuthErrorMessage } from '../../../lib/google-auth-helpers';
 import {
   clearAllQueryCache,
   getCachedQuery,
@@ -40,10 +41,13 @@ import { PreferencesSection } from '../../../components/profile/PreferencesSecti
 import { VisibilitySection } from '../../../components/profile/VisibilitySection';
 import { AccountSecuritySection } from '../../../components/profile/AccountSecuritySection';
 import {
+  ConnectGoogleDialog,
   DeleteAccountDialog,
   DeletePhotoDialog,
   LiveDiscoverPreviewCard,
   PeerPreviewDialog,
+  SetAccountPasswordDialog,
+  UnlinkGoogleDialog,
 } from '../../../components/profile/LivePreviewAndModals';
 
 export default function ProfilePage() {
@@ -151,14 +155,57 @@ export default function ProfilePage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
+  // Google OAuth Linking & Password Setup
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [isConnectGoogleOpen, setIsConnectGoogleOpen] = useState(false);
+  const [connectGooglePassword, setConnectGooglePassword] = useState('');
+  const [connectGoogleError, setConnectGoogleError] = useState<string | null>(null);
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
+  const [isUnlinkGoogleOpen, setIsUnlinkGoogleOpen] = useState(false);
+  const [unlinkGooglePassword, setUnlinkGooglePassword] = useState('');
+  const [unlinkGoogleError, setUnlinkGoogleError] = useState<string | null>(null);
+  const [isUnlinkingGoogle, setIsUnlinkingGoogle] = useState(false);
+  const [isSetPasswordOpen, setIsSetPasswordOpen] = useState(false);
+  const [newAccountPassword, setNewAccountPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [setPasswordError, setSetPasswordError] = useState<string | null>(null);
+  const [isSettingPassword, setIsSettingPassword] = useState(false);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
     if (
       window.location.hash === '#account-security' ||
-      window.location.hash === '#account'
+      window.location.hash === '#account' ||
+      params.get('tab') === 'account'
     ) {
       setActiveTab('account');
     }
+    if (params.get('google_linked') === '1') {
+      setActiveTab('account');
+      setSaveFeedback('Google identity connected to your SayMyName account cleanly.');
+      void refreshUser();
+    }
+    const oauthErr = params.get('oauth_error');
+    if (oauthErr) {
+      setActiveTab('account');
+      setSaveError(resolveGoogleOAuthErrorMessage(oauthErr));
+    }
+  }, [refreshUser]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (typeof api.getGoogleAuthStatus === 'function') {
+      api
+        .getGoogleAuthStatus()
+        .then((res) => {
+          if (!cancelled && res?.enabled) setGoogleEnabled(true);
+        })
+        .catch(() => null);
+    }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const hydrateProfile = useCallback(async (opts?: { forceCatalog?: boolean }) => {
@@ -615,6 +662,82 @@ export default function ProfilePage() {
     }
   };
 
+  const handleStartConnectGoogle = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (isConnectingGoogle) return;
+    setConnectGoogleError(null);
+    const hasPw = user?.hasPassword !== false;
+    if (hasPw && !connectGooglePassword) {
+      setConnectGoogleError('Enter your current password to confirm connecting Google.');
+      return;
+    }
+
+    setIsConnectingGoogle(true);
+    try {
+      const res = await api.startGoogleAuth({
+        intent: 'link',
+        returnUrl: '/profile?tab=account',
+        ...(hasPw ? { currentPassword: connectGooglePassword } : {}),
+      });
+      window.location.assign(res.authorizationUrl);
+    } catch (err: any) {
+      setConnectGoogleError(err?.message || 'Unable to begin Google connection.');
+      setIsConnectingGoogle(false);
+    }
+  };
+
+  const handleUnlinkGoogle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isUnlinkingGoogle) return;
+    setUnlinkGoogleError(null);
+    if (!unlinkGooglePassword) {
+      setUnlinkGoogleError('Enter your current password to disconnect Google.');
+      return;
+    }
+    setIsUnlinkingGoogle(true);
+    try {
+      const res = await api.unlinkGoogleAccount(unlinkGooglePassword);
+      await refreshUser();
+      setIsUnlinkGoogleOpen(false);
+      setUnlinkGooglePassword('');
+      setSaveFeedback(res.message);
+      setTimeout(() => setSaveFeedback(null), 4000);
+    } catch (err: any) {
+      setUnlinkGoogleError(err?.message || 'Could not disconnect Google account.');
+    } finally {
+      setIsUnlinkingGoogle(false);
+    }
+  };
+
+  const handleSetAccountPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSettingPassword) return;
+    setSetPasswordError(null);
+    if (!newAccountPassword || newAccountPassword.length < 8) {
+      setSetPasswordError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (newAccountPassword !== confirmNewPassword) {
+      setSetPasswordError('Passwords do not match.');
+      return;
+    }
+
+    setIsSettingPassword(true);
+    try {
+      const res = await api.setAccountPassword(newAccountPassword);
+      await refreshUser();
+      setIsSetPasswordOpen(false);
+      setNewAccountPassword('');
+      setConfirmNewPassword('');
+      setSaveFeedback(res.message);
+      setTimeout(() => setSaveFeedback(null), 4500);
+    } catch (err: any) {
+      setSetPasswordError(err?.message || 'Could not configure account password.');
+    } finally {
+      setIsSettingPassword(false);
+    }
+  };
+
   const primaryPhoto = photos.find((p) => p.isPrimary) || photos[0];
   const coarseLocationPreview = [locationCity.trim(), locationState.trim()]
     .filter(Boolean)
@@ -984,8 +1107,32 @@ export default function ProfilePage() {
               <AccountSecuritySection
                 accountEmail={user?.email}
                 programmeFamily={programmeFamily}
+                admissionYear={user?.eligibility?.admissionYear ?? null}
+                entryTerm={user?.eligibility?.entryTerm ?? null}
+                dobSource={user?.eligibility?.dobSource ?? null}
+                credentialSource={user?.eligibility?.credentialSource ?? null}
                 isRevokingOthers={isRevokingOthers}
+                hasPassword={user?.hasPassword !== false}
+                googleEnabled={googleEnabled}
+                googleLinked={Boolean(user?.authMethods?.googleLinked)}
+                googleEmailMasked={user?.authMethods?.googleEmailMasked || null}
                 onRevokeOtherSessions={() => void handleRevokeOtherSessions()}
+                onOpenConnectGoogle={() => {
+                  setConnectGoogleError(null);
+                  setConnectGooglePassword('');
+                  setIsConnectGoogleOpen(true);
+                }}
+                onOpenUnlinkGoogle={() => {
+                  setUnlinkGoogleError(null);
+                  setUnlinkGooglePassword('');
+                  setIsUnlinkGoogleOpen(true);
+                }}
+                onOpenSetPassword={() => {
+                  setSetPasswordError(null);
+                  setNewAccountPassword('');
+                  setConfirmNewPassword('');
+                  setIsSetPasswordOpen(true);
+                }}
                 onSignOut={() => void logout()}
                 onOpenDeleteAccount={() => {
                   setDeleteError(null);
@@ -1075,6 +1222,40 @@ export default function ProfilePage() {
         onChangePassword={setDeletePassword}
         onChangePhrase={setDeleteConfirmPhrase}
         onSubmit={handleDeleteAccount}
+      />
+
+      <ConnectGoogleDialog
+        isOpen={isConnectGoogleOpen}
+        hasPassword={user?.hasPassword !== false}
+        currentPassword={connectGooglePassword}
+        error={connectGoogleError}
+        isSubmitting={isConnectingGoogle}
+        onClose={() => setIsConnectGoogleOpen(false)}
+        onChangePassword={setConnectGooglePassword}
+        onSubmit={(e) => void handleStartConnectGoogle(e)}
+      />
+
+      <UnlinkGoogleDialog
+        isOpen={isUnlinkGoogleOpen}
+        googleEmailMasked={user?.authMethods?.googleEmailMasked || null}
+        currentPassword={unlinkGooglePassword}
+        error={unlinkGoogleError}
+        isSubmitting={isUnlinkingGoogle}
+        onClose={() => setIsUnlinkGoogleOpen(false)}
+        onChangePassword={setUnlinkGooglePassword}
+        onSubmit={(e) => void handleUnlinkGoogle(e)}
+      />
+
+      <SetAccountPasswordDialog
+        isOpen={isSetPasswordOpen}
+        newPassword={newAccountPassword}
+        confirmPassword={confirmNewPassword}
+        error={setPasswordError}
+        isSubmitting={isSettingPassword}
+        onClose={() => setIsSetPasswordOpen(false)}
+        onChangeNewPassword={setNewAccountPassword}
+        onChangeConfirmPassword={setConfirmNewPassword}
+        onSubmit={(e) => void handleSetAccountPassword(e)}
       />
     </div>
   );

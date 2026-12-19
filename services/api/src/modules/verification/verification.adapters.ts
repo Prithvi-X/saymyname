@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
-  calculateAgeYears,
+  calculateAgeYearsInTimeZone,
   isValidPathwayCode,
   ValidPathwayCode,
 } from '@saymyname/validation';
@@ -73,7 +73,7 @@ export class ManualReviewAgeAdapter implements AgeVerificationAdapter {
     assertNoProhibitedGovIdReference(input.dateOfBirth);
     assertProductionAutoVerificationDisabled();
 
-    const age = calculateAgeYears(input.dateOfBirth);
+    const age = calculateAgeYearsInTimeZone(input.dateOfBirth, 'Asia/Kolkata');
     if (age === null) {
       throw new BadRequestException(
         'Invalid date of birth. Use valid YYYY-MM-DD calendar format (1900 to present).',

@@ -15,6 +15,8 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { IdentityService } from './identity.service';
+import { GoogleOAuthService } from './google-oauth.service';
+import { CryptoService } from './security/crypto.service';
 import {
   RegisterDto,
   LoginDto,
@@ -27,6 +29,13 @@ import {
   RefreshTokenDto,
   RevokeOtherSessionsDto,
   DeleteAccountDto,
+  GoogleOAuthStartDto,
+  GoogleLinkStartDto,
+  GoogleOAuthCallbackDto,
+  GoogleSignupStatusDto,
+  GoogleCompleteSignupDto,
+  GoogleUnlinkDto,
+  SetAccountPasswordDto,
 } from './dto/identity.dto';
 import { Delete } from '@nestjs/common';
 import { JwtAuthGuard, AuthenticatedRequest } from './guards/jwt-auth.guard';
@@ -34,7 +43,31 @@ import { JwtAuthGuard, AuthenticatedRequest } from './guards/jwt-auth.guard';
 @ApiTags('Identity, Eligibility & Auth')
 @Controller('identity')
 export class IdentityController {
-  constructor(private readonly identityService: IdentityService) {}
+  constructor(
+    private readonly identityService: IdentityService,
+    private readonly googleOAuthService: GoogleOAuthService,
+    private readonly cryptoService: CryptoService,
+  ) {}
+
+  private extractClientKey(req: any): string {
+    const forwarded = req?.headers?.['x-forwarded-for'];
+    const firstIp = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '';
+    const ip = firstIp || req?.ip || req?.socket?.remoteAddress || 'unknown';
+    return this.cryptoService.sha256(String(ip)).slice(0, 16);
+  }
+
+  private extractOptionalAccountId(req: any): string | undefined {
+    const authHeader = req?.headers?.['authorization'];
+    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+      return undefined;
+    }
+    try {
+      const payload = this.cryptoService.verifyJwt(authHeader.slice(7).trim());
+      return payload?.sub;
+    } catch {
+      return undefined;
+    }
+  }
 
   @Post('register')
   @HttpCode(HttpStatus.OK)
@@ -159,5 +192,110 @@ export class IdentityController {
   @ApiResponse({ status: 200, description: 'Account deactivated, sessions/matches/calls revoked, purge scheduled' })
   deleteMe(@Req() req: AuthenticatedRequest, @Body() dto: DeleteAccountDto) {
     return this.identityService.deleteAccount(req.user.sub, dto);
+  }
+
+  // --- Google OAuth 2.0 + OIDC Authentication & Linking ---
+
+  @Get('google/status')
+  @ApiOperation({ summary: 'Check whether Google OAuth authentication is safely enabled' })
+  getGoogleStatus() {
+    return this.googleOAuthService.getStatus();
+  }
+
+  @Post('google/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Initiate Google OIDC Authorization Code + PKCE transaction for sign-in or sign-up' })
+  startGoogleOAuth(@Req() req: any, @Body() dto: GoogleOAuthStartDto) {
+    return this.googleOAuthService.startOAuth({
+      dto,
+      clientKey: this.extractClientKey(req),
+    });
+  }
+
+  @Post('google/link/start')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Initiate step-up Google OIDC linking transaction for current member' })
+  startGoogleLink(@Req() req: AuthenticatedRequest, @Body() dto: GoogleLinkStartDto) {
+    return this.googleOAuthService.startOAuth({
+      dto: {
+        intent: 'link',
+        returnUrl: dto.returnUrl || '/profile?tab=account',
+        currentPassword: dto.currentPassword,
+      },
+      clientKey: this.extractClientKey(req),
+      actorAccountId: req.user.sub,
+    });
+  }
+
+  @Post('google/birthday/start')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Initiate incremental Google OAuth birthday authorization for missing-DOB institutional onboarding',
+  })
+  startGoogleBirthdayRetry(@Req() req: AuthenticatedRequest, @Body() dto: GoogleLinkStartDto) {
+    return this.googleOAuthService.startOAuth({
+      dto: {
+        intent: 'birthday_retry',
+        returnUrl: dto.returnUrl || '/onboarding',
+      },
+      clientKey: this.extractClientKey(req),
+      actorAccountId: req.user.sub,
+    });
+  }
+
+  @Post('google/callback')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Exchange Google OAuth authorization code and verify ID token server-side' })
+  handleGoogleCallback(@Req() req: any, @Body() dto: GoogleOAuthCallbackDto) {
+    return this.googleOAuthService.handleCallback({
+      dto,
+      clientKey: this.extractClientKey(req),
+      expectedLinkAccountId: this.extractOptionalAccountId(req),
+    });
+  }
+
+  @Post('google/signup-status')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Inspect pending Google onboarding reservation safely without leaking tokens' })
+  getGoogleSignupStatus(@Body() dto: GoogleSignupStatusDto) {
+    return this.googleOAuthService.getSignupReservationStatus(dto.signupReservationToken);
+  }
+
+  @Post('google/complete-signup')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Bind verified Google identity to approved IITM BS email and dispatch OTP' })
+  completeGoogleSignup(@Req() req: any, @Body() dto: GoogleCompleteSignupDto) {
+    return this.googleOAuthService.completeGoogleSignup({
+      dto,
+      clientKey: this.extractClientKey(req),
+    });
+  }
+
+  @Post('google/unlink')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Unlink Google identity after verifying password remains configured' })
+  unlinkGoogle(@Req() req: AuthenticatedRequest, @Body() dto: GoogleUnlinkDto) {
+    return this.googleOAuthService.unlinkGoogle({
+      accountId: req.user.sub,
+      dto,
+    });
+  }
+
+  @Post('credentials/set-password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Set an institutional login password on an account created via Google' })
+  setAccountPassword(@Req() req: AuthenticatedRequest, @Body() dto: SetAccountPasswordDto) {
+    return this.googleOAuthService.setAccountPassword({
+      accountId: req.user.sub,
+      dto,
+    });
   }
 }

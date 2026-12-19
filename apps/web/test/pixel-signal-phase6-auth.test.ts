@@ -430,6 +430,5 @@ test('Phase 6 production auth/onboarding sources contain no legacy Mineral Night
     assert.equal(ARROW_REGEX.test(src), false, `Decorative arrow found in ${rel}`);
     assert.equal(src.includes('bg-iris'), false, `Legacy bg-iris found in ${rel}`);
     assert.equal(src.includes('text-chalk'), false, `Legacy text-chalk found in ${rel}`);
-    assert.equal(src.includes('Continue with Google'), false, `Google OAuth placeholder found in ${rel}`);
   }
 });

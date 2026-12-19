@@ -9,22 +9,44 @@ import { PROGRAMME_LABELS } from './types';
 export interface AccountSecuritySectionProps {
   accountEmail?: string | null;
   programmeFamily: string;
+  admissionYear?: number | null;
+  entryTerm?: string | null;
+  dobSource?: string | null;
+  credentialSource?: string | null;
   isRevokingOthers: boolean;
+  hasPassword?: boolean;
+  googleEnabled?: boolean;
+  googleLinked?: boolean;
+  googleEmailMasked?: string | null;
   onRevokeOtherSessions: () => void;
+  onOpenConnectGoogle?: () => void;
+  onOpenUnlinkGoogle?: () => void;
+  onOpenSetPassword?: () => void;
   onSignOut: () => void;
   onOpenDeleteAccount: () => void;
 }
 
 /**
  * Pixel Signal Confidential Account, Institutional Isolation & Security Controls:
- * Shows verified 18+ / BS enrolment, confidential email, active session revocation,
- * password reset route link (no unimplemented password-change API), and DPDP 30-day account deletion.
+ * Shows verified 18+ / BS enrolment, confidential email, Google sign-in linking,
+ * local password setup/reset, active session revocation, and 30-day account deletion.
  */
 export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
   accountEmail,
   programmeFamily,
+  admissionYear = null,
+  entryTerm = null,
+  dobSource = null,
+  credentialSource = null,
   isRevokingOthers,
+  hasPassword = true,
+  googleEnabled = false,
+  googleLinked = false,
+  googleEmailMasked = null,
   onRevokeOtherSessions,
+  onOpenConnectGoogle,
+  onOpenUnlinkGoogle,
+  onOpenSetPassword,
   onSignOut,
   onOpenDeleteAccount,
 }) => {
@@ -53,7 +75,13 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
               <CheckIcon size={15} color="#77C5A1" aria-hidden="true" />
               <span>18+ Adult Verified</span>
             </div>
-            <p className="text-xs text-[#8797B0] mt-1">Exact birth date stays private</p>
+            <p className="text-xs text-[#8797B0] mt-1">
+              {dobSource === 'GOOGLE_PROFILE_BIRTHDAY'
+                ? 'Source: Google Profile Birthday (exact DOB stays private)'
+                : dobSource === 'USER_DECLARED_DOB'
+                  ? 'Source: User-Declared DOB (exact DOB stays private)'
+                  : 'Exact birth date stays private'}
+            </p>
           </div>
 
           <div className="p-4 rounded-[8px] bg-[#070B16] border border-[#2B4266]">
@@ -62,10 +90,17 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
             </span>
             <div className="text-sm font-semibold text-[#F1F5FB] mt-1.5 flex items-center gap-1.5">
               <CheckIcon size={15} color="#77C5A1" aria-hidden="true" />
-              <span>IITM Non-Campus BS Enrolled</span>
+              <span>
+                {credentialSource === 'IITM_ISSUED_STUDENT_EMAIL'
+                  ? 'IITM-Issued BS Google Account'
+                  : 'IITM Non-Campus BS Enrolled'}
+              </span>
             </div>
             <p className="text-xs text-[#8797B0] mt-1">
               {PROGRAMME_LABELS[programmeFamily] || programmeFamily}
+              {admissionYear && entryTerm
+                ? ` · Entry cohort: ${entryTerm} ${admissionYear}`
+                : ''}
             </p>
           </div>
         </div>
@@ -103,8 +138,56 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
           Session &amp; Credential Security
         </h2>
         <p className="text-[13px] text-[#B6C3D6] leading-relaxed">
-          Signed in on this browser. If you accessed your account from a shared device, sign out all other active sessions immediately. Password resets require email OTP verification.
+          Signed in on this browser. If you accessed your account from a shared device, sign out all other active sessions immediately. Password resets require institutional email verification.
         </p>
+
+        <div className="p-4 rounded-[8px] bg-[#070B16] border border-[#2B4266] flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-mono uppercase tracking-[0.08em] text-[#8797B0] block">
+                Google Sign-In Integration
+              </span>
+              <p className="text-sm font-medium text-[#F1F5FB] mt-0.5">
+                {googleLinked
+                  ? `Connected${googleEmailMasked ? ` (${googleEmailMasked})` : ''}`
+                  : 'Not connected'}
+              </p>
+              <p className="text-xs text-[#8797B0] mt-0.5">
+                {googleLinked
+                  ? hasPassword
+                    ? 'You can sign in with either Google or your institutional email and password.'
+                    : 'Set an account password before disconnecting Google so you never lose access.'
+                  : googleEnabled
+                    ? 'Optionally link your Google identity for one-click sign-in after verification.'
+                    : 'Google sign-in configuration is disabled in this environment.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {googleLinked ? (
+                <Button
+                  theme="pixel-signal"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!hasPassword}
+                  onClick={onOpenUnlinkGoogle}
+                  data-testid="unlink-google-btn"
+                >
+                  Disconnect Google
+                </Button>
+              ) : googleEnabled && onOpenConnectGoogle ? (
+                <Button
+                  theme="pixel-signal"
+                  variant="secondary"
+                  size="sm"
+                  onClick={onOpenConnectGoogle}
+                  data-testid="connect-google-btn"
+                >
+                  Connect Google Account
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Button
@@ -118,11 +201,23 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
           >
             {isRevokingOthers ? 'Revoking...' : 'Sign Out Other Active Devices'}
           </Button>
-          <Link href="/forgot-password">
-            <Button theme="pixel-signal" variant="secondary" size="md">
-              Reset Password via Email
+          {hasPassword ? (
+            <Link href="/forgot-password">
+              <Button theme="pixel-signal" variant="secondary" size="md">
+                Reset Password via Email
+              </Button>
+            </Link>
+          ) : onOpenSetPassword ? (
+            <Button
+              theme="pixel-signal"
+              variant="secondary"
+              size="md"
+              onClick={onOpenSetPassword}
+              data-testid="open-set-password-btn"
+            >
+              Set Account Password
             </Button>
-          </Link>
+          ) : null}
           <Button
             theme="pixel-signal"
             variant="destructive"

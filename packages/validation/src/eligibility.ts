@@ -27,7 +27,32 @@ export const APPROVED_IITM_BS_EMAIL_DOMAINS = [
   'study.iitm.ac.in',
   'ds.study.iitm.ac.in',
   'es.study.iitm.ac.in',
+  'ae.study.iitm.ac.in',
+  'mg.study.iitm.ac.in',
 ] as const;
+
+export const APPROVED_IITM_BRANCH_PROGRAMME_DOMAINS = {
+  'ds.study.iitm.ac.in': {
+    programmeCode: 'ds',
+    programmeFamily: 'data_science_applications',
+    programmeName: ELIGIBLE_PROGRAMMES.BS_DSA,
+  },
+  'es.study.iitm.ac.in': {
+    programmeCode: 'es',
+    programmeFamily: 'electronic_systems',
+    programmeName: ELIGIBLE_PROGRAMMES.BS_ES,
+  },
+  'ae.study.iitm.ac.in': {
+    programmeCode: 'ae',
+    programmeFamily: 'aeronautics_space',
+    programmeName: ELIGIBLE_PROGRAMMES.BS_AST,
+  },
+  'mg.study.iitm.ac.in': {
+    programmeCode: 'mg',
+    programmeFamily: 'management_data_science',
+    programmeName: ELIGIBLE_PROGRAMMES.BS_MDS,
+  },
+} as const;
 
 export function normalizeInstitutionalEmail(email: string): string {
   return String(email || '').toLowerCase().trim();
@@ -123,6 +148,51 @@ export function calculateAgeYears(
 export function isAdult(dateOfBirth: Date | string, referenceDate: Date = new Date()): boolean {
   const age = calculateAgeYears(dateOfBirth, referenceDate);
   return age !== null && age >= 18;
+}
+
+export function getLocalCalendarDate(
+  referenceDate: Date = new Date(),
+  timeZone = 'Asia/Kolkata',
+): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(referenceDate);
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  const day = Number(parts.find((p) => p.type === 'day')?.value);
+  return { year, month, day };
+}
+
+export function isValidCalendarYmd(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return false;
+  }
+  if (year < 1900 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const check = new Date(Date.UTC(year, month - 1, day));
+  return (
+    !isNaN(check.getTime()) &&
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+  );
+}
+
+/**
+ * Computes completed calendar age against a specific IANA timezone (defaults to Asia/Kolkata for IST rules).
+ */
+export function calculateAgeYearsInTimeZone(
+  dateOfBirth: Date | string,
+  timeZone = 'Asia/Kolkata',
+  referenceDate: Date = new Date(),
+): number | null {
+  const ref = getLocalCalendarDate(referenceDate, timeZone);
+  const refUtcMidnight = new Date(Date.UTC(ref.year, ref.month - 1, ref.day));
+  return calculateAgeYears(dateOfBirth, refUtcMidnight);
 }
 
 export function isEligibleProgramme(code: string): code is EligibleProgrammeCode {

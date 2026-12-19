@@ -8,6 +8,7 @@ import {
   MatchAuthorizationService,
 } from '../safety/match-authorization.service';
 import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
+import { maskExternalEmail } from './google-oauth.config';
 import {
   RegisterDto,
   LoginDto,
@@ -57,6 +58,22 @@ export class IdentityService {
       .map((s) => s.trim())
       .filter(Boolean);
     return isApprovedIitmBsEmail(email, extraDomains);
+  }
+
+  generateOtpCode(): string {
+    return this.generateVerificationCode();
+  }
+
+  isDevOtpExposed(): boolean {
+    return this.isNonProdDevExposureEnabled();
+  }
+
+  async dispatchOtpEmail(toEmail: string, otp: string): Promise<void> {
+    await this.dispatchEmail(
+      toEmail,
+      `${otp} is your SayMyName verification code`,
+      this.renderDocument10OtpEmail(otp),
+    );
   }
 
   private isNonProdDevExposureEnabled(): boolean {
@@ -409,6 +426,7 @@ export class IdentityService {
         where: { id: found.id },
         data: {
           emailVerifiedAt: found.emailVerifiedAt || now,
+          emailVerificationMethod: found.emailVerificationMethod || 'email_otp',
           accountStatus:
             found.accountStatus === 'registered'
               ? 'pending_verification'
@@ -463,7 +481,11 @@ export class IdentityService {
     try {
       account = await this.prisma.account.findUnique({
         where: { email },
-        include: { eligibility: true, profile: true },
+        include: {
+          eligibility: true,
+          profile: true,
+          externalIdentities: { where: { provider: 'google' } },
+        },
       });
     } catch {
       throw new ServiceUnavailableException(
@@ -492,6 +514,21 @@ export class IdentityService {
       });
     }
 
+    return this.issueAuthenticatedSessionForAccount(account, 'Signed in successfully.');
+  }
+
+  private toSafeEligibilityDto(eligibility: any) {
+    if (!eligibility) return null;
+    const {
+      dateOfBirth: _redactedDob,
+      reviewNotes: _redactedNotes,
+      verifiedBy: _redactedVerifiedBy,
+      ...rest
+    } = eligibility;
+    return rest;
+  }
+
+  async issueAuthenticatedSessionForAccount(account: any, message = 'Signed in successfully.') {
     const isDiscoveryEligible =
       Boolean(account.eligibility?.discoveryEligible) &&
       account.eligibility?.ageStatus === 'approved' &&
@@ -506,17 +543,28 @@ export class IdentityService {
     );
     const rawName = account.profile?.displayName || account.displayName;
     const sanitizedName = !rawName || isPrivateIdentifierLike(rawName) ? null : rawName;
+    const googleExt = Array.isArray(account.externalIdentities)
+      ? account.externalIdentities.find((id: any) => id.provider === 'google')
+      : null;
 
     return {
-      message: 'Signed in successfully.',
+      message,
       account: {
         id: account.id,
         email: account.email,
         displayName: sanitizedName,
         accountStatus: account.accountStatus,
         emailVerified: true,
-        hasPassword: true,
-        eligibility: account.eligibility,
+        emailVerificationMethod: account.emailVerificationMethod || null,
+        hasPassword: Boolean(account.passwordHash),
+        authMethods: {
+          hasPassword: Boolean(account.passwordHash),
+          googleLinked: Boolean(googleExt),
+          googleEmailMasked: googleExt?.providerEmail
+            ? maskExternalEmail(googleExt.providerEmail)
+            : null,
+        },
+        eligibility: this.toSafeEligibilityDto(account.eligibility),
       },
       profile: account.profile
         ? {
@@ -975,6 +1023,15 @@ export class IdentityService {
               publishedAt: true,
             },
           },
+          externalIdentities: {
+            where: { provider: 'google' },
+            select: {
+              id: true,
+              provider: true,
+              providerEmail: true,
+              linkedAt: true,
+            },
+          },
         },
       })
       .catch(() => null);
@@ -990,6 +1047,9 @@ export class IdentityService {
       account.eligibility,
       account.profile,
     );
+    const googleExt = Array.isArray((account as any).externalIdentities)
+      ? (account as any).externalIdentities.find((id: any) => id.provider === 'google')
+      : null;
 
     return {
       id: account.id,
@@ -997,9 +1057,17 @@ export class IdentityService {
       displayName: sanitizedName,
       accountStatus: account.accountStatus,
       emailVerified: Boolean(account.emailVerifiedAt),
+      emailVerificationMethod: account.emailVerificationMethod || null,
       hasPassword: Boolean(account.passwordHash),
+      authMethods: {
+        hasPassword: Boolean(account.passwordHash),
+        googleLinked: Boolean(googleExt),
+        googleEmailMasked: googleExt?.providerEmail
+          ? maskExternalEmail(googleExt.providerEmail)
+          : null,
+      },
       lifecycleState,
-      eligibility: account.eligibility,
+      eligibility: this.toSafeEligibilityDto(account.eligibility),
       profile: account.profile,
     };
   }

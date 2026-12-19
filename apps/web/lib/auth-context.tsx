@@ -24,13 +24,26 @@ export interface UserContext {
   displayName: string | null;
   accountStatus: string;
   emailVerified?: boolean;
+  emailVerificationMethod?: string | null;
   hasPassword?: boolean;
+  authMethods?: {
+    hasPassword: boolean;
+    googleLinked: boolean;
+    googleEmailMasked?: string | null;
+  };
   lifecycleState: AccountLifecycleState;
   eligibility?: {
     ageStatus: string;
     studentStatus: string;
     programmeFamily: string | null;
+    programmeSource?: string | null;
     pathwayCode?: string | null;
+    admissionYear?: number | null;
+    entryTerm?: string | null;
+    cohortSource?: string | null;
+    dobSource?: string | null;
+    dobPermissionStatus?: string | null;
+    credentialSource?: string | null;
     discoveryEligible: boolean;
   };
   profile?: {

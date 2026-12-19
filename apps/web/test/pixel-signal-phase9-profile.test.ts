@@ -319,7 +319,7 @@ test('Phase 9 migrated sources contain no __dev references, legacy Mineral Night
       `${rel} must use Pixel Signal surfaces cleanly`,
     );
     assert.equal(
-      /Google OAuth|Continue with Google/i.test(src),
+      /Sign in with Apple|Continue with Apple|Facebook Login|Continue with Facebook|GitHub OAuth/i.test(src),
       false,
       `${rel} must not contain unsupported OAuth providers`,
     );

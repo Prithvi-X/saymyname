@@ -35,6 +35,34 @@ export const STEP_META: readonly OnboardingStepMeta[] = [
   { index: 4, num: '05', label: 'Profile', shortLabel: 'Profile', stageKey: 'profile' },
 ] as const;
 
+export const SMART_GOOGLE_STEP_META: readonly {
+  index: number;
+  num: string;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { index: 0, num: '01', label: 'IITM Google', shortLabel: 'Google' },
+  { index: 1, num: '02', label: 'Identity & Age', shortLabel: 'Identity' },
+  { index: 2, num: '03', label: 'Profile', shortLabel: 'Profile' },
+] as const;
+
+export function resolveSmartGoogleStepIndex(stage: OnboardingViewStage): number {
+  switch (stage) {
+    case 'register':
+    case 'otp':
+      return 0;
+    case 'age':
+    case 'student':
+    case 'review':
+      return 1;
+    case 'profile':
+      return 2;
+    case 'suspended':
+    default:
+      return 0;
+  }
+}
+
 export const PROGRAMME_OPTIONS: readonly {
   value: ProgrammeFamily;
   label: string;
@@ -131,7 +159,7 @@ export function validateRegisterInputs(
     return {
       valid: false,
       error:
-        'Phase 1 accepts approved IIT Madras BS study domains (@study.iitm.ac.in, @ds.study.iitm.ac.in, @es.study.iitm.ac.in) only.',
+        'Phase 1 accepts approved IIT Madras BS study domains (@study.iitm.ac.in, @ds.study.iitm.ac.in, @es.study.iitm.ac.in, @ae.study.iitm.ac.in, @mg.study.iitm.ac.in) only.',
     };
   }
   if (!password || password.length < 8) {

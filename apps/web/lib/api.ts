@@ -431,6 +431,11 @@ class ApiClient {
           accountStatus: string;
           emailVerified: boolean;
           hasPassword: boolean;
+          authMethods?: {
+            hasPassword: boolean;
+            googleLinked: boolean;
+            googleEmailMasked?: string | null;
+          };
           lifecycleState: AccountLifecycleState;
           eligibility: any;
           profile?: any;
@@ -453,6 +458,65 @@ class ApiClient {
         body: JSON.stringify({}),
       },
     );
+  }
+
+  async getGoogleAuthStatus() {
+    return this.request<{ enabled: boolean; provider: 'google' }>('/api/auth/google/status');
+  }
+
+  async startGoogleAuth(payload: {
+    intent: 'signin' | 'signup' | 'link' | 'birthday_retry';
+    returnUrl?: string;
+    currentPassword?: string;
+  }) {
+    return this.request<{ authorizationUrl: string; expiresInSeconds: number }>(
+      '/api/auth/google/start',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  }
+
+  async getGoogleSignupStatus() {
+    return this.request<{
+      active: boolean;
+      emailHint?: string | null;
+      initiatedIntent?: string;
+    }>('/api/auth/google/signup-status');
+  }
+
+  async cancelGoogleSignup() {
+    return this.request<{ cleared: boolean }>('/api/auth/google/signup-status', {
+      method: 'DELETE',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async completeGoogleSignup(payload: { email: string; displayName?: string }) {
+    return this.request<{
+      message: string;
+      email: string;
+      cooldownSeconds: number;
+      devOtp?: string;
+    }>('/api/auth/google/complete-signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async unlinkGoogleAccount(currentPassword: string) {
+    return this.request<{ unlinked: boolean; message: string }>('/api/auth/google/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword }),
+    });
+  }
+
+  async setAccountPassword(newPassword: string) {
+    return this.request<{ hasPassword: boolean; message: string }>('/api/auth/set-password', {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
   }
 
   async deleteAccount(payload: {

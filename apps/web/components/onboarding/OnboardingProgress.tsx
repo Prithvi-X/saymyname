@@ -1,31 +1,39 @@
 import React from 'react';
-import { STEP_META } from '../../lib/onboarding-helpers';
+import { SMART_GOOGLE_STEP_META, STEP_META } from '../../lib/onboarding-helpers';
 
 export interface OnboardingProgressProps {
   currentStepIndex: number;
+  mode?: 'standard' | 'smart-google';
 }
 
 /**
- * OnboardingProgress — Single-row horizontal 5-step progress indicator.
- * Zero wrapping on 360px/390px viewports (`min-w-0` segments + concise labels).
+ * OnboardingProgress — Single-row horizontal step indicator.
+ * Renders streamlined 3-step IITM Google flow or full 5-step email/password flow.
  */
-export const OnboardingProgress: React.FC<OnboardingProgressProps> = ({ currentStepIndex }) => {
+export const OnboardingProgress: React.FC<OnboardingProgressProps> = ({
+  currentStepIndex,
+  mode = 'standard',
+}) => {
+  const steps = mode === 'smart-google' ? SMART_GOOGLE_STEP_META : STEP_META;
+  const gridColsClass = mode === 'smart-google' ? 'grid-cols-3' : 'grid-cols-5';
+  const clampedIndex = Math.min(Math.max(currentStepIndex, 0), steps.length - 1);
+
   return (
     <nav aria-label="Onboarding steps" className="w-full">
       <div className="flex items-center justify-between mb-2.5 text-[12px]">
         <span className="font-mono uppercase tracking-[0.14em] text-[#8CE7FF]">
-          Step {String(Math.min(currentStepIndex + 1, STEP_META.length)).padStart(2, '0')} of{' '}
-          {String(STEP_META.length).padStart(2, '0')}
+          Step {String(clampedIndex + 1).padStart(2, '0')} of{' '}
+          {String(steps.length).padStart(2, '0')}
         </span>
         <span className="text-[#B6C3D6] font-medium">
-          {STEP_META[currentStepIndex]?.label || 'Account'}
+          {steps[clampedIndex]?.label || steps[0].label}
         </span>
       </div>
 
-      <ol className="grid grid-cols-5 gap-1.5 sm:gap-2.5 w-full">
-        {STEP_META.map((step) => {
-          const isCompleted = step.index < currentStepIndex;
-          const isActive = step.index === currentStepIndex;
+      <ol className={`grid ${gridColsClass} gap-1.5 sm:gap-2.5 w-full`}>
+        {steps.map((step) => {
+          const isCompleted = step.index < clampedIndex;
+          const isActive = step.index === clampedIndex;
 
           return (
             <li

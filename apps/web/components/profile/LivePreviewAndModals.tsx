@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Badge, Button, Dialog, Input, PasswordInput } from '../ui';
+import { GoogleSignInButton } from '../auth';
 import { PinIcon, UserIcon } from '../icons';
 import {
   PROGRAMME_LABELS,
@@ -380,6 +381,276 @@ export const DeleteAccountDialog: React.FC<{
             disabled={isDeletingAccount}
           >
             {isDeletingAccount ? 'Deleting Account...' : 'Delete Account Forever'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+};
+
+/**
+ * Confirmation + step-up password dialog for explicitly connecting a Google identity.
+ */
+export const ConnectGoogleDialog: React.FC<{
+  isOpen: boolean;
+  hasPassword: boolean;
+  currentPassword: string;
+  error: string | null;
+  isSubmitting: boolean;
+  onClose: () => void;
+  onChangePassword: (value: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+}> = ({
+  isOpen,
+  hasPassword,
+  currentPassword,
+  error,
+  isSubmitting,
+  onClose,
+  onChangePassword,
+  onSubmit,
+}) => {
+  return (
+    <Dialog
+      theme="pixel-signal"
+      isOpen={isOpen}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
+      title="Connect Google Account"
+      description="Explicit step-up confirmation is required before linking an external Google sign-in identity."
+      maxWidth="md"
+    >
+      <form
+        onSubmit={onSubmit}
+        data-testid="connect-google-dialog"
+        className="flex flex-col gap-4"
+      >
+        <div className="p-3.5 rounded-[8px] bg-[#070B16] border border-[#2B4266] text-xs text-[#B6C3D6] leading-relaxed">
+          Connect your official IIT Madras BS Google Workspace account matching your registered institutional email. Personal Gmail accounts are rejected; your age verification and public profile remain unchanged.
+        </div>
+
+        {error && (
+          <div role="alert" className="px-3 py-2.5 rounded-[8px] bg-[#34161D] border border-[#F07878]/45 text-xs text-[#F07878]">
+            {error}
+          </div>
+        )}
+
+        {hasPassword && (
+          <PasswordInput
+            theme="pixel-signal"
+            data-testid="connect-google-password"
+            label="Confirm Current Password"
+            value={currentPassword}
+            onChange={(e) => onChangePassword(e.target.value)}
+            placeholder="Enter your account password"
+            required
+          />
+        )}
+
+        <div className="flex flex-col gap-2 pt-2 border-t border-[#2B4266]">
+          <GoogleSignInButton
+            type="submit"
+            label="Connect Google Account"
+            isLoading={isSubmitting}
+            disabled={isSubmitting || (hasPassword && !currentPassword)}
+            testId="confirm-connect-google-btn"
+          />
+          <div className="flex justify-end pt-1">
+            <Button
+              theme="pixel-signal"
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isSubmitting}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </form>
+    </Dialog>
+  );
+};
+
+/**
+ * Confirmation dialog for disconnecting Google when a local password exists.
+ */
+export const UnlinkGoogleDialog: React.FC<{
+  isOpen: boolean;
+  googleEmailMasked?: string | null;
+  currentPassword: string;
+  error: string | null;
+  isSubmitting: boolean;
+  onClose: () => void;
+  onChangePassword: (value: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+}> = ({
+  isOpen,
+  googleEmailMasked,
+  currentPassword,
+  error,
+  isSubmitting,
+  onClose,
+  onChangePassword,
+  onSubmit,
+}) => {
+  return (
+    <Dialog
+      theme="pixel-signal"
+      isOpen={isOpen}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
+      title="Disconnect Google Sign-In"
+      description="Confirm with your account password before removing Google sign-in."
+      maxWidth="md"
+    >
+      <form
+        onSubmit={onSubmit}
+        data-testid="unlink-google-dialog"
+        className="flex flex-col gap-4"
+      >
+        <p className="text-xs text-[#B6C3D6] leading-relaxed">
+          {googleEmailMasked
+            ? `Disconnecting ${googleEmailMasked} removes one-click Google login. You will continue signing in with your institutional email and password.`
+            : 'You will continue signing in with your institutional email and password.'}
+        </p>
+
+        {error && (
+          <div role="alert" className="px-3 py-2.5 rounded-[8px] bg-[#34161D] border border-[#F07878]/45 text-xs text-[#F07878]">
+            {error}
+          </div>
+        )}
+
+        <PasswordInput
+          theme="pixel-signal"
+          data-testid="unlink-google-password"
+          label="Current Password"
+          value={currentPassword}
+          onChange={(e) => onChangePassword(e.target.value)}
+          placeholder="Enter your account password"
+          required
+        />
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#2B4266]">
+          <Button
+            theme="pixel-signal"
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={isSubmitting}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button
+            theme="pixel-signal"
+            data-testid="confirm-unlink-google-btn"
+            type="submit"
+            variant="destructive"
+            size="sm"
+            isLoading={isSubmitting}
+            disabled={isSubmitting}
+          >
+            Disconnect Google
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+};
+
+/**
+ * Dialog enabling Google-only users to establish a local password for institutional login recovery & unlinking.
+ */
+export const SetAccountPasswordDialog: React.FC<{
+  isOpen: boolean;
+  newPassword: string;
+  confirmPassword: string;
+  error: string | null;
+  isSubmitting: boolean;
+  onClose: () => void;
+  onChangeNewPassword: (value: string) => void;
+  onChangeConfirmPassword: (value: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+}> = ({
+  isOpen,
+  newPassword,
+  confirmPassword,
+  error,
+  isSubmitting,
+  onClose,
+  onChangeNewPassword,
+  onChangeConfirmPassword,
+  onSubmit,
+}) => {
+  return (
+    <Dialog
+      theme="pixel-signal"
+      isOpen={isOpen}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
+      title="Set Account Password"
+      description="Create a local password alongside Google sign-in for recovery and disconnecting Google later."
+      maxWidth="md"
+    >
+      <form
+        onSubmit={onSubmit}
+        data-testid="set-password-dialog"
+        className="flex flex-col gap-4"
+      >
+        {error && (
+          <div role="alert" className="px-3 py-2.5 rounded-[8px] bg-[#34161D] border border-[#F07878]/45 text-xs text-[#F07878]">
+            {error}
+          </div>
+        )}
+
+        <PasswordInput
+          theme="pixel-signal"
+          data-testid="set-password-input"
+          label="New Password"
+          value={newPassword}
+          onChange={(e) => onChangeNewPassword(e.target.value)}
+          placeholder="Minimum 8 characters"
+          minLength={8}
+          required
+        />
+
+        <PasswordInput
+          theme="pixel-signal"
+          data-testid="set-password-confirm"
+          label="Confirm Password"
+          value={confirmPassword}
+          onChange={(e) => onChangeConfirmPassword(e.target.value)}
+          placeholder="Re-enter password"
+          minLength={8}
+          required
+        />
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#2B4266]">
+          <Button
+            theme="pixel-signal"
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={isSubmitting}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button
+            theme="pixel-signal"
+            data-testid="confirm-set-password-btn"
+            type="submit"
+            variant="primary"
+            size="sm"
+            isLoading={isSubmitting}
+            disabled={isSubmitting}
+          >
+            Save Password
           </Button>
         </div>
       </form>

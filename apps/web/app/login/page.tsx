@@ -1,13 +1,14 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LoginCanvas } from '../../components/auth';
+import { GoogleSignInButton, LoginCanvas } from '../../components/auth';
 import { OnboardingAlert } from '../../components/onboarding';
 import { Button, Input, PasswordInput } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { resolveGoogleOAuthErrorMessage } from '../../lib/google-auth-helpers';
 import { buildSafeOtpResumeHref } from '../../lib/onboarding-helpers';
 import { appendSafeReturnUrl, resolveSafeReturnUrl } from '../../lib/return-path';
 
@@ -61,9 +62,52 @@ function LoginFormContent() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    resolveGoogleOAuthErrorMessage(searchParams.get('oauth_error')),
+  );
   const [needsEmailOtp, setNeedsEmailOtp] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (typeof api.getGoogleAuthStatus === 'function') {
+      api
+        .getGoogleAuthStatus()
+        .then((res) => {
+          if (!cancelled && res?.enabled) {
+            setGoogleEnabled(true);
+          }
+        })
+        .catch(() => {
+          // Leave disabled when API unavailable or OAuth disabled
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setNeedsEmailOtp(false);
+    setGoogleLoading(true);
+    try {
+      const res = await api.startGoogleAuth({
+        intent: 'signin',
+        ...(rawReturn ? { returnUrl: rawReturn } : {}),
+      });
+      window.location.assign(res.authorizationUrl);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in is unavailable right now. Use your IITM study email and password.',
+      );
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,24 +151,24 @@ function LoginFormContent() {
 
   return (
     <LoginCanvas>
-      <div className="space-y-6">
-        <h2 className="text-[26px] sm:text-[30px] font-display font-bold tracking-[-0.02em] leading-tight text-[#F1F5FB]">
+      <div className="space-y-4">
+        <h2 className="text-[24px] sm:text-[28px] font-display font-bold tracking-[-0.02em] leading-tight text-[#F1F5FB]">
           Sign In
         </h2>
 
         {accountDeleted ? (
-          <OnboardingAlert variant="success">
+          <OnboardingAlert variant="success" className="!py-2 !px-3.5 !text-[12.5px]">
             Your account has been permanently deleted.
           </OnboardingAlert>
         ) : null}
 
         {error ? (
-          <OnboardingAlert variant="danger">
+          <OnboardingAlert variant="danger" className="!py-2 !px-3.5 !text-[12.5px] !leading-snug">
             <p>{error}</p>
             {needsEmailOtp ? (
               <Link
                 href={buildSafeOtpResumeHref(email, rawReturn)}
-                className="inline-block mt-2 font-medium text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
+                className="inline-block mt-1.5 font-medium text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
               >
                 Verify Email with OTP
               </Link>
@@ -132,7 +176,7 @@ function LoginFormContent() {
           </OnboardingAlert>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-3" noValidate>
           <div>
             <label htmlFor="login-email" className="sr-only">
               IITM study email
@@ -151,7 +195,7 @@ function LoginFormContent() {
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label htmlFor="login-password" className="sr-only">
               Password
             </label>
@@ -169,7 +213,7 @@ function LoginFormContent() {
             <div className="flex justify-end">
               <Link
                 href="/forgot-password"
-                className="text-[13px] font-medium text-[#3FA9F5] hover:text-[#8CE7FF] ps-focus-ring rounded-[4px] px-1 py-0.5 transition-colors"
+                className="text-[12.5px] font-medium text-[#3FA9F5] hover:text-[#8CE7FF] ps-focus-ring rounded-[4px] px-1 py-0.5 transition-colors"
               >
                 Forgot password?
               </Link>
@@ -181,7 +225,7 @@ function LoginFormContent() {
             type="submit"
             variant="primary"
             size="lg"
-            className="relative overflow-hidden w-full !h-12 !rounded-[10px] !border-[#5CB8FF]/55 !bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_58%,#0D4FA8_100%)] hover:!bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_58%,#0F5BBF_100%)] !shadow-[0_6px_24px_rgba(22,119,242,0.3)]"
+            className="relative overflow-hidden w-full !h-11 sm:!h-12 !rounded-[10px] !border-[#5CB8FF]/55 !bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_58%,#0D4FA8_100%)] hover:!bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_58%,#0F5BBF_100%)] !shadow-[0_6px_24px_rgba(22,119,242,0.3)]"
             isLoading={loading}
           >
             <svg
@@ -213,14 +257,33 @@ function LoginFormContent() {
             </svg>
             <span className="relative z-10">Sign In</span>
           </Button>
+
+          {googleEnabled ? (
+            <div className="space-y-2.5 pt-0.5">
+              <div className="relative flex items-center" aria-hidden="true">
+                <div className="flex-grow border-t border-[#2B4266]/70" />
+                <span className="px-3 text-[11px] font-mono uppercase tracking-[0.14em] text-[#8797B0]">
+                  or
+                </span>
+                <div className="flex-grow border-t border-[#2B4266]/70" />
+              </div>
+              <GoogleSignInButton
+                label="Continue with IITM Google"
+                onClick={handleGoogleSignIn}
+                isLoading={googleLoading}
+                disabled={loading}
+                testId="login-google-btn"
+              />
+            </div>
+          ) : null}
         </form>
 
-        <div className="pt-4 border-t border-[#2B4266]/65 space-y-3">
+        <div className="pt-3 border-t border-[#2B4266]/65 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9AB0CE]">
             <span>New to SayMyName?</span>
             <Link
               href={onboardingHref}
-              className="font-medium text-[#6BB5FF] hover:text-[#8CE7FF] border border-[#2C6EC4]/45 bg-[#0B1733]/75 hover:bg-[#12244D]/85 rounded-[8px] px-3 py-1.5 ps-focus-ring transition-colors"
+              className="font-medium text-[#6BB5FF] hover:text-[#8CE7FF] border border-[#2C6EC4]/45 bg-[#0B1733]/75 hover:bg-[#12244D]/85 rounded-[8px] px-3 py-1 ps-focus-ring transition-colors"
             >
               Create an account
             </Link>

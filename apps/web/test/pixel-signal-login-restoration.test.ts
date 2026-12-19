@@ -120,9 +120,23 @@ test('Production /login renders full-bleed Pixel Signal visual restoration witho
   assert.match(html, /New to SayMyName\?/);
   assert.match(html, /Create an account/);
 
-  // Strict boundaries: zero Google OAuth and zero arrow suffixes
-  assert.equal(/Google/i.test(html), false);
+  // Feature-gated fail-closed invariant: Google OAuth button stays hidden on SSR until /api/auth/google/status confirms enabled
+  assert.equal(/Sign in with Google/i.test(html), false);
   assert.equal(/[→←↗↘↑↓➜➔]/.test(html), false);
+
+  // When rendered directly, official Google button preserves dark #131314 styling, 4-color SVG emblem, and zero arrows
+  const googleBtnMod = loadWebModule<{
+    GoogleSignInButton: React.FC<{ label?: string; testId?: string }>;
+  }>('components/auth/GoogleSignInButton.tsx');
+  const btnHtml = renderToStaticMarkup(
+    React.createElement(googleBtnMod.GoogleSignInButton, { label: 'Sign in with Google' }),
+  );
+  assert.match(btnHtml, /Sign in with Google/);
+  assert.match(btnHtml, /#131314/);
+  assert.match(btnHtml, /#EA4335/);
+  assert.match(btnHtml, /#4285F4/);
+  assert.match(btnHtml, /#34A853/);
+  assert.equal(/[→←↗↘↑↓➜➔]/.test(btnHtml), false);
 });
 
 test('Navbar renders seamless canvas integration only on /login and leaves other public routes untouched', () => {

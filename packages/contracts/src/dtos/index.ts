@@ -30,7 +30,16 @@ export interface AccountEligibilityDto {
   ageStatus: VerificationStatus;
   studentStatus: VerificationStatus;
   programmeFamily?: ProgrammeFamily | null;
+  programmeSource?: string | null;
   pathwayCode?: PathwayCode | string | null;
+  admissionYear?: number | null;
+  entryTerm?: string | null;
+  cohortSource?: string | null;
+  emailParserVersion?: string | null;
+  dobSource?: string | null;
+  dobPermissionStatus?: string | null;
+  credentialSource?: string | null;
+  credentialVerifiedAt?: string | null;
   discoveryEligible: boolean;
   ageVerifiedAt?: string | null;
   studentVerifiedAt?: string | null;
@@ -50,13 +59,21 @@ export interface VerificationCaseDto {
   evidenceCount?: number;
 }
 
+export interface AccountAuthMethodsDto {
+  hasPassword: boolean;
+  googleLinked: boolean;
+  googleEmailMasked?: string | null;
+}
+
 export interface SafeAccountMeDto {
   id: string;
   email: string;
   displayName: string | null;
   accountStatus: AccountStatus | string;
   emailVerified: boolean;
+  emailVerificationMethod?: string | null;
   hasPassword: boolean;
+  authMethods?: AccountAuthMethodsDto;
   lifecycleState: AccountLifecycleState;
   eligibility: AccountEligibilityDto | null;
   profile: ProfileDto | null;

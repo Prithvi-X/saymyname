@@ -37,11 +37,19 @@ export default function PrivacyPage() {
         </h2>
         <div className="space-y-3 text-sm sm:text-[15px] text-[#B6C3D6] leading-relaxed">
           <p>
-            We collect your approved IIT Madras BS study email address, a securely salted
-            cryptographic password hash, your 18+ age eligibility check outcome, and your BS
-            programme family and pathway level (Foundation, Diploma, or Degree). Verification case
-            evidence, when submitted, is stored inside private access-controlled Cloudflare R2
-            storage with time-bounded retention schedules and separated from public member cards.
+            We collect your approved IIT Madras BS institutional Google Workspace identity and study
+            email address, an optional salted cryptographic password hash, your BS programme family
+            (derived automatically from your verified institutional email domain), optional admission
+            cohort metadata when supported by your student address format (keeping numeric student
+            roll sequences private and never published), and your 18+ age eligibility check outcome.
+            During IITM Google onboarding, if you grant permission to the Google People API birthday
+            scope (<code className="text-[#8CE7FF]">user.birthday.read</code>), we read your
+            Google profile birth date solely to verify 18+ eligibility privately; if declined or
+            incomplete, you can submit your date of birth manually. Neither your exact date of
+            birth nor Google account data is ever exposed publicly, shared with advertisers, or used
+            for model training. Non-government verification case evidence, when submitted, is stored
+            inside private access-controlled Cloudflare R2 storage with time-bounded retention
+            schedules.
           </p>
           <p className="text-[#F1F5FB]">
             SayMyName does not collect or accept government-issued identity documents in the current

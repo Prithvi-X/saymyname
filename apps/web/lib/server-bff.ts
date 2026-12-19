@@ -4,6 +4,9 @@ import * as crypto from 'crypto';
 export const ACCESS_COOKIE = 'smn_access_token';
 export const REFRESH_COOKIE = 'smn_refresh_token';
 export const CSRF_COOKIE = 'smn_csrf';
+export const OAUTH_TX_COOKIE = 'smn_oauth_tx';
+export const OAUTH_INTENT_COOKIE = 'smn_oauth_intent';
+export const GOOGLE_SIGNUP_COOKIE = 'smn_google_signup';
 
 export function getBackendBaseUrl(): string {
   const defaultLocal = 'http://127.0.0.1:4000';
@@ -75,6 +78,85 @@ export function clearAuthCookies(request: NextRequest, response: NextResponse) {
     secure,
     maxAge: 0,
   });
+}
+
+export function setOAuthTransactionCookies(
+  request: NextRequest,
+  response: NextResponse,
+  txBindingToken: string,
+  intent: 'signin' | 'signup' | 'link' | 'birthday_retry',
+) {
+  const secure = isSecureCookie(request);
+  response.cookies.set(OAUTH_TX_COOKIE, txBindingToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure,
+    maxAge: 10 * 60,
+  });
+  response.cookies.set(OAUTH_INTENT_COOKIE, intent, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure,
+    maxAge: 10 * 60,
+  });
+}
+
+export function clearOAuthTransactionCookies(request: NextRequest, response: NextResponse) {
+  const secure = isSecureCookie(request);
+  response.cookies.set(OAUTH_TX_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure,
+    maxAge: 0,
+  });
+  response.cookies.set(OAUTH_INTENT_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure,
+    maxAge: 0,
+  });
+}
+
+export function setGoogleSignupCookie(
+  request: NextRequest,
+  response: NextResponse,
+  reservationToken: string,
+) {
+  response.cookies.set(GOOGLE_SIGNUP_COOKIE, reservationToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: isSecureCookie(request),
+    maxAge: 30 * 60,
+  });
+}
+
+export function clearGoogleSignupCookie(request: NextRequest, response: NextResponse) {
+  response.cookies.set(GOOGLE_SIGNUP_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: isSecureCookie(request),
+    maxAge: 0,
+  });
+}
+
+export async function refreshBffSessionTokens(refreshToken: string) {
+  return refreshSessionTokens(refreshToken);
+}
+
+export function resolveRequestOrigin(request: NextRequest): string {
+  const proto = (request.headers.get('x-forwarded-proto') || request.nextUrl.protocol || 'http:')
+    .replace(/:$/, '');
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  if (host) {
+    return `${proto}://${host}`;
+  }
+  return request.nextUrl.origin;
 }
 
 /**

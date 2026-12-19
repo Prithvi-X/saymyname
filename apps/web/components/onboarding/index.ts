@@ -1,5 +1,6 @@
 export * from './OnboardingAlert';
 export * from './OnboardingProgress';
+export * from './IdentityRecognitionCard';
 export * from './StepAccountForm';
 export * from './StepEmailOtpForm';
 export * from './StepAgeForm';

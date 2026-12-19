@@ -4,11 +4,14 @@ import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   calculateAgeYears,
+  isApprovedIitmBsEmail,
   isPrivateIdentifierLike,
   normalizeInstitutionalEmail,
 } from '@saymyname/validation';
+import { resolveGoogleOAuthErrorMessage } from '../../lib/google-auth-helpers';
 import { AccountLifecycleState, ProgrammeFamily } from '@saymyname/contracts';
 import {
+  IdentityRecognitionCard,
   OnboardingAlert,
   OnboardingProgress,
   StepAccountForm,
@@ -27,6 +30,7 @@ import {
   INTENTION_OPTIONS,
   PROGRAMME_OPTIONS,
   resolveOnboardingStepIndex,
+  resolveSmartGoogleStepIndex,
   validateOtpInput,
   validateRegisterInputs,
   type OnboardingViewStage,
@@ -43,9 +47,20 @@ function OnboardingContent() {
   const loginHref = appendSafeReturnUrl('/login', rawReturn);
 
   const [view, setView] = useState<OnboardingViewStage>('register');
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    const msg = resolveGoogleOAuthErrorMessage(searchParams.get('oauth_error'));
+    return msg || null;
+  });
+  const [notice, setNotice] = useState<string | null>(() =>
+    searchParams.get('from') === 'signin'
+      ? 'This Google account is not yet linked to a SayMyName account. Enter your IITM BS email below to register, or Sign In with your institutional email and password to connect Google in Account Security.'
+      : null,
+  );
   const [busy, setBusy] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleSignupActive, setGoogleSignupActive] = useState(false);
+  const [googleEmailHint, setGoogleEmailHint] = useState<string | null>(null);
 
   // Step 1 & 2: Register + OTP
   const [email, setEmail] = useState(searchParams.get('email') || '');
@@ -104,6 +119,42 @@ function OnboardingContent() {
     return () => clearTimeout(t);
   }, [cooldownSec]);
 
+  // Google OAuth availability & pending Google signup reservation hydration
+  useEffect(() => {
+    if (authLoading || lifecycleState !== AccountLifecycleState.UNAUTHENTICATED) return;
+    let cancelled = false;
+
+    if (typeof api.getGoogleAuthStatus === 'function') {
+      api
+        .getGoogleAuthStatus()
+        .then((res) => {
+          if (!cancelled && res?.enabled) setGoogleEnabled(true);
+        })
+        .catch(() => null);
+    }
+
+    if (typeof api.getGoogleSignupStatus === 'function') {
+      api
+        .getGoogleSignupStatus()
+        .then((status) => {
+          if (cancelled) return;
+          if (status?.active) {
+            setGoogleSignupActive(true);
+            setGoogleEmailHint(status.emailHint || null);
+          } else if (searchParams.get('google') === '1') {
+            setError(
+              'Your Google onboarding session expired or could not be confirmed. Continue with Google again or register using your institutional email and password.',
+            );
+          }
+        })
+        .catch(() => null);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, lifecycleState, searchParams]);
+
   const loadVerificationAndDraft = useCallback(async () => {
     try {
       const [caseList, catalog, profile] = await Promise.all([
@@ -145,6 +196,13 @@ function OnboardingContent() {
       // Initial draft hydration is best-effort
     }
   }, []);
+
+  // Sync server-detected programmeFamily cleanly from institutional eligibility
+  useEffect(() => {
+    if (user?.eligibility?.programmeFamily) {
+      setProgrammeFamily(user.eligibility.programmeFamily);
+    }
+  }, [user?.eligibility?.programmeFamily]);
 
   // Authoritative backend lifecycleState synchronization
   useEffect(() => {
@@ -192,10 +250,76 @@ function OnboardingContent() {
     }
   }, [authLoading, lifecycleState, router, searchParams, email, loadVerificationAndDraft]);
 
+  const handleGoogleContinue = async () => {
+    setError(null);
+    setNotice(null);
+    setGoogleLoading(true);
+    try {
+      const res = await api.startGoogleAuth({
+        intent: 'signup',
+        ...(rawReturn ? { returnUrl: rawReturn } : {}),
+      });
+      window.location.assign(res.authorizationUrl);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Google signup is unavailable right now. Continue with your IITM BS email and password.',
+      );
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleCancelGoogleSignup = async () => {
+    setError(null);
+    setNotice(null);
+    await api.cancelGoogleSignup().catch(() => null);
+    setGoogleSignupActive(false);
+    setGoogleEmailHint(null);
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setNotice(null);
+
+    if (googleSignupActive) {
+      const normalizedEmail = normalizeInstitutionalEmail(email || '');
+      if (!isApprovedIitmBsEmail(normalizedEmail)) {
+        setError(
+          'Phase 1 accepts approved IIT Madras BS study domains (@study.iitm.ac.in, @ds/es/ae/mg.study.iitm.ac.in) only.',
+        );
+        return;
+      }
+      if (regDisplayName.trim() && isPrivateIdentifierLike(regDisplayName)) {
+        setError('Display name cannot be an email address or student roll number.');
+        return;
+      }
+
+      setBusy(true);
+      try {
+        const res = await api.completeGoogleSignup({
+          email: normalizedEmail,
+          ...(regDisplayName.trim() ? { displayName: regDisplayName.trim() } : {}),
+        });
+        setGoogleSignupActive(false);
+        setGoogleEmailHint(null);
+        setEmail(normalizedEmail);
+        setCooldownSec(res.cooldownSeconds || 60);
+        setDevOtpHint(res.devOtp || null);
+        setNotice(res.message);
+        setView('otp');
+      } catch (err: unknown) {
+        if ((err as { code?: string } | null)?.code === 'OAUTH_STATE_INVALID') {
+          setGoogleSignupActive(false);
+          setGoogleEmailHint(null);
+        }
+        setError(err instanceof Error ? err.message : 'Could not complete Google registration.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
 
     const validation = validateRegisterInputs(email, password, confirmPassword);
     if (!validation.valid || !validation.normalizedEmail) {
@@ -265,6 +389,26 @@ function OnboardingContent() {
       setError(err instanceof Error ? err.message : 'Verification code invalid or expired.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleRetryGoogleBirthday = async () => {
+    setError(null);
+    setNotice(null);
+    setGoogleLoading(true);
+    try {
+      const res = await api.startGoogleAuth({
+        intent: 'birthday_retry',
+        returnUrl: '/onboarding',
+      });
+      window.location.assign(res.authorizationUrl);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not connect to Google right now. Enter your date of birth below to continue.',
+      );
+      setGoogleLoading(false);
     }
   };
 
@@ -480,8 +624,28 @@ function OnboardingContent() {
     );
   }
 
-  const activeStepIdx = resolveOnboardingStepIndex(view);
+  const isSmartGoogleFlow = Boolean(
+    user?.authMethods?.googleLinked ||
+      user?.eligibility?.credentialSource === 'IITM_ISSUED_STUDENT_EMAIL',
+  );
+  const activeStepIdx = isSmartGoogleFlow
+    ? resolveSmartGoogleStepIndex(view)
+    : resolveOnboardingStepIndex(view);
   const needsInfo = lifecycleState === AccountLifecycleState.VERIFICATION_NEEDS_INFORMATION;
+  const dobPerm = user?.eligibility?.dobPermissionStatus || null;
+  const googleBirthdayFallbackMessage =
+    isSmartGoogleFlow &&
+    user?.eligibility?.ageStatus === 'not_started' &&
+    dobPerm &&
+    dobPerm !== 'granted'
+      ? "We couldn't retrieve a complete birthday from your Google profile. Please enter your date of birth to continue."
+      : null;
+  const canRetryGoogleBirthday = Boolean(
+    isSmartGoogleFlow &&
+      user?.authMethods?.googleLinked &&
+      user?.eligibility?.ageStatus === 'not_started' &&
+      dobPerm !== 'denied',
+  );
   const programmeLabel =
     PROGRAMME_OPTIONS.find((opt) => opt.value === programmeFamily)?.label ||
     'IITM BS Programme';
@@ -522,11 +686,31 @@ function OnboardingContent() {
             </span>
           </div>
 
-          {view !== 'suspended' ? <OnboardingProgress currentStepIndex={activeStepIdx} /> : null}
+          {view !== 'suspended' ? (
+            <OnboardingProgress
+              currentStepIndex={activeStepIdx}
+              mode={isSmartGoogleFlow ? 'smart-google' : 'standard'}
+            />
+          ) : null}
         </header>
 
         {/* Main Step Surface */}
         <div className="rounded-[12px] border border-[#2B4266] bg-[#0D172A]/95 p-5 sm:p-8 shadow-[0_20px_48px_rgba(3,7,18,0.65)]">
+          {isSmartGoogleFlow &&
+          user?.emailVerified &&
+          (view === 'age' || view === 'student' || view === 'review' || view === 'profile') ? (
+            <IdentityRecognitionCard
+              email={user.email}
+              programmeFamily={user.eligibility?.programmeFamily}
+              admissionYear={user.eligibility?.admissionYear}
+              entryTerm={user.eligibility?.entryTerm}
+              ageStatus={user.eligibility?.ageStatus}
+              dobSource={user.eligibility?.dobSource}
+              dobPermissionStatus={user.eligibility?.dobPermissionStatus}
+              credentialSource={user.eligibility?.credentialSource}
+              compact={view === 'profile'}
+            />
+          ) : null}
           {view === 'suspended' ? (
             <div className="space-y-4">
               <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#F07878]">
@@ -551,10 +735,16 @@ function OnboardingContent() {
               notice={notice}
               loading={busy}
               loginHref={loginHref}
+              googleEnabled={googleEnabled}
+              googleLoading={googleLoading}
+              googleSignupActive={googleSignupActive}
+              googleEmailHint={googleEmailHint}
               onEmailChange={setEmail}
               onPasswordChange={setPassword}
               onConfirmPasswordChange={setConfirmPassword}
               onDisplayNameChange={setRegDisplayName}
+              onGoogleContinue={handleGoogleContinue}
+              onCancelGoogleSignup={() => void handleCancelGoogleSignup()}
               onSubmit={handleRegister}
             />
           ) : null}
@@ -588,6 +778,10 @@ function OnboardingContent() {
               error={error}
               notice={notice}
               loading={busy}
+              googleBirthdayFallbackMessage={googleBirthdayFallbackMessage}
+              canRetryGoogleBirthday={canRetryGoogleBirthday}
+              googleRetryLoading={googleLoading}
+              onRetryGoogleBirthday={() => void handleRetryGoogleBirthday()}
               onDateOfBirthChange={setDob}
               onSubmit={handleAgeSubmit}
             />

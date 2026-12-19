@@ -202,3 +202,107 @@ export class DeleteAccountDto {
   @MaxLength(200)
   reason?: string;
 }
+
+export class GoogleOAuthStartDto {
+  @ApiProperty({ enum: ['signin', 'signup'] })
+  @IsString()
+  @IsIn(['signin', 'signup'])
+  intent: 'signin' | 'signup';
+
+  @ApiPropertyOptional({ description: 'Validated safe internal return path' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  returnUrl?: string;
+}
+
+export class GoogleLinkStartDto {
+  @ApiPropertyOptional({ description: 'Validated safe internal return path' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  returnUrl?: string;
+
+  @ApiPropertyOptional({
+    description: 'Step-up current password when linking Google to a password-protected account',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  currentPassword?: string;
+}
+
+export class GoogleOAuthCallbackDto {
+  @ApiPropertyOptional({ description: 'Google OAuth authorization code' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  code?: string;
+
+  @ApiPropertyOptional({ description: 'Opaque state parameter echoed by Google' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  state?: string;
+
+  @ApiPropertyOptional({ description: 'Error code returned from Google consent screen' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  error?: string;
+
+  @ApiPropertyOptional({ description: 'Browser transaction binding token from HttpOnly cookie' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  txBindingToken?: string;
+}
+
+export class GoogleSignupStatusDto {
+  @ApiProperty({ description: 'Opaque Google onboarding reservation token' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(256)
+  signupReservationToken: string;
+}
+
+export class GoogleCompleteSignupDto {
+  @ApiProperty({ description: 'Opaque Google onboarding reservation token' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(256)
+  signupReservationToken: string;
+
+  @ApiProperty({
+    example: 'student@ds.study.iitm.ac.in',
+    description: 'Approved IIT Madras non-campus BS student institutional email',
+  })
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @ApiPropertyOptional({
+    example: 'Aarav',
+    description: 'Optional preferred public display name or pseudonym (never roll number or Google photo)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  displayName?: string;
+}
+
+export class GoogleUnlinkDto {
+  @ApiProperty({ description: 'Current account password required before unlinking Google' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  currentPassword: string;
+}
+
+export class SetAccountPasswordDto {
+  @ApiProperty({ example: 'StrongPassphrase123!', minLength: 8, maxLength: 128 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  newPassword: string;
+}
