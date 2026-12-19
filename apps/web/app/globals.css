@@ -807,3 +807,20 @@ button {
 [data-living-pref="quiet"] [data-testid="login-form-panel"]::after {
   display: none !important;
 }
+
+/* Custom Pixel Signal cursor active ONLY when PixelCursorReticle enables it
+   (fine-pointer desktop public/auth routes, never Quiet or reduced-motion Auto). */
+html[data-ps-custom-cursor="on"],
+html[data-ps-custom-cursor="on"] * {
+  cursor: none !important;
+}
+
+@keyframes ps-cursor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ps-cursor-spin {
+  animation: ps-cursor-spin 0.9s steps(8) infinite;
+}
