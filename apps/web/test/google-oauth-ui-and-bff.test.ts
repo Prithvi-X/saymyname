@@ -145,7 +145,31 @@ test('Google OAuth onboarding UI switches cleanly between feature-disabled, enab
     }),
   );
   assert.match(enabledHtml, /Continue with IITM Google/);
-  assert.match(enabledHtml, /Create Account/);
+  assert.match(enabledHtml, /Continue with email &amp; password/);
+  assert.equal(enabledHtml.includes('Minimum 8 characters'), false);
+
+  const expandedEmailHtml = renderToStaticMarkup(
+    React.createElement(StepAccountForm, {
+      email: '',
+      password: '',
+      confirmPassword: '',
+      displayName: '',
+      error: null,
+      loading: false,
+      loginHref: '/login',
+      googleEnabled: true,
+      emailFormExpanded: true,
+      onEmailChange: () => {},
+      onPasswordChange: () => {},
+      onConfirmPasswordChange: () => {},
+      onDisplayNameChange: () => {},
+      onGoogleContinue: () => {},
+      onSubmit: () => {},
+    }),
+  );
+  assert.match(expandedEmailHtml, /Use IITM Google instead/);
+  assert.match(expandedEmailHtml, /Minimum 8 characters/);
+  assert.match(expandedEmailHtml, /Create Account/);
 
   const googleVerifiedHtml = renderToStaticMarkup(
     React.createElement(StepAccountForm, {

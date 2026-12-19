@@ -19,6 +19,8 @@ export interface StepAccountFormProps {
   googleLoading?: boolean;
   googleSignupActive?: boolean;
   googleEmailHint?: string | null;
+  emailFormExpanded?: boolean;
+  onToggleEmailForm?: (expanded: boolean) => void;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onConfirmPasswordChange: (value: string) => void;
@@ -29,8 +31,9 @@ export interface StepAccountFormProps {
 }
 
 /**
- * Step 01 — Account Registration Form.
- * Validates IITM BS domain eligibility, 8+ char password, and pseudonym/first-name hygiene.
+ * Step 01 — Minimal Google-first Account Registration Form.
+ * When IITM Google OAuth is enabled, only the Google CTA and a secondary
+ * "Continue with email & password" toggle are shown by default to keep entry calm and scannable.
  */
 export const StepAccountForm: React.FC<StepAccountFormProps> = ({
   email,
@@ -45,6 +48,8 @@ export const StepAccountForm: React.FC<StepAccountFormProps> = ({
   googleLoading = false,
   googleSignupActive = false,
   googleEmailHint = null,
+  emailFormExpanded,
+  onToggleEmailForm,
   onEmailChange,
   onPasswordChange,
   onConfirmPasswordChange,
@@ -53,19 +58,31 @@ export const StepAccountForm: React.FC<StepAccountFormProps> = ({
   onCancelGoogleSignup,
   onSubmit,
 }) => {
+  const [internalEmailExpanded, setInternalEmailExpanded] = React.useState(false);
+  const canUseGoogleFirst = !googleSignupActive && googleEnabled && Boolean(onGoogleContinue);
+  const isEmailExpanded =
+    !canUseGoogleFirst || Boolean(emailFormExpanded ?? internalEmailExpanded);
+
+  const setExpanded = (next: boolean) => {
+    setInternalEmailExpanded(next);
+    onToggleEmailForm?.(next);
+  };
+
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <div className="space-y-1.5">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8CE7FF]">
-          Step 01 · Member Account
-        </p>
-        <h2 className="text-[22px] sm:text-[24px] font-display font-bold tracking-[-0.015em] text-[#F1F5FB]">
+        {isEmailExpanded ? (
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8CE7FF]">
+            Step 01 · Member Account
+          </p>
+        ) : null}
+        <h2 className="text-[22px] sm:text-[26px] font-display font-bold tracking-[-0.02em] text-[#F1F5FB]">
           {googleSignupActive ? 'Verify your IITM study email' : 'Create your account'}
         </h2>
         <p className="text-[13px] leading-relaxed text-[#B6C3D6]">
           {googleSignupActive
-            ? 'Google authentication does not confirm IIT Madras BS enrolment. Verify an approved study inbox to continue.'
-            : 'Eligibility requires an official IIT Madras non-campus BS email address and confirmed 18+ age.'}
+            ? 'Verify an approved IITM BS study inbox to finish connecting your account.'
+            : 'Official IIT Madras non-campus BS students (18+) only.'}
         </p>
       </div>
 
@@ -96,8 +113,8 @@ export const StepAccountForm: React.FC<StepAccountFormProps> = ({
       {error ? <OnboardingAlert variant="danger">{error}</OnboardingAlert> : null}
       {notice ? <OnboardingAlert variant="info">{notice}</OnboardingAlert> : null}
 
-      {!googleSignupActive && googleEnabled && onGoogleContinue ? (
-        <div className="space-y-3">
+      {canUseGoogleFirst && !isEmailExpanded ? (
+        <div className="space-y-4">
           <GoogleSignInButton
             label="Continue with IITM Google"
             onClick={onGoogleContinue}
@@ -105,76 +122,105 @@ export const StepAccountForm: React.FC<StepAccountFormProps> = ({
             disabled={loading}
             testId="onboarding-google-btn"
           />
-          <p className="text-[12px] leading-relaxed text-[#9AB0CE]">
-            Use your official IIT Madras student account (<span className="font-mono text-[#B6C3D6]">@*.study.iitm.ac.in</span>) to verify your programme automatically. With your permission, we also read your Google profile birthday strictly to confirm 18+ eligibility privately — your date of birth is never published on your profile, and you can enter it manually if unavailable.
+          <p className="text-[12px] leading-relaxed text-[#8797B0] text-center">
+            Auto-verifies your <span className="font-mono text-[#B6C3D6]">@*.study.iitm.ac.in</span> programme. Your date of birth stays private.
           </p>
+
           <div className="relative flex items-center py-0.5" aria-hidden="true">
             <div className="flex-grow border-t border-[#2B4266]/70" />
             <span className="px-3 text-[11px] font-mono uppercase tracking-[0.14em] text-[#8797B0]">
-              or register with email &amp; password
+              or
             </span>
             <div className="flex-grow border-t border-[#2B4266]/70" />
           </div>
-        </div>
-      ) : null}
 
-      <Input
-        theme="pixel-signal"
-        label="IITM Student Email"
-        type="email"
-        required
-        autoComplete="email"
-        placeholder="rollnumber@ds.study.iitm.ac.in"
-        helperText="Approved: @study.iitm.ac.in, @ds/es/ae/mg.study.iitm.ac.in"
-        value={email}
-        onChange={(e) => onEmailChange(e.target.value)}
-      />
-
-      <Input
-        theme="pixel-signal"
-        label="Public First Name or Pseudonym (Optional)"
-        type="text"
-        placeholder="e.g., Aarav"
-        helperText="Keep full legal name, roll number, and phone number private."
-        value={displayName}
-        onChange={(e) => onDisplayNameChange(e.target.value)}
-      />
-
-      {!googleSignupActive ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <PasswordInput
+          <Button
             theme="pixel-signal"
-            label="Password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            placeholder="Minimum 8 characters"
-            value={password}
-            onChange={(e) => onPasswordChange(e.target.value)}
-          />
-          <PasswordInput
-            theme="pixel-signal"
-            label="Confirm Password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            placeholder="Re-enter password"
-            value={confirmPassword}
-            onChange={(e) => onConfirmPasswordChange(e.target.value)}
-          />
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            disabled={loading || googleLoading}
+            onClick={() => setExpanded(true)}
+            data-testid="onboarding-use-email-btn"
+          >
+            Continue with email &amp; password
+          </Button>
         </div>
-      ) : null}
+      ) : (
+        <div className="space-y-5">
+          {canUseGoogleFirst ? (
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="text-[12.5px] font-medium text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
+                data-testid="onboarding-back-to-google-btn"
+              >
+                Use IITM Google instead
+              </button>
+            </div>
+          ) : null}
 
-      <Button
-        theme="pixel-signal"
-        type="submit"
-        variant="primary"
-        size="lg"
-        className="w-full"
-        isLoading={loading}
-      >
-        {googleSignupActive ? 'Verify Institutional Email' : 'Create Account'}
-      </Button>
+          <Input
+            theme="pixel-signal"
+            label="IITM Student Email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="rollnumber@ds.study.iitm.ac.in"
+            helperText="Approved: @study.iitm.ac.in, @ds/es/ae/mg.study.iitm.ac.in"
+            value={email}
+            onChange={(e) => onEmailChange(e.target.value)}
+          />
+
+          <Input
+            theme="pixel-signal"
+            label="Public First Name or Pseudonym (Optional)"
+            type="text"
+            placeholder="e.g., Aarav"
+            helperText="Keep full legal name, roll number, and phone number private."
+            value={displayName}
+            onChange={(e) => onDisplayNameChange(e.target.value)}
+          />
+
+          {!googleSignupActive ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <PasswordInput
+                theme="pixel-signal"
+                label="Password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="Minimum 8 characters"
+                value={password}
+                onChange={(e) => onPasswordChange(e.target.value)}
+              />
+              <PasswordInput
+                theme="pixel-signal"
+                label="Confirm Password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChange={(e) => onConfirmPasswordChange(e.target.value)}
+              />
+            </div>
+          ) : null}
+
+          <Button
+            theme="pixel-signal"
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="w-full"
+            isLoading={loading}
+          >
+            {googleSignupActive ? 'Verify Institutional Email' : 'Create Account'}
+          </Button>
+        </div>
+      )}
 
       <div className="pt-4 border-t border-[#2B4266]/70 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#8797B0]">
         <span>Already registered?</span>
