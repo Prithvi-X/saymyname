@@ -67,6 +67,9 @@ function createMockSvgEl(initialAttrs: Record<string, string | number> = {}) {
     getAttribute(name: string) {
       return attrs.get(name) ?? null;
     },
+    removeAttribute(name: string) {
+      attrs.delete(name);
+    },
     getBoundingClientRect() {
       return { left: 0, top: 0, width: 1600, height: 1000, right: 1600, bottom: 1000 };
     },
@@ -80,8 +83,8 @@ function createFakeHost(): {
   trailPool: TrailNodeRecord[];
   ripplePool: RippleGroupRecord[];
 } {
-  const nearEl = createMockSvgEl({ x: 380, y: 180, width: 34, 'fill-opacity': 0.5 });
-  const farEl = createMockSvgEl({ x: 1480, y: 880, width: 18, 'fill-opacity': 0.22 });
+  const nearEl = createMockSvgEl({ x: 380, y: 180, width: 34, 'fill-opacity': 0.5, fill: '#1677F2' });
+  const farEl = createMockSvgEl({ x: 1480, y: 880, width: 18, 'fill-opacity': 0.22, fill: '#1249A8' });
 
   const nearPx: PixelNodeRecord = {
     el: nearEl as unknown as SVGRectElement,
@@ -89,6 +92,8 @@ function createFakeHost(): {
     y: 180,
     size: 34,
     baseOpacity: 0.5,
+    baseFill: '#1677F2',
+    baseStrokeOpacity: 0,
     isPink: false,
     isForeground: false,
   };
@@ -99,23 +104,25 @@ function createFakeHost(): {
     y: 880,
     size: 18,
     baseOpacity: 0.22,
+    baseFill: '#1249A8',
+    baseStrokeOpacity: 0,
     isPink: false,
     isForeground: true,
   };
 
-  const trailPool: TrailNodeRecord[] = Array.from({ length: 10 }, () => ({
+  const trailPool: TrailNodeRecord[] = Array.from({ length: 12 }, () => ({
     el: createMockSvgEl({ 'fill-opacity': 0 }) as unknown as SVGRectElement,
     active: false,
     x: 0,
     y: 0,
-    size: 10,
+    size: 16,
     createdAt: 0,
     fill: '#35C8F4',
   }));
 
   const ripplePool: RippleGroupRecord[] = Array.from({ length: 2 }, () => ({
     groupEl: createMockSvgEl() as unknown as SVGGElement,
-    rects: Array.from({ length: 8 }, () => createMockSvgEl({ 'fill-opacity': 0 }) as unknown as SVGRectElement),
+    rects: Array.from({ length: 12 }, () => createMockSvgEl({ 'fill-opacity': 0 }) as unknown as SVGRectElement),
     active: false,
     x: 0,
     y: 0,
@@ -289,7 +296,7 @@ test('LivingFieldController attaches single listener set, coalesces rAF, illumin
     const farOp = Number(farPx.el.getAttribute('fill-opacity'));
     assert.ok(nearOp > nearPx.baseOpacity, 'Nearby pixel should brighten smoothly');
     assert.equal(farOp, farPx.baseOpacity, 'Distant pixel must stay unaffected');
-    assert.ok(trailPool.filter((t) => t.active).length <= 10, 'Trail pool stays bounded');
+    assert.ok(trailPool.filter((t) => t.active).length <= 12, 'Trail pool stays bounded');
 
     // Ripple check: interactive button target must NOT activate ripple
     const downFn = [...(listeners.pointerdown || [])][0] as (e: Record<string, unknown>) => void;

@@ -6,6 +6,8 @@ export interface PixelNodeRecord {
   y: number;
   size: number;
   baseOpacity: number;
+  baseFill: string;
+  baseStrokeOpacity: number;
   isPink: boolean;
   isForeground: boolean;
 }
@@ -36,6 +38,7 @@ export interface LivingFieldHost {
   viewBoxW: number;
   viewBoxH: number;
   bgGradientEl: HTMLElement | null;
+  cursorGlowEl?: SVGCircleElement | null;
   mainLayerEl: SVGGElement | null;
   foreLayerEl: SVGGElement | null;
   pixels: PixelNodeRecord[];
@@ -66,10 +69,14 @@ const RIPPLE_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [0, -1],
   [0, 1],
-  [-0.75, -0.75],
-  [0.75, -0.75],
-  [-0.75, 0.75],
-  [0.75, 0.75],
+  [-0.78, -0.78],
+  [0.78, -0.78],
+  [-0.78, 0.78],
+  [0.78, 0.78],
+  [-0.5, -0.18],
+  [0.5, 0.18],
+  [0.18, -0.5],
+  [-0.18, 0.5],
 ];
 
 function nowMs(): number {
@@ -248,10 +255,18 @@ export class LivingFieldController {
     if (host.bgGradientEl) host.bgGradientEl.style.transform = '';
     if (host.mainLayerEl) host.mainLayerEl.style.transform = '';
     if (host.foreLayerEl) host.foreLayerEl.style.transform = '';
+    if (host.cursorGlowEl) host.cursorGlowEl.setAttribute('opacity', '0');
 
     for (const px of host.pixels) {
       px.el.style.transform = '';
       px.el.setAttribute('fill-opacity', String(px.baseOpacity));
+      px.el.setAttribute('fill', px.baseFill);
+      if (px.baseStrokeOpacity > 0) {
+        px.el.setAttribute('stroke-opacity', String(px.baseStrokeOpacity));
+      } else {
+        px.el.removeAttribute('stroke');
+        px.el.removeAttribute('stroke-opacity');
+      }
     }
 
     for (const tr of host.trailPool) {
@@ -424,8 +439,8 @@ export class LivingFieldController {
       if (poolLen <= 0) continue;
       const slot = host.trailPool[this.trailCursorIdx % poolLen];
       this.trailCursorIdx = (this.trailCursorIdx + 1) % poolLen;
-      const snapX = Math.round(svgPt.x / 6) * 6;
-      const snapY = Math.round(svgPt.y / 6) * 6;
+      const snapX = Math.round(svgPt.x / 18) * 18;
+      const snapY = Math.round(svgPt.y / 18) * 18;
       slot.active = true;
       slot.x = snapX - slot.size / 2;
       slot.y = snapY - slot.size / 2;
@@ -509,6 +524,19 @@ export class LivingFieldController {
           ? this.clientToSvgCoords(host, this.clientX, this.clientY)
           : null;
 
+      if (host.cursorGlowEl) {
+        if (svgPt && this.preset.maxDisplacementPx > 0) {
+          host.cursorGlowEl.setAttribute('cx', svgPt.x.toFixed(1));
+          host.cursorGlowEl.setAttribute('cy', svgPt.y.toFixed(1));
+          host.cursorGlowEl.setAttribute(
+            'opacity',
+            (0.9 * this.currentAttenuation).toFixed(2),
+          );
+        } else {
+          host.cursorGlowEl.setAttribute('opacity', '0');
+        }
+      }
+
       if (svgPt && this.preset.proximityRadius > 0) {
         const radius = this.preset.proximityRadius;
         const radiusSq = radius * radius;
@@ -529,8 +557,29 @@ export class LivingFieldController {
           const atten = this.currentAttenuation;
           const toneScale = px.isPink ? this.preset.pinkResponseScale : 1;
           const boost = falloff * this.preset.maxIlluminationBoost * atten * toneScale;
-          const nextOpacity = Number(Math.min(0.95, px.baseOpacity + boost).toFixed(3));
+          const nextOpacity = Number(Math.min(1, px.baseOpacity + boost).toFixed(3));
           px.el.setAttribute('fill-opacity', String(nextOpacity));
+
+          // Crisp highlight color shift & glowing rim on strongly illuminated tiles
+          const strength = falloff * atten;
+          if (!px.isPink && strength > 0.36) {
+            px.el.setAttribute('fill', strength > 0.72 ? '#8CE7FF' : '#35C8F4');
+            px.el.setAttribute('stroke', '#8CE7FF');
+            px.el.setAttribute('stroke-opacity', (strength * 0.65).toFixed(2));
+            px.el.setAttribute('stroke-width', '1');
+          } else if (px.isPink && strength > 0.45) {
+            px.el.setAttribute('fill', '#F2789F');
+            px.el.setAttribute('stroke', '#F2789F');
+            px.el.setAttribute('stroke-opacity', (strength * 0.48).toFixed(2));
+            px.el.setAttribute('stroke-width', '1');
+          } else {
+            px.el.setAttribute('fill', px.baseFill);
+            if (px.baseStrokeOpacity > 0) {
+              px.el.setAttribute('stroke-opacity', String(px.baseStrokeOpacity));
+            } else {
+              px.el.removeAttribute('stroke-opacity');
+            }
+          }
 
           if (this.preset.maxDisplacementPx > 0 && dist > 4) {
             const disp = falloff * this.preset.maxDisplacementPx * atten;
@@ -555,7 +604,7 @@ export class LivingFieldController {
           tr.el.setAttribute('fill-opacity', '0');
         } else {
           const life = 1 - age / this.preset.trailDurationMs;
-          const opacity = (life * life * 0.48 * this.currentAttenuation).toFixed(3);
+          const opacity = (life * 0.68 * this.currentAttenuation).toFixed(3);
           tr.el.setAttribute('fill-opacity', opacity);
           anyTrailsActive = true;
         }
@@ -573,10 +622,11 @@ export class LivingFieldController {
         } else {
           const p = age / this.preset.rippleDurationMs;
           const easeOut = 1 - Math.pow(1 - p, 2.2);
-          const spread = 14 + easeOut * 66;
-          const size = Math.max(4, Math.round(11 - p * 5));
-          const alpha = ((1 - p) * (this.preset.mode === 'auth-interactive' ? 0.55 : 0.72)).toFixed(3);
-          for (let i = 0; i < rp.rects.length; i++) {
+          const spread = 16 + easeOut * 102;
+          const size = Math.max(7, Math.round(14 - p * 6));
+          const alpha = ((1 - p) * (this.preset.mode === 'auth-interactive' ? 0.78 : 0.9)).toFixed(3);
+          const ringCount = Math.min(rp.rects.length, RIPPLE_OFFSETS.length);
+          for (let i = 0; i < ringCount; i++) {
             const [ox, oy] = RIPPLE_OFFSETS[i];
             const rect = rp.rects[i];
             rect.setAttribute('x', (rp.x + ox * spread - size / 2).toFixed(1));
@@ -594,6 +644,13 @@ export class LivingFieldController {
     for (const [el, px] of this.excitedPixels.entries()) {
       if (!nextActiveMap.has(el)) {
         el.setAttribute('fill-opacity', String(px.baseOpacity));
+        el.setAttribute('fill', px.baseFill);
+        if (px.baseStrokeOpacity > 0) {
+          el.setAttribute('stroke-opacity', String(px.baseStrokeOpacity));
+        } else {
+          el.removeAttribute('stroke');
+          el.removeAttribute('stroke-opacity');
+        }
         el.style.transform = '';
       }
     }
