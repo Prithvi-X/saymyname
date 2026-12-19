@@ -48,6 +48,7 @@ function loadWebModule<T = Record<string, unknown>>(relPathFromWeb: string): T {
 const {
   applyCapabilityOverrides,
   LIVING_FIELD_PRESETS,
+  parseLivingFieldUserPref,
   resolveLivingFieldPreset,
 } = loadWebModule<typeof import('../lib/living-field-config')>('lib/living-field-config.ts');
 
@@ -198,25 +199,77 @@ test('Route preset resolver assigns exact Living Field modes and intensity level
   assert.equal(resolveLivingFieldPreset('/', { isErrorBoundary: true }).mode, 'static');
 });
 
-test('Capability overrides honor prefers-reduced-motion, coarse touch pointers, and low-power mode', () => {
+test('Capability overrides honor prefers-reduced-motion optical tier, explicit Full/Quiet prefs, coarse touch pointers, and low-power mode', () => {
+  assert.equal(parseLivingFieldUserPref('auto'), 'auto');
+  assert.equal(parseLivingFieldUserPref('full'), 'full');
+  assert.equal(parseLivingFieldUserPref('quiet'), 'quiet');
+  assert.equal(parseLivingFieldUserPref('invalid'), 'auto');
+  assert.equal(parseLivingFieldUserPref(null), 'auto');
+
+  // Auto + reduced-motion: zero motion, calm optical hover stays ON
   const reduced = applyCapabilityOverrides(LIVING_FIELD_PRESETS.home, {
     finePointer: true,
     reducedMotion: true,
   });
   assert.equal(reduced.pointerInteractive, false);
+  assert.equal(reduced.opticalHoverEnabled, true);
+  assert.ok(reduced.maxIlluminationBoost > 0 && reduced.maxIlluminationBoost <= 0.28);
   assert.equal(reduced.trailEnabled, false);
   assert.equal(reduced.rippleEnabled, false);
   assert.equal(reduced.parallaxEnabled, false);
   assert.equal(reduced.ambientMotion, false);
+  assert.equal(reduced.reticleEnabled, false);
   assert.equal(reduced.maxDisplacementPx, 0);
+
+  // Explicit 'full' opt-in overrides OS reduced-motion on public-interactive routes
+  const reducedOptIn = applyCapabilityOverrides(
+    LIVING_FIELD_PRESETS.home,
+    { finePointer: true, reducedMotion: true },
+    'full',
+  );
+  assert.equal(reducedOptIn.pointerInteractive, true);
+  assert.equal(reducedOptIn.opticalHoverEnabled, true);
+  assert.equal(reducedOptIn.trailEnabled, true);
+  assert.equal(reducedOptIn.rippleEnabled, true);
+  assert.equal(reducedOptIn.parallaxEnabled, true);
+  assert.equal(reducedOptIn.ambientMotion, true);
+  assert.equal(reducedOptIn.reticleEnabled, true);
+
+  // Member Quiet ALWAYS ignores 'full' opt-in
+  const memberQuietOptIn = applyCapabilityOverrides(
+    LIVING_FIELD_PRESETS['member-quiet'],
+    { finePointer: true, reducedMotion: false },
+    'full',
+  );
+  assert.equal(memberQuietOptIn.pointerInteractive, false);
+  assert.equal(memberQuietOptIn.opticalHoverEnabled, false);
+  assert.equal(memberQuietOptIn.reticleEnabled, false);
+  assert.equal(memberQuietOptIn.ambientMotion, false);
+
+  // Explicit 'quiet' turns off all effects including optical hover and reticle
+  const quiet = applyCapabilityOverrides(
+    LIVING_FIELD_PRESETS.home,
+    { finePointer: true, reducedMotion: false },
+    'quiet',
+  );
+  assert.equal(quiet.pointerInteractive, false);
+  assert.equal(quiet.opticalHoverEnabled, false);
+  assert.equal(quiet.trailEnabled, false);
+  assert.equal(quiet.rippleEnabled, false);
+  assert.equal(quiet.parallaxEnabled, false);
+  assert.equal(quiet.ambientMotion, false);
+  assert.equal(quiet.reticleEnabled, false);
+  assert.equal(quiet.maxDisplacementPx, 0);
 
   const touch = applyCapabilityOverrides(LIVING_FIELD_PRESETS.home, {
     finePointer: false,
     reducedMotion: false,
   });
   assert.equal(touch.pointerInteractive, false);
+  assert.equal(touch.opticalHoverEnabled, false);
   assert.equal(touch.trailEnabled, false);
   assert.equal(touch.parallaxEnabled, false);
+  assert.equal(touch.reticleEnabled, false);
   assert.equal(touch.rippleEnabled, true);
 
   const lowPow = applyCapabilityOverrides(LIVING_FIELD_PRESETS.home, {
@@ -226,6 +279,7 @@ test('Capability overrides honor prefers-reduced-motion, coarse touch pointers, 
   });
   assert.equal(lowPow.trailEnabled, false);
   assert.equal(lowPow.parallaxEnabled, false);
+  assert.equal(lowPow.reticleEnabled, false);
   assert.ok(lowPow.maxDisplacementPx <= 2);
 });
 

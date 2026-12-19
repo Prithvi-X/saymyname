@@ -28,11 +28,26 @@ export type LivingFieldPresetId =
   | 'member-quiet'
   | 'error-static';
 
+export type LivingFieldUserPref = 'auto' | 'full' | 'quiet';
+
+export const LIVING_FIELD_PREF_STORAGE_KEY = 'smn_living_field_pref';
+
+export function parseLivingFieldUserPref(raw: string | null | undefined): LivingFieldUserPref {
+  if (raw === 'full' || raw === 'quiet' || raw === 'auto') {
+    return raw;
+  }
+  return 'auto';
+}
+
 export interface LivingFieldPreset {
   id: LivingFieldPresetId;
   mode: LivingFieldMode;
   intensity: LivingFieldIntensityLevel;
   pointerInteractive: boolean;
+  /** Zero-motion optical light response (opacity/color glow only, no displacement/drift). */
+  opticalHoverEnabled?: boolean;
+  /** Enables the subtle hollow Pixel Signal cursor reticle on fine-pointer non-member routes. */
+  reticleEnabled?: boolean;
   proximityRadius: number;
   maxIlluminationBoost: number;
   maxDisplacementPx: number;
@@ -285,18 +300,69 @@ export function resolveLivingFieldPreset(
 }
 
 /**
- * Applies device capability & reduced-motion constraints without mutating base preset records.
+ * Applies device capability, reduced-motion, and explicit local user preference
+ * overrides without mutating base preset records.
+ *
+ * - `member-quiet` and `static` routes ALWAYS remain fully silent regardless of preference.
+ * - `userPref === 'quiet'` disables all optical, motion, trail, ripple, and reticle effects.
+ * - `userPref === 'auto'` with OS `prefers-reduced-motion: reduce` disables ALL vestibular
+ *   motion (drift, displacement, trails, ripples, parallax, reticle) while preserving calm
+ *   zero-motion optical illumination (`opticalHoverEnabled: true`) for fine-pointer devices.
+ * - `userPref === 'full'` explicitly opts into full Living Field effects on eligible routes.
  */
 export function applyCapabilityOverrides(
   preset: LivingFieldPreset,
   capabilities: DeviceCapabilityState,
+  userPref: LivingFieldUserPref = 'auto',
 ): LivingFieldPreset {
-  if (capabilities.reducedMotion || preset.mode === 'member-quiet' || preset.mode === 'static') {
+  if (preset.mode === 'member-quiet' || preset.mode === 'static' || userPref === 'quiet') {
     return {
       ...preset,
       pointerInteractive: false,
+      opticalHoverEnabled: false,
+      reticleEnabled: false,
       maxDisplacementPx: 0,
       maxIlluminationBoost: 0,
+      trailEnabled: false,
+      maxTrailPoints: 0,
+      rippleEnabled: false,
+      parallaxEnabled: false,
+      parallaxLayers: [0, 0, 0],
+      ambientMotion: false,
+    };
+  }
+
+  if (userPref === 'full') {
+    if (!capabilities.finePointer) {
+      return {
+        ...preset,
+        pointerInteractive: false,
+        opticalHoverEnabled: false,
+        reticleEnabled: false,
+        maxDisplacementPx: 0,
+        maxIlluminationBoost: 0,
+        trailEnabled: false,
+        maxTrailPoints: 0,
+        parallaxEnabled: false,
+        parallaxLayers: [0, 0, 0],
+      };
+    }
+    return {
+      ...preset,
+      opticalHoverEnabled: true,
+      reticleEnabled: preset.id !== 'legal',
+    };
+  }
+
+  if (capabilities.reducedMotion) {
+    const allowOptical = capabilities.finePointer;
+    return {
+      ...preset,
+      pointerInteractive: false,
+      opticalHoverEnabled: allowOptical,
+      reticleEnabled: false,
+      maxDisplacementPx: 0,
+      maxIlluminationBoost: allowOptical ? Math.min(0.28, preset.maxIlluminationBoost) : 0,
       trailEnabled: false,
       maxTrailPoints: 0,
       rippleEnabled: false,
@@ -312,6 +378,8 @@ export function applyCapabilityOverrides(
     return {
       ...preset,
       pointerInteractive: false,
+      opticalHoverEnabled: false,
+      reticleEnabled: false,
       maxDisplacementPx: 0,
       maxIlluminationBoost: 0,
       trailEnabled: false,
@@ -324,6 +392,8 @@ export function applyCapabilityOverrides(
   if (capabilities.lowPower) {
     return {
       ...preset,
+      opticalHoverEnabled: true,
+      reticleEnabled: false,
       trailEnabled: false,
       maxTrailPoints: 0,
       parallaxEnabled: false,
@@ -332,5 +402,9 @@ export function applyCapabilityOverrides(
     };
   }
 
-  return preset;
+  return {
+    ...preset,
+    opticalHoverEnabled: true,
+    reticleEnabled: preset.id !== 'legal',
+  };
 }

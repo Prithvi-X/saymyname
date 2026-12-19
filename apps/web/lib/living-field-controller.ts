@@ -64,19 +64,24 @@ const INTERACTIVE_SELECTOR =
 const FORM_DAMPEN_SELECTOR =
   'input, textarea, select, button, a, form, [role="dialog"], [role="alert"], [role="menuitem"], [role="tab"], [data-testid="login-form-panel"]';
 
-const RIPPLE_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+const SPOTLIGHT_CARD_SELECTOR = '[data-ps-spotlight="true"], [data-testid="login-form-panel"]';
+
+const RIPPLE_WAVE_1_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-1, 0],
   [1, 0],
   [0, -1],
   [0, 1],
-  [-0.78, -0.78],
-  [0.78, -0.78],
+  [-0.72, -0.72],
+  [0.72, 0.72],
+];
+
+const RIPPLE_WAVE_2_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-0.78, 0.78],
-  [0.78, 0.78],
-  [-0.5, -0.18],
-  [0.5, 0.18],
-  [0.18, -0.5],
-  [-0.18, 0.5],
+  [0.78, -0.78],
+  [-0.95, -0.32],
+  [0.95, 0.32],
+  [0.32, -0.95],
+  [-0.32, 0.95],
 ];
 
 function nowMs(): number {
@@ -118,6 +123,7 @@ export class LivingFieldController {
   private targetParallaxY = 0;
   private dampenActive = false;
   private currentAttenuation = 1;
+  private activeSpotlightCard: HTMLElement | null = null;
 
   // Lightweight metrics for verification & telemetry
   private frameCount = 0;
@@ -136,7 +142,9 @@ export class LivingFieldController {
     this.lowPower = lowPower;
 
     const needsListeners =
-      (nextPreset.pointerInteractive || nextPreset.rippleEnabled) &&
+      (nextPreset.pointerInteractive ||
+        nextPreset.opticalHoverEnabled ||
+        nextPreset.rippleEnabled) &&
       nextPreset.mode !== 'member-quiet' &&
       nextPreset.mode !== 'static';
 
@@ -158,7 +166,9 @@ export class LivingFieldController {
       host.cachedRect = host.svgEl.getBoundingClientRect();
     }
     const needsListeners =
-      (this.preset.pointerInteractive || this.preset.rippleEnabled) &&
+      (this.preset.pointerInteractive ||
+        this.preset.opticalHoverEnabled ||
+        this.preset.rippleEnabled) &&
       this.preset.mode !== 'member-quiet' &&
       this.preset.mode !== 'static';
 
@@ -282,6 +292,13 @@ export class LivingFieldController {
     }
   }
 
+  private clearActiveSpotlight(): void {
+    if (this.activeSpotlightCard) {
+      this.activeSpotlightCard.style.setProperty('--ps-spot-op', '0');
+      this.activeSpotlightCard = null;
+    }
+  }
+
   private resetVisualState(): void {
     this.pointerActive = false;
     this.dampenActive = false;
@@ -291,6 +308,7 @@ export class LivingFieldController {
     this.targetParallaxX = 0;
     this.targetParallaxY = 0;
     this.activePixelCount = 0;
+    this.clearActiveSpotlight();
     this.excitedPixels.clear();
     for (const host of this.hosts.values()) {
       this.resetHostVisuals(host);
@@ -334,11 +352,14 @@ export class LivingFieldController {
     this.pointerActive = false;
     this.targetParallaxX = 0;
     this.targetParallaxY = 0;
+    this.clearActiveSpotlight();
     this.scheduleRaf();
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
-    if (!this.preset.pointerInteractive || this.docHidden) return;
+    const pointerActiveMode =
+      this.preset.pointerInteractive || Boolean(this.preset.opticalHoverEnabled);
+    if (!pointerActiveMode || this.docHidden) return;
     if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
 
     const dx = Math.abs(e.clientX - this.clientX);
@@ -348,6 +369,27 @@ export class LivingFieldController {
     this.pointerActive = true;
     this.clientX = e.clientX;
     this.clientY = e.clientY;
+
+    // Update border-only spotlight CSS variables on the hovered Pixel Signal card
+    const targetEl = e.target as Element | null;
+    const spotCard =
+      targetEl && typeof targetEl.closest === 'function'
+        ? (targetEl.closest(SPOTLIGHT_CARD_SELECTOR) as HTMLElement | null)
+        : null;
+    if (spotCard) {
+      if (this.activeSpotlightCard && this.activeSpotlightCard !== spotCard) {
+        this.activeSpotlightCard.style.setProperty('--ps-spot-op', '0');
+      }
+      this.activeSpotlightCard = spotCard;
+      if (typeof spotCard.getBoundingClientRect === 'function') {
+        const cr = spotCard.getBoundingClientRect();
+        spotCard.style.setProperty('--ps-mx', `${(e.clientX - cr.left).toFixed(1)}px`);
+        spotCard.style.setProperty('--ps-my', `${(e.clientY - cr.top).toFixed(1)}px`);
+        spotCard.style.setProperty('--ps-spot-op', '1');
+      }
+    } else if (this.activeSpotlightCard) {
+      this.clearActiveSpotlight();
+    }
 
     if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerHeight > 0) {
       this.targetParallaxX = (e.clientX / window.innerWidth - 0.5) * 2;
@@ -519,18 +561,21 @@ export class LivingFieldController {
       }
 
       // 2. Proximity illumination & bounded displacement on visible pixels only
+      const pointerOrOptical =
+        this.preset.pointerInteractive || Boolean(this.preset.opticalHoverEnabled);
       const svgPt =
-        this.pointerActive && this.preset.pointerInteractive
+        this.pointerActive && pointerOrOptical
           ? this.clientToSvgCoords(host, this.clientX, this.clientY)
           : null;
 
       if (host.cursorGlowEl) {
-        if (svgPt && this.preset.maxDisplacementPx > 0) {
+        if (svgPt && pointerOrOptical) {
           host.cursorGlowEl.setAttribute('cx', svgPt.x.toFixed(1));
           host.cursorGlowEl.setAttribute('cy', svgPt.y.toFixed(1));
+          const glowPeak = this.preset.pointerInteractive ? 0.9 : 0.62;
           host.cursorGlowEl.setAttribute(
             'opacity',
-            (0.9 * this.currentAttenuation).toFixed(2),
+            (glowPeak * this.currentAttenuation).toFixed(2),
           );
         } else {
           host.cursorGlowEl.setAttribute('opacity', '0');
@@ -610,33 +655,70 @@ export class LivingFieldController {
         }
       }
 
-      // 4. Advance square-pixel click/tap ripples
+      // 4. Staggered 2-wave orthographic square-pixel click/tap ripples
+      const wave2DelayMs = 90;
       for (const rp of host.ripplePool) {
         if (!rp.active) continue;
         const age = now - rp.startedAt;
-        if (age >= this.preset.rippleDurationMs || !this.preset.rippleEnabled) {
+        const totalDuration = this.preset.rippleDurationMs + wave2DelayMs;
+        if (age >= totalDuration || !this.preset.rippleEnabled) {
           rp.active = false;
           for (const r of rp.rects) {
             r.setAttribute('fill-opacity', '0');
           }
-        } else {
-          const p = age / this.preset.rippleDurationMs;
-          const easeOut = 1 - Math.pow(1 - p, 2.2);
-          const spread = 16 + easeOut * 102;
-          const size = Math.max(7, Math.round(14 - p * 6));
-          const alpha = ((1 - p) * (this.preset.mode === 'auth-interactive' ? 0.78 : 0.9)).toFixed(3);
-          const ringCount = Math.min(rp.rects.length, RIPPLE_OFFSETS.length);
-          for (let i = 0; i < ringCount; i++) {
-            const [ox, oy] = RIPPLE_OFFSETS[i];
-            const rect = rp.rects[i];
-            rect.setAttribute('x', (rp.x + ox * spread - size / 2).toFixed(1));
-            rect.setAttribute('y', (rp.y + oy * spread - size / 2).toFixed(1));
-            rect.setAttribute('width', String(size));
-            rect.setAttribute('height', String(size));
-            rect.setAttribute('fill-opacity', alpha);
-          }
-          anyRipplesActive = true;
+          continue;
         }
+
+        const p1 = Math.min(1, Math.max(0, age / (this.preset.rippleDurationMs * 0.72)));
+        const ease1 = 1 - Math.pow(1 - p1, 2.4);
+        const spread1 = 10 + ease1 * 56;
+        const size1 = Math.max(4, Math.round(9 - p1 * 5));
+        const alpha1 =
+          p1 >= 1
+            ? '0'
+            : ((1 - p1) * (this.preset.mode === 'auth-interactive' ? 0.85 : 0.95)).toFixed(3);
+
+        const p2 =
+          age < wave2DelayMs
+            ? 0
+            : Math.min(1, (age - wave2DelayMs) / this.preset.rippleDurationMs);
+        const ease2 = 1 - Math.pow(1 - p2, 2.1);
+        const spread2 = 22 + ease2 * 116;
+        const size2 = Math.max(6, Math.round(13 - p2 * 6));
+        const alpha2 =
+          age < wave2DelayMs || p2 >= 1
+            ? '0'
+            : ((1 - p2) * (this.preset.mode === 'auth-interactive' ? 0.62 : 0.78)).toFixed(3);
+
+        const w1Count = Math.min(RIPPLE_WAVE_1_OFFSETS.length, rp.rects.length);
+        for (let i = 0; i < w1Count; i++) {
+          const [ox, oy] = RIPPLE_WAVE_1_OFFSETS[i];
+          const rect = rp.rects[i];
+          const sx = Math.round((rp.x + ox * spread1 - size1 / 2) / 4) * 4;
+          const sy = Math.round((rp.y + oy * spread1 - size1 / 2) / 4) * 4;
+          rect.setAttribute('x', String(sx));
+          rect.setAttribute('y', String(sy));
+          rect.setAttribute('width', String(size1));
+          rect.setAttribute('height', String(size1));
+          rect.setAttribute('fill', i === 0 ? '#F2789F' : '#35C8F4');
+          rect.setAttribute('fill-opacity', alpha1);
+        }
+
+        for (let j = 0; j < RIPPLE_WAVE_2_OFFSETS.length; j++) {
+          const rectIdx = w1Count + j;
+          if (rectIdx >= rp.rects.length) break;
+          const [ox, oy] = RIPPLE_WAVE_2_OFFSETS[j];
+          const rect = rp.rects[rectIdx];
+          const sx = Math.round((rp.x + ox * spread2 - size2 / 2) / 4) * 4;
+          const sy = Math.round((rp.y + oy * spread2 - size2 / 2) / 4) * 4;
+          rect.setAttribute('x', String(sx));
+          rect.setAttribute('y', String(sy));
+          rect.setAttribute('width', String(size2));
+          rect.setAttribute('height', String(size2));
+          rect.setAttribute('fill', j % 2 === 0 ? '#6BB5FF' : '#1677F2');
+          rect.setAttribute('fill-opacity', alpha2);
+        }
+        anyRipplesActive = true;
       }
     }
 
