@@ -725,7 +725,7 @@ describe('IITM Smart Identity, OIDC, Email Parser & Birthday Verification Tests'
     const verSvc = new VerificationService(prisma);
     const idSvc = new IdentityService(prisma, cryptoSvc, verSvc);
 
-    // Existing account with same email to prove unseen Google `sub` NEVER auto-merges
+    // Existing account with same email to verify IITM Google auto-link sign-in & conflict protection
     const existingAcc = await prisma.account.create({
       data: {
         authSubject: 'existing-sub',
@@ -791,7 +791,7 @@ describe('IITM Smart Identity, OIDC, Email Parser & Birthday Verification Tests'
       /official IIT Madras BS Google Workspace accounts/i,
     );
 
-    // 2. Unseen Google `sub` with existing institutional email triggers explicit link error, never auto-merge
+    // 2. Verified IITM Google Workspace identity matching an existing unlinked account auto-links & signs in cleanly
     mockIdentity = {
       sub: 'unseen-sub-for-existing',
       email: existingAcc.email,
@@ -802,16 +802,39 @@ describe('IITM Smart Identity, OIDC, Email Parser & Birthday Verification Tests'
       dto: { intent: 'signin' },
       clientKey: 'ip-1',
     });
+    const autoLinkRes: any = await googleSvc.handleCallback({
+      dto: {
+        code: 'code-merge',
+        state: new URL(sMergeCheck.authorizationUrl).searchParams.get('state')!,
+        txBindingToken: sMergeCheck.txBindingToken,
+      },
+      clientKey: 'ip-1',
+    });
+    assert.equal(autoLinkRes.outcome, 'authenticated');
+    assert.equal(autoLinkRes.account.email, existingAcc.email);
+    assert.equal(autoLinkRes.account.authMethods?.googleLinked, true);
+
+    // 2b. A different Google `sub` matching the same email is rejected once already linked
+    mockIdentity = {
+      sub: 'conflicting-sub-for-existing',
+      email: existingAcc.email,
+      emailVerified: true,
+      hd: 'ds.study.iitm.ac.in',
+    };
+    const sConflictCheck = await googleSvc.startOAuth({
+      dto: { intent: 'signin' },
+      clientKey: 'ip-1',
+    });
     await assert.rejects(
       googleSvc.handleCallback({
         dto: {
-          code: 'code-merge',
-          state: new URL(sMergeCheck.authorizationUrl).searchParams.get('state')!,
-          txBindingToken: sMergeCheck.txBindingToken,
+          code: 'code-merge-conflict',
+          state: new URL(sConflictCheck.authorizationUrl).searchParams.get('state')!,
+          txBindingToken: sConflictCheck.txBindingToken,
         },
         clientKey: 'ip-1',
       }),
-      /already exists.*connect Google in Account Security/i,
+      /already linked to a different Google identity/i,
     );
 
     // 3. Full Smart IITM Google Signup with complete birthday -> jumps directly to PROFILE_INCOMPLETE!

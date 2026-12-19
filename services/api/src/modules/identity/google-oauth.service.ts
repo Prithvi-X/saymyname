@@ -667,11 +667,16 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
       };
     }
 
-    // Previously unseen Google `sub` NEVER auto-merges into an existing account by email.
+    // Verified IITM Google Workspace identity matching an existing account's institutional email:
+    // auto-link atomically only when no different Google `sub` is already bound to that account.
     const existingAccountByEmail = await this.prisma.account
       .findUnique({
         where: { email: verified.email },
-        select: { id: true, deletedAt: true, accountStatus: true },
+        include: {
+          eligibility: true,
+          profile: true,
+          externalIdentities: { where: { provider: 'google' } },
+        },
       })
       .catch(() => null);
 
@@ -682,11 +687,89 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
           message: 'This institutional account is closed or suspended.',
         });
       }
-      throw new ConflictException({
-        code: 'ACCOUNT_EXISTS_LINK_REQUIRED',
-        message:
-          'An account already exists with this IITM institutional email. Sign in with your institutional password to connect Google in Account Security.',
-      });
+
+      const existingGoogle = existingAccountByEmail.externalIdentities?.[0];
+      if (existingGoogle && existingGoogle.providerSubject !== verified.sub) {
+        throw new ConflictException({
+          code: 'ACCOUNT_HAS_GOOGLE',
+          message: 'This SayMyName account is already linked to a different Google identity.',
+        });
+      }
+
+      let linkedAccount = existingAccountByEmail;
+      if (!existingGoogle) {
+        try {
+          linkedAccount = await this.prisma.$transaction(async (tx) => {
+            const createdIdentity = await tx.externalIdentity.create({
+              data: {
+                accountId: existingAccountByEmail.id,
+                provider: 'google',
+                providerSubject: verified.sub,
+                providerEmail: verified.email,
+                providerEmailVerified: true,
+                hostedDomain: verified.hd,
+                linkedAt: now,
+                lastUsedAt: now,
+              },
+            });
+
+            if (!existingAccountByEmail.emailVerifiedAt) {
+              return tx.account.update({
+                where: { id: existingAccountByEmail.id },
+                data: {
+                  emailVerifiedAt: now,
+                  emailVerificationMethod:
+                    existingAccountByEmail.emailVerificationMethod || 'google_workspace_oidc',
+                  ...(existingAccountByEmail.accountStatus === 'registered'
+                    ? { accountStatus: 'pending_verification' }
+                    : {}),
+                },
+                include: {
+                  eligibility: true,
+                  profile: true,
+                  externalIdentities: { where: { provider: 'google' } },
+                },
+              });
+            }
+
+            return {
+              ...existingAccountByEmail,
+              externalIdentities: [createdIdentity],
+            };
+          });
+        } catch (err: any) {
+          if (err?.code === 'P2002') {
+            throw new ConflictException({
+              code: 'ACCOUNT_HAS_GOOGLE',
+              message: 'This account is already connected to a Google identity. Please retry signing in.',
+            });
+          }
+          throw err;
+        }
+      }
+
+      await this.prisma.auditEvent
+        .create({
+          data: {
+            actorId: linkedAccount.id,
+            action: 'identity.google_autolink_signin',
+            resourceType: 'account',
+            resourceId: linkedAccount.id,
+            metadata: { provider: 'google', hd: verified.hd },
+          },
+        })
+        .catch(() => null);
+
+      const issued = await this.identityService.issueAuthenticatedSessionForAccount(
+        linkedAccount,
+        'Signed in cleanly with IITM Google.',
+      );
+
+      return {
+        outcome: 'authenticated' as const,
+        returnPath: sanitizeOAuthReturnPath(txRecord.returnPath),
+        ...issued,
+      };
     }
 
     const birthdayResult: GoogleBirthdayResult = hasBirthdayReadScope(grantedScope)
