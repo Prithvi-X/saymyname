@@ -606,7 +606,11 @@ function OnboardingContent() {
         acceptGuidelinesConsent: consentAccepted,
       });
       await refreshUser();
-      router.replace('/discover');
+      if (typeof window !== 'undefined') {
+        window.location.replace('/discover');
+      } else {
+        router.replace('/discover');
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to publish profile yet.');
     } finally {
@@ -628,6 +632,22 @@ function OnboardingContent() {
     return (
       <div className="flex-1 min-h-full bg-[#070B16] flex items-center justify-center p-6 text-[13px] text-[#8797B0]">
         Checking account verification state...
+      </div>
+    );
+  }
+
+  if (lifecycleState === AccountLifecycleState.ACTIVE_MEMBER) {
+    return (
+      <div className="flex-1 min-h-full bg-[#070B16] flex items-center justify-center p-6 text-[13px] text-[#8797B0]">
+        Opening Discover...
+      </div>
+    );
+  }
+
+  if (lifecycleState !== AccountLifecycleState.UNAUTHENTICATED && view === 'register') {
+    return (
+      <div className="flex-1 min-h-full bg-[#070B16] flex items-center justify-center p-6 text-[13px] text-[#8797B0]">
+        Loading your verification step...
       </div>
     );
   }
@@ -661,7 +681,10 @@ function OnboardingContent() {
     PROGRAMME_OPTIONS.find((opt) => opt.value === (lockedProgrammeFamily || programmeFamily))
       ?.label || 'IITM BS Programme';
 
-  const isUnifiedSignupCanvas = view === 'register' && !googleSignupActive;
+  const isUnifiedSignupCanvas =
+    lifecycleState === AccountLifecycleState.UNAUTHENTICATED &&
+    view === 'register' &&
+    !googleSignupActive;
 
   if (isUnifiedSignupCanvas) {
     return (

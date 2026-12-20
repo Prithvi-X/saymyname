@@ -157,6 +157,14 @@ function LoginFormContent() {
     }
   };
 
+  if (!authLoading && lifecycleState === 'ACTIVE_MEMBER') {
+    return (
+      <div className="flex-1 min-h-full bg-[#060A15] flex items-center justify-center p-6 text-[#8797B0] text-[13px]">
+        Opening Discover...
+      </div>
+    );
+  }
+
   return (
     <LoginCanvas>
       <div className="space-y-4">
