@@ -585,7 +585,8 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
           backfillData.emailParserVersion = parsedIdentity.parserVersion;
         }
         if (
-          existingEligibility.studentStatus === 'not_started' &&
+          (existingEligibility.studentStatus === 'not_started' ||
+            existingEligibility.studentStatus === 'pending') &&
           existingEligibility.ageStatus !== 'rejected' &&
           (existingEligibility.programmeFamily || parsedIdentity.programmeFamily)
         ) {
@@ -609,6 +610,19 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
               existingEligibility?.studentStatus === 'approved')) &&
           account.accountStatus !== 'suspended' &&
           !account.deletedAt;
+
+        if (backfillData.studentStatus === 'approved') {
+          await this.prisma.verificationCase
+            .updateMany({
+              where: {
+                accountId: account.id,
+                checkType: 'student_enrolment',
+                status: 'pending',
+              },
+              data: { status: 'approved', decidedAt: now },
+            })
+            .catch(() => null);
+        }
 
         account = await this.prisma.account
           .update({
@@ -698,6 +712,54 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
 
       let linkedAccount = existingAccountByEmail;
       if (!existingGoogle) {
+        const existingElig = existingAccountByEmail.eligibility;
+        const autoLinkEligData: Record<string, any> = {};
+        if (existingElig) {
+          if (
+            parsedIdentity.programmeFamily &&
+            (!existingElig.programmeFamily ||
+              (existingElig.studentStatus !== 'approved' &&
+                existingElig.programmeFamily !== parsedIdentity.programmeFamily))
+          ) {
+            autoLinkEligData.programmeFamily = parsedIdentity.programmeFamily;
+            autoLinkEligData.programmeSource = parsedIdentity.programmeSource;
+          }
+          if (
+            !existingElig.admissionYear &&
+            parsedIdentity.admissionYear &&
+            parsedIdentity.entryTermName
+          ) {
+            autoLinkEligData.admissionYear = parsedIdentity.admissionYear;
+            autoLinkEligData.entryTerm = parsedIdentity.entryTermName;
+            autoLinkEligData.cohortSource = parsedIdentity.cohortSource;
+            autoLinkEligData.emailParserVersion = parsedIdentity.parserVersion;
+          }
+          if (
+            (existingElig.studentStatus === 'not_started' ||
+              existingElig.studentStatus === 'pending') &&
+            existingElig.ageStatus !== 'rejected' &&
+            (parsedIdentity.programmeFamily || existingElig.programmeFamily)
+          ) {
+            autoLinkEligData.studentStatus = 'approved';
+            autoLinkEligData.studentVerifiedAt = now;
+            autoLinkEligData.credentialSource = 'IITM_ISSUED_STUDENT_EMAIL';
+            autoLinkEligData.credentialVerifiedAt = now;
+            if (existingElig.ageStatus === 'approved') {
+              autoLinkEligData.discoveryEligible = true;
+              autoLinkEligData.verifiedAt = existingElig.verifiedAt || now;
+              autoLinkEligData.verifiedBy =
+                existingElig.verifiedBy || 'IITM_ISSUED_STUDENT_EMAIL';
+            }
+          }
+        }
+
+        const promoteActive =
+          (autoLinkEligData.discoveryEligible === true ||
+            (existingElig?.ageStatus === 'approved' &&
+              existingElig?.studentStatus === 'approved')) &&
+          existingAccountByEmail.accountStatus !== 'suspended' &&
+          !existingAccountByEmail.deletedAt;
+
         try {
           linkedAccount = await this.prisma.$transaction(async (tx) => {
             const createdIdentity = await tx.externalIdentity.create({
@@ -713,15 +775,41 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
               },
             });
 
-            if (!existingAccountByEmail.emailVerifiedAt) {
+            if (autoLinkEligData.studentStatus === 'approved') {
+              await tx.verificationCase
+                .updateMany({
+                  where: {
+                    accountId: existingAccountByEmail.id,
+                    checkType: 'student_enrolment',
+                    status: 'pending',
+                  },
+                  data: { status: 'approved', decidedAt: now },
+                })
+                .catch(() => null);
+            }
+
+            if (!existingAccountByEmail.emailVerifiedAt || Object.keys(autoLinkEligData).length > 0) {
               return tx.account.update({
                 where: { id: existingAccountByEmail.id },
                 data: {
-                  emailVerifiedAt: now,
-                  emailVerificationMethod:
-                    existingAccountByEmail.emailVerificationMethod || 'google_workspace_oidc',
-                  ...(existingAccountByEmail.accountStatus === 'registered'
-                    ? { accountStatus: 'pending_verification' }
+                  ...(!existingAccountByEmail.emailVerifiedAt
+                    ? {
+                        emailVerifiedAt: now,
+                        emailVerificationMethod:
+                          existingAccountByEmail.emailVerificationMethod || 'google_workspace_oidc',
+                      }
+                    : {}),
+                  ...(promoteActive
+                    ? { accountStatus: 'active' }
+                    : existingAccountByEmail.accountStatus === 'registered'
+                      ? { accountStatus: 'pending_verification' }
+                      : {}),
+                  ...(Object.keys(autoLinkEligData).length > 0
+                    ? {
+                        eligibility: {
+                          update: autoLinkEligData,
+                        },
+                      }
                     : {}),
                 },
                 include: {

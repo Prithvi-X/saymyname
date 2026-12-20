@@ -10,6 +10,7 @@ import * as crypto from 'crypto';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PrismaService } from '../../prisma/prisma.service';
+import { parseIitmInstitutionalEmail } from '@saymyname/validation';
 import { MatchAuthorizationService } from '../safety/match-authorization.service';
 import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
 import {
@@ -273,11 +274,30 @@ export class VerificationService {
     assertNoProhibitedGovIdReference(dto.evidenceObjectKey);
     assertNoProhibitedGovIdReference(dto.studentRollNo);
 
+    const account = await this.prisma.account
+      ?.findUnique({
+        where: { id: accountId },
+        select: { id: true, email: true, emailVerifiedAt: true, emailVerificationMethod: true },
+      })
+      ?.catch(() => null);
+
+    const parsedEmail = account?.email ? parseIitmInstitutionalEmail(account.email) : null;
+    const lockedProgrammeFamily = parsedEmail?.programmeFamily || null;
+
+    if (lockedProgrammeFamily && dto.programmeFamily !== lockedProgrammeFamily) {
+      throw new BadRequestException(
+        'Your programme is automatically locked to the one indicated by your verified IITM student email.',
+      );
+    }
+
     const evaluation = await this.studentAdapter.evaluateSubmission({
-      programmeFamily: dto.programmeFamily,
+      programmeFamily: lockedProgrammeFamily || dto.programmeFamily,
       pathwayCode: dto.pathwayCode,
       institutionalReference: dto.studentRollNo,
     });
+
+    const autoApproveStudent = Boolean(account?.emailVerifiedAt && lockedProgrammeFamily);
+    const now = new Date();
 
     const current = await this.prisma.accountEligibility
       .findUnique({ where: { accountId } })
@@ -311,33 +331,53 @@ export class VerificationService {
       }
     }
 
+    const nextStudentStatus = autoApproveStudent ? 'approved' : 'pending';
+    const nextAgeStatus = current?.ageStatus || 'pending';
+    const nextDiscoveryEligible = autoApproveStudent && nextAgeStatus === 'approved';
+    const nextProgrammeSource = lockedProgrammeFamily ? parsedEmail!.programmeSource : 'user_selected';
+    const nextCredentialSource = autoApproveStudent ? 'IITM_ISSUED_STUDENT_EMAIL' : 'MANUAL_REVIEW';
+
     const result = await this.prisma.$transaction(async (tx) => {
       const eligibility = await tx.accountEligibility.upsert({
         where: { accountId },
         create: {
           accountId,
-          ageStatus: current?.ageStatus || 'pending',
-          studentStatus: 'pending',
+          ageStatus: nextAgeStatus,
+          studentStatus: nextStudentStatus,
           programmeFamily: evaluation.programmeFamily,
-          programmeSource: 'user_selected',
+          programmeSource: nextProgrammeSource,
           pathwayCode: evaluation.pathwayCode,
-          credentialSource: 'MANUAL_REVIEW',
-          discoveryEligible: false,
-          verifiedBy: null,
-          verifiedAt: null,
+          admissionYear: parsedEmail?.admissionYear ?? null,
+          entryTerm: parsedEmail?.entryTermName ?? null,
+          cohortSource: parsedEmail?.cohortSource ?? null,
+          emailParserVersion: parsedEmail?.parserVersion ?? null,
+          credentialSource: nextCredentialSource,
+          credentialVerifiedAt: autoApproveStudent ? now : null,
+          studentVerifiedAt: autoApproveStudent ? now : null,
+          discoveryEligible: nextDiscoveryEligible,
+          verifiedBy: nextDiscoveryEligible ? 'IITM_ISSUED_STUDENT_EMAIL' : null,
+          verifiedAt: nextDiscoveryEligible ? now : null,
           reviewNotes: `pathway:${evaluation.pathwayCode}`,
         },
         update: {
           programmeFamily: evaluation.programmeFamily,
-          programmeSource: 'user_selected',
+          programmeSource: nextProgrammeSource,
           pathwayCode: evaluation.pathwayCode,
-          studentStatus: 'pending',
-          credentialSource: 'MANUAL_REVIEW',
-          credentialVerifiedAt: null,
-          discoveryEligible: false,
-          studentVerifiedAt: null,
-          verifiedAt: null,
-          verifiedBy: null,
+          ...(parsedEmail?.admissionYear && parsedEmail?.entryTermName && !current?.admissionYear
+            ? {
+                admissionYear: parsedEmail.admissionYear,
+                entryTerm: parsedEmail.entryTermName,
+                cohortSource: parsedEmail.cohortSource,
+                emailParserVersion: parsedEmail.parserVersion,
+              }
+            : {}),
+          studentStatus: nextStudentStatus,
+          credentialSource: nextCredentialSource,
+          credentialVerifiedAt: autoApproveStudent ? now : null,
+          discoveryEligible: nextDiscoveryEligible,
+          studentVerifiedAt: autoApproveStudent ? now : null,
+          verifiedAt: nextDiscoveryEligible ? now : null,
+          verifiedBy: nextDiscoveryEligible ? 'IITM_ISSUED_STUDENT_EMAIL' : null,
           reviewNotes: `pathway:${evaluation.pathwayCode}`,
         },
         include: { account: { select: { id: true, email: true, accountStatus: true } } },
@@ -345,21 +385,31 @@ export class VerificationService {
 
       await tx.account.update({
         where: { id: accountId },
-        data: { accountStatus: 'pending_verification' },
+        data: { accountStatus: nextDiscoveryEligible ? 'active' : 'pending_verification' },
       });
 
-      const inv = await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
-        reasonCode: 'verification_revoked',
-        actorId: accountId,
-        metadata: { checkType: 'student_enrolment', decision: 'pending' },
-      });
+      const inv = autoApproveStudent
+        ? { closedConversations: [] as any[] }
+        : await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
+            reasonCode: 'verification_revoked',
+            actorId: accountId,
+            metadata: { checkType: 'student_enrolment', decision: 'pending' },
+          });
+
+      if (autoApproveStudent) {
+        await tx.verificationCase.updateMany({
+          where: { accountId, checkType: 'student_enrolment', status: 'pending' },
+          data: { status: 'approved', decidedAt: now },
+        });
+      }
 
       const vCase = await tx.verificationCase.create({
         data: {
           accountId,
           checkType: 'student_enrolment',
-          providerCode: evaluation.providerCode,
-          status: 'pending',
+          providerCode: autoApproveStudent ? 'iitm_issued_student_email' : evaluation.providerCode,
+          status: nextStudentStatus,
+          decidedAt: autoApproveStudent ? now : null,
         },
       });
 

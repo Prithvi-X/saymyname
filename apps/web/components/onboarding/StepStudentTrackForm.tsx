@@ -20,6 +20,8 @@ export interface StepStudentTrackFormProps {
   notice?: string | null;
   loading: boolean;
   canReturnToReview?: boolean;
+  lockedProgrammeFamily?: string | null;
+  lockedEmailDomain?: string | null;
   onProgrammeChange: (value: string) => void;
   onPathwayChange: (value: PathwayCode) => void;
   onEvidenceTypeChange: (value: StudentEvidenceDocType) => void;
@@ -41,6 +43,8 @@ export const StepStudentTrackForm: React.FC<StepStudentTrackFormProps> = ({
   notice,
   loading,
   canReturnToReview = false,
+  lockedProgrammeFamily = null,
+  lockedEmailDomain = null,
   onProgrammeChange,
   onPathwayChange,
   onEvidenceTypeChange,
@@ -70,42 +74,66 @@ export const StepStudentTrackForm: React.FC<StepStudentTrackFormProps> = ({
         <span className="block text-[13px] font-medium text-[#B6C3D6]">
           Approved IITM BS Programme Family
         </span>
-        <div
-          role="radiogroup"
-          aria-label="IITM BS Programme Family"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
-        >
-          {PROGRAMME_OPTIONS.map((option) => {
-            const selected = programmeFamily === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => onProgrammeChange(option.value)}
-                className={`text-left rounded-[10px] border p-3.5 min-h-[56px] transition-colors ps-focus-ring ${
-                  selected
-                    ? 'bg-[#0A1430] border-[#1677F2] ring-1 ring-[#5CB8FF] text-[#F1F5FB]'
-                    : 'bg-[#070B16] border-[#2B4266] hover:border-[#48699B] text-[#B6C3D6]'
-                }`}
-              >
-                <span className="flex items-start justify-between gap-2">
-                  <span className="text-[13px] font-semibold leading-snug">{option.label}</span>
-                  <span
-                    aria-hidden="true"
-                    className={`shrink-0 mt-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                      selected ? 'border-[#5CB8FF] bg-[#1677F2]' : 'border-[#48699B]'
-                    }`}
-                  >
-                    {selected ? <span className="w-1.5 h-1.5 rounded-full bg-white" /> : null}
-                  </span>
+        {lockedProgrammeFamily ? (
+          <div
+            data-testid="locked-programme-card"
+            className="rounded-[10px] border border-[#2C6EC4]/65 bg-[#0A1430] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          >
+            <div>
+              <p className="text-[14px] font-semibold text-[#F1F5FB]">
+                {PROGRAMME_OPTIONS.find((o) => o.value === lockedProgrammeFamily)?.label ||
+                  lockedProgrammeFamily}
+              </p>
+              <p className="text-[12px] text-[#8797B0] mt-0.5">
+                Automatically verified from{' '}
+                <span className="font-mono text-[#8CE7FF]">
+                  @{lockedEmailDomain || 'study.iitm.ac.in'}
                 </span>
-                <span className="block mt-1 text-[11px] text-[#8797B0]">{option.summary}</span>
-              </button>
-            );
-          })}
-        </div>
+                . Cannot be changed manually.
+              </p>
+            </div>
+            <span className="shrink-0 inline-flex items-center self-start sm:self-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#77C5A1]/40 bg-[#132B24] text-[#77C5A1] text-[11px] font-mono uppercase tracking-[0.08em]">
+              Locked
+            </span>
+          </div>
+        ) : (
+          <div
+            role="radiogroup"
+            aria-label="IITM BS Programme Family"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+          >
+            {PROGRAMME_OPTIONS.map((option) => {
+              const selected = programmeFamily === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => onProgrammeChange(option.value)}
+                  className={`text-left rounded-[10px] border p-3.5 min-h-[56px] transition-colors ps-focus-ring ${
+                    selected
+                      ? 'bg-[#0A1430] border-[#1677F2] ring-1 ring-[#5CB8FF] text-[#F1F5FB]'
+                      : 'bg-[#070B16] border-[#2B4266] hover:border-[#48699B] text-[#B6C3D6]'
+                  }`}
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="text-[13px] font-semibold leading-snug">{option.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`shrink-0 mt-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                        selected ? 'border-[#5CB8FF] bg-[#1677F2]' : 'border-[#48699B]'
+                      }`}
+                    >
+                      {selected ? <span className="w-1.5 h-1.5 rounded-full bg-white" /> : null}
+                    </span>
+                  </span>
+                  <span className="block mt-1 text-[11px] text-[#8797B0]">{option.summary}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">

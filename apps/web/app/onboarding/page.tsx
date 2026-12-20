@@ -7,6 +7,7 @@ import {
   isApprovedIitmBsEmail,
   isPrivateIdentifierLike,
   normalizeInstitutionalEmail,
+  parseIitmInstitutionalEmail,
 } from '@saymyname/validation';
 import { resolveGoogleOAuthErrorMessage } from '../../lib/google-auth-helpers';
 import { AccountLifecycleState, ProgrammeFamily } from '@saymyname/contracts';
@@ -648,9 +649,12 @@ function OnboardingContent() {
       user?.eligibility?.ageStatus === 'not_started' &&
       dobPerm !== 'denied',
   );
+  const parsedUserEmail = user?.email ? parseIitmInstitutionalEmail(user.email) : null;
+  const lockedProgrammeFamily = parsedUserEmail?.programmeFamily || null;
+  const lockedEmailDomain = user?.email?.split('@')[1]?.toLowerCase() || null;
   const programmeLabel =
-    PROGRAMME_OPTIONS.find((opt) => opt.value === programmeFamily)?.label ||
-    'IITM BS Programme';
+    PROGRAMME_OPTIONS.find((opt) => opt.value === (lockedProgrammeFamily || programmeFamily))
+      ?.label || 'IITM BS Programme';
 
   const isUnifiedSignupCanvas = view === 'register' && !googleSignupActive;
 
@@ -824,7 +828,7 @@ function OnboardingContent() {
 
           {view === 'student' ? (
             <StepStudentTrackForm
-              programmeFamily={programmeFamily}
+              programmeFamily={lockedProgrammeFamily || programmeFamily}
               pathwayCode={pathwayCode}
               evidenceType={evidenceType}
               evidenceFile={evidenceFile}
@@ -832,6 +836,8 @@ function OnboardingContent() {
               notice={notice}
               loading={busy}
               canReturnToReview={needsInfo}
+              lockedProgrammeFamily={lockedProgrammeFamily}
+              lockedEmailDomain={lockedEmailDomain}
               onProgrammeChange={setProgrammeFamily}
               onPathwayChange={setPathwayCode}
               onEvidenceTypeChange={setEvidenceType}
