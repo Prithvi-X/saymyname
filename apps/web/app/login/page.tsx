@@ -176,6 +176,31 @@ function LoginFormContent() {
           </OnboardingAlert>
         ) : null}
 
+        {googleEnabled ? (
+          <div className="space-y-2.5 pt-0.5">
+            <div className="flex items-center justify-end">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border border-[#35C8F4]/40 bg-[#0B223D]/80 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8CE7FF]">
+                <span aria-hidden="true" className="w-[4px] h-[4px] bg-[#35C8F4]" />
+                <span>Recommended · Fastest</span>
+              </span>
+            </div>
+            <GoogleSignInButton
+              label="Continue with IITM Google"
+              onClick={handleGoogleSignIn}
+              isLoading={googleLoading}
+              disabled={loading}
+              testId="login-google-btn"
+            />
+            <div className="relative flex items-center pt-1" aria-hidden="true">
+              <div className="flex-grow border-t border-[#2B4266]/70" />
+              <span className="px-3 text-[11px] font-mono uppercase tracking-[0.14em] text-[#8797B0]">
+                or
+              </span>
+              <div className="flex-grow border-t border-[#2B4266]/70" />
+            </div>
+          </div>
+        ) : null}
+
         <form onSubmit={handleSubmit} className="space-y-3" noValidate>
           <div>
             <label htmlFor="login-email" className="sr-only">
@@ -257,25 +282,6 @@ function LoginFormContent() {
             </svg>
             <span className="relative z-10">Sign In</span>
           </Button>
-
-          {googleEnabled ? (
-            <div className="space-y-2.5 pt-0.5">
-              <div className="relative flex items-center" aria-hidden="true">
-                <div className="flex-grow border-t border-[#2B4266]/70" />
-                <span className="px-3 text-[11px] font-mono uppercase tracking-[0.14em] text-[#8797B0]">
-                  or
-                </span>
-                <div className="flex-grow border-t border-[#2B4266]/70" />
-              </div>
-              <GoogleSignInButton
-                label="Continue with IITM Google"
-                onClick={handleGoogleSignIn}
-                isLoading={googleLoading}
-                disabled={loading}
-                testId="login-google-btn"
-              />
-            </div>
-          ) : null}
         </form>
 
         <div className="pt-3 border-t border-[#2B4266]/65 space-y-2">

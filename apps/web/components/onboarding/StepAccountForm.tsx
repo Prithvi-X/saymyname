@@ -114,14 +114,22 @@ export const StepAccountForm: React.FC<StepAccountFormProps> = ({
       {notice ? <OnboardingAlert variant="info">{notice}</OnboardingAlert> : null}
 
       {canUseGoogleFirst && !isEmailExpanded ? (
-        <div className="space-y-4">
-          <GoogleSignInButton
-            label="Continue with IITM Google"
-            onClick={onGoogleContinue}
-            isLoading={googleLoading}
-            disabled={loading}
-            testId="onboarding-google-btn"
-          />
+        <div className="space-y-3.5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-end">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] border border-[#35C8F4]/40 bg-[#0B223D]/80 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8CE7FF]">
+                <span aria-hidden="true" className="w-[4px] h-[4px] bg-[#35C8F4]" />
+                <span>Recommended · Fastest</span>
+              </span>
+            </div>
+            <GoogleSignInButton
+              label="Continue with IITM Google"
+              onClick={onGoogleContinue}
+              isLoading={googleLoading}
+              disabled={loading}
+              testId="onboarding-google-btn"
+            />
+          </div>
           <p className="text-[12px] leading-relaxed text-[#8797B0] text-center">
             Auto-verifies your <span className="font-mono text-[#B6C3D6]">@*.study.iitm.ac.in</span> programme. Your date of birth stays private.
           </p>
