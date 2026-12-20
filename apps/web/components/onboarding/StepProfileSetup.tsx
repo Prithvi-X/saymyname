@@ -1,8 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { INTENTION_OPTIONS } from '../../lib/onboarding-helpers';
+import {
+  TERM_OR_LEVEL_OPTIONS,
+  filterCities,
+  filterStates,
+  findStateForCity,
+} from '../../lib/india-locations';
 import { PixelSignalMark } from '../pixel-signal/PixelSignalMark';
 import { Badge, Button, Input } from '../ui';
 import { OnboardingAlert } from './OnboardingAlert';
@@ -113,6 +119,14 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
   onPublish,
 }) => {
   const primaryPhoto = photos.find((p) => p.isPrimary) || photos[0] || null;
+  const [cityOpen, setCityOpen] = useState(false);
+  const [stateOpen, setStateOpen] = useState(false);
+  const citySuggestions = filterCities(locationCity);
+  const stateSuggestions = filterStates(locationState);
+  const levelOptions =
+    termOrYear && !TERM_OR_LEVEL_OPTIONS.includes(termOrYear)
+      ? [termOrYear, ...TERM_OR_LEVEL_OPTIONS]
+      : TERM_OR_LEVEL_OPTIONS;
   const readyName = displayName.trim().length >= 2;
   const readyBio = bio.trim().length >= 20;
   const readyInterests = selectedInterests.length >= 2;
@@ -178,31 +192,138 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
                 value={displayName}
                 onChange={(e) => onDisplayNameChange(e.target.value)}
               />
-              <Input
-                theme="pixel-signal"
-                label="Current Term or Level"
-                type="text"
-                placeholder="e.g., Foundation Level"
-                value={termOrYear}
-                onChange={(e) => onTermOrYearChange(e.target.value)}
-              />
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="onboarding-term-level"
+                  className="text-[13px] font-medium text-[#B6C3D6]"
+                >
+                  Current Term or Level
+                </label>
+                <div className="relative">
+                  <select
+                    id="onboarding-term-level"
+                    value={termOrYear}
+                    onChange={(e) => onTermOrYearChange(e.target.value)}
+                    className="w-full h-11 pl-3.5 pr-9 rounded-[8px] border border-[#2B4266] bg-[#070B16] hover:border-[#48699B] focus:border-[#5CB8FF] focus:outline-none text-[14px] text-[#F1F5FB] appearance-none transition-colors ps-focus-ring"
+                  >
+                    <option value="">Select your current level</option>
+                    {levelOptions.map((lvl) => (
+                      <option key={lvl} value={lvl} className="bg-[#0D172A] text-[#F1F5FB]">
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8797B0]"
+                  >
+                    <path
+                      d="M3.5 5.25L7 8.75L10.5 5.25"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <Input
-                  theme="pixel-signal"
-                  label="City"
-                  type="text"
-                  placeholder="e.g., Bengaluru"
-                  value={locationCity}
-                  onChange={(e) => onLocationCityChange(e.target.value)}
-                />
-                <Input
-                  theme="pixel-signal"
-                  label="State"
-                  type="text"
-                  placeholder="e.g., Karnataka"
-                  value={locationState}
-                  onChange={(e) => onLocationStateChange(e.target.value)}
-                />
+                <div className="relative">
+                  <Input
+                    theme="pixel-signal"
+                    label="City"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Start typing city (e.g., Bengaluru)"
+                    value={locationCity}
+                    onFocus={() => setCityOpen(true)}
+                    onBlur={() => {
+                      setCityOpen(false);
+                      const matchedState = findStateForCity(locationCity);
+                      if (matchedState && matchedState !== locationState) {
+                        onLocationStateChange(matchedState);
+                      }
+                    }}
+                    onChange={(e) => {
+                      onLocationCityChange(e.target.value);
+                      setCityOpen(true);
+                    }}
+                  />
+                  {cityOpen && citySuggestions.length > 0 ? (
+                    <ul
+                      role="listbox"
+                      aria-label="City suggestions"
+                      className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 rounded-[8px] border border-[#2C6EC4]/65 bg-[#0D172A] shadow-[0_14px_32px_rgba(3,7,18,0.75)] py-1 max-h-52 overflow-y-auto"
+                    >
+                      {citySuggestions.map((item) => (
+                        <li key={`${item.city}-${item.state}`}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={locationCity.toLowerCase() === item.city.toLowerCase()}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              onLocationCityChange(item.city);
+                              onLocationStateChange(item.state);
+                              setCityOpen(false);
+                            }}
+                            className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[13px] hover:bg-[#1677F2]/20 transition-colors"
+                          >
+                            <span className="font-medium text-[#F1F5FB]">{item.city}</span>
+                            <span className="text-[11px] text-[#8797B0] shrink-0">
+                              {item.state}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+                <div className="relative">
+                  <Input
+                    theme="pixel-signal"
+                    label="State"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Start typing state (e.g., Karnataka)"
+                    value={locationState}
+                    onFocus={() => setStateOpen(true)}
+                    onBlur={() => setStateOpen(false)}
+                    onChange={(e) => {
+                      onLocationStateChange(e.target.value);
+                      setStateOpen(true);
+                    }}
+                  />
+                  {stateOpen && stateSuggestions.length > 0 ? (
+                    <ul
+                      role="listbox"
+                      aria-label="State suggestions"
+                      className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 rounded-[8px] border border-[#2C6EC4]/65 bg-[#0D172A] shadow-[0_14px_32px_rgba(3,7,18,0.75)] py-1 max-h-52 overflow-y-auto"
+                    >
+                      {stateSuggestions.map((st) => (
+                        <li key={st}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={locationState.toLowerCase() === st.toLowerCase()}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              onLocationStateChange(st);
+                              setStateOpen(false);
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-[13px] text-[#F1F5FB] hover:bg-[#1677F2]/20 transition-colors"
+                          >
+                            {st}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               </div>
               <Button
                 theme="pixel-signal"
