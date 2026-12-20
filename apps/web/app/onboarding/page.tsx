@@ -214,9 +214,13 @@ function OnboardingContent() {
 
     if (lifecycleState === AccountLifecycleState.ACTIVE_MEMBER) {
       const target = searchParams.get('returnUrl');
-      router.replace(
-        target && target !== '/' ? resolveSafeReturnUrl(target, '/discover') : '/discover',
-      );
+      const destination =
+        target && target !== '/' ? resolveSafeReturnUrl(target, '/discover') : '/discover';
+      if (typeof window !== 'undefined') {
+        window.location.replace(destination);
+      } else {
+        router.replace(destination);
+      }
       return;
     }
 
@@ -638,8 +642,14 @@ function OnboardingContent() {
 
   if (lifecycleState === AccountLifecycleState.ACTIVE_MEMBER) {
     return (
-      <div className="flex-1 min-h-full bg-[#070B16] flex items-center justify-center p-6 text-[13px] text-[#8797B0]">
-        Opening Discover...
+      <div className="flex-1 min-h-full bg-[#070B16] flex flex-col items-center justify-center gap-3 p-6 text-[13px] text-[#8797B0]">
+        <p>Opening Discover...</p>
+        <a
+          href="/discover"
+          className="text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
+        >
+          Go to Discover
+        </a>
       </div>
     );
   }

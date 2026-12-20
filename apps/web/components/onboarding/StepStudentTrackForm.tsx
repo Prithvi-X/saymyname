@@ -10,6 +10,7 @@ import {
 } from '../../lib/onboarding-helpers';
 import { Button } from '../ui';
 import { OnboardingAlert } from './OnboardingAlert';
+import { PixelSelect } from './PixelSelect';
 
 export interface StepStudentTrackFormProps {
   programmeFamily: string;
@@ -177,24 +178,19 @@ export const StepStudentTrackForm: React.FC<StepStudentTrackFormProps> = ({
           <label htmlFor="evidence-doc-type" className="text-[12px] font-medium text-[#B6C3D6]">
             Verification Evidence Method
           </label>
-          <select
+          <PixelSelect
             id="evidence-doc-type"
             value={evidenceType}
-            onChange={(e) => {
-              const next = e.target.value as StudentEvidenceDocType;
+            placeholder="Select evidence method"
+            options={EVIDENCE_TYPE_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+            onChange={(val) => {
+              const next = val as StudentEvidenceDocType;
               onEvidenceTypeChange(next);
               if (next === 'none') {
                 onEvidenceFileChange(null);
               }
             }}
-            className="w-full min-h-[44px] h-[44px] rounded-[8px] border border-[#6489C4] bg-[#070B16] px-3 text-[13px] text-[#F1F5FB] ps-focus-ring"
-          >
-            {EVIDENCE_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         {evidenceType !== 'none' ? (

@@ -64,7 +64,11 @@ function LoginFormContent() {
 
   useEffect(() => {
     if (!authLoading && lifecycleState === 'ACTIVE_MEMBER') {
-      router.replace(safePostAuthTarget);
+      if (typeof window !== 'undefined') {
+        window.location.replace(safePostAuthTarget);
+      } else {
+        router.replace(safePostAuthTarget);
+      }
     }
   }, [authLoading, lifecycleState, router, safePostAuthTarget]);
 
@@ -159,8 +163,14 @@ function LoginFormContent() {
 
   if (!authLoading && lifecycleState === 'ACTIVE_MEMBER') {
     return (
-      <div className="flex-1 min-h-full bg-[#060A15] flex items-center justify-center p-6 text-[#8797B0] text-[13px]">
-        Opening Discover...
+      <div className="flex-1 min-h-full bg-[#060A15] flex flex-col items-center justify-center gap-3 p-6 text-[#8797B0] text-[13px]">
+        <p>Opening Discover...</p>
+        <a
+          href={safePostAuthTarget}
+          className="text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
+        >
+          Go to Discover
+        </a>
       </div>
     );
   }
