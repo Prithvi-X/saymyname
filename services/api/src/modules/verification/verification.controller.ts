@@ -122,4 +122,24 @@ export class VerificationController {
   purgeAccount(@Req() req: any, @Body() dto: PurgeAccountDto) {
     return this.verificationService.purgeAccountForAdmin(req.reviewerPrincipalId, dto);
   }
+
+  @Get('accounts')
+  @UseGuards(ReviewerGuard)
+  @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
+  @ApiHeader({ name: 'x-smn-reviewer-id', required: false })
+  @ApiOperation({
+    summary: 'List live accounts with safe eligibility, profile status, and activity counts (no secrets, DOB, or message content)',
+  })
+  listAccounts(
+    @Req() req: any,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.verificationService.listAccountsForAdmin(req.reviewerPrincipalId, {
+      search,
+      status,
+      limit,
+    });
+  }
 }

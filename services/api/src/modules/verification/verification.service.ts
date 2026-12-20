@@ -975,4 +975,160 @@ export class VerificationService {
       message: `Permanently deleted ${target.email} and all linked history.`,
     };
   }
+
+  /**
+   * Admin-only safe directory of accounts with eligibility, profile status, and activity counts.
+   * Strictly excludes secrets, password hashes, tokens, exact DOB, private messages, and S3 keys.
+   */
+  async listAccountsForAdmin(
+    _reviewerPrincipalId: string,
+    query: { search?: string; status?: string; limit?: string } = {},
+  ) {
+    const rawLimit = Number.parseInt(query.limit || '100', 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 100;
+    const search = (query.search || '').trim();
+    const status = (query.status || '').trim();
+
+    const where: any = {};
+    if (status && ['active', 'pending_verification', 'registered', 'suspended', 'deleted'].includes(status)) {
+      where.accountStatus = status;
+    }
+    if (search) {
+      where.OR = [
+        { email: { contains: search, mode: 'insensitive' } },
+        { displayName: { contains: search, mode: 'insensitive' } },
+        { profile: { displayName: { contains: search, mode: 'insensitive' } } },
+        { profile: { locationCity: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const accounts = await this.prisma.account.findMany({
+      where,
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        accountStatus: true,
+        emailVerifiedAt: true,
+        emailVerificationMethod: true,
+        createdAt: true,
+        deletedAt: true,
+        externalIdentities: {
+          where: { provider: 'google' },
+          select: { id: true, linkedAt: true, lastUsedAt: true },
+          take: 1,
+        },
+        sessions: {
+          where: { revokedAt: null },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true },
+        },
+        eligibility: {
+          select: {
+            ageStatus: true,
+            dobSource: true,
+            studentStatus: true,
+            programmeFamily: true,
+            admissionYear: true,
+            entryTerm: true,
+            credentialSource: true,
+            discoveryEligible: true,
+          },
+        },
+        profile: {
+          select: {
+            displayName: true,
+            profileStatus: true,
+            isPublished: true,
+            isPaused: true,
+            termOrYear: true,
+            locationCity: true,
+            locationState: true,
+            _count: { select: { photos: true } },
+          },
+        },
+      },
+    });
+
+    const ids = accounts.map((a) => a.id);
+
+    // Aggregate activity counts in parallel (counts only — never private content)
+    const [likesSent, likesRecv, passesSent, matchesLow, matchesHigh, blocksMade, reportsMade, reportsRecv] =
+      ids.length === 0
+        ? [[], [], [], [], [], [], [], []]
+        : await Promise.all([
+            this.prisma.like.groupBy({ by: ['fromAccountId'], where: { fromAccountId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.like.groupBy({ by: ['toAccountId'], where: { toAccountId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.pass.groupBy({ by: ['fromAccountId'], where: { fromAccountId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.match.groupBy({ by: ['userLowId'], where: { userLowId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.match.groupBy({ by: ['userHighId'], where: { userHighId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.userBlock.groupBy({ by: ['blockerId'], where: { blockerId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.report.groupBy({ by: ['reporterId'], where: { reporterId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+            this.prisma.report.groupBy({ by: ['reportedId'], where: { reportedId: { in: ids } }, _count: { _all: true } }).catch(() => []),
+          ]);
+
+    const toMap = (rows: any[], key: string) => {
+      const m = new Map<string, number>();
+      for (const r of rows) m.set(r[key], r._count?._all || 0);
+      return m;
+    };
+
+    const mLikesSent = toMap(likesSent, 'fromAccountId');
+    const mLikesRecv = toMap(likesRecv, 'toAccountId');
+    const mPasses = toMap(passesSent, 'fromAccountId');
+    const mMatchesLow = toMap(matchesLow, 'userLowId');
+    const mMatchesHigh = toMap(matchesHigh, 'userHighId');
+    const mBlocks = toMap(blocksMade, 'blockerId');
+    const mReportsMade = toMap(reportsMade, 'reporterId');
+    const mReportsRecv = toMap(reportsRecv, 'reportedId');
+
+    const items = accounts.map((acc) => ({
+      id: acc.id,
+      email: acc.email,
+      displayName: acc.profile?.displayName || acc.displayName || null,
+      accountStatus: acc.accountStatus,
+      emailVerified: Boolean(acc.emailVerifiedAt),
+      emailVerificationMethod: acc.emailVerificationMethod || null,
+      googleLinked: acc.externalIdentities.length > 0,
+      hasActiveSession: acc.sessions.length > 0,
+      lastSessionAt: acc.sessions[0]?.createdAt?.toISOString() || acc.externalIdentities[0]?.lastUsedAt?.toISOString() || null,
+      createdAt: acc.createdAt.toISOString(),
+      deletedAt: acc.deletedAt?.toISOString() || null,
+      eligibility: {
+        ageStatus: acc.eligibility?.ageStatus || 'not_started',
+        dobSource: acc.eligibility?.dobSource || null,
+        studentStatus: acc.eligibility?.studentStatus || 'not_started',
+        programmeFamily: acc.eligibility?.programmeFamily || null,
+        admissionYear: acc.eligibility?.admissionYear || null,
+        entryTerm: acc.eligibility?.entryTerm || null,
+        credentialSource: acc.eligibility?.credentialSource || null,
+        discoveryEligible: Boolean(acc.eligibility?.discoveryEligible),
+      },
+      profile: {
+        profileStatus: acc.profile?.profileStatus || 'not_started',
+        isPublished: Boolean(acc.profile?.isPublished),
+        isPaused: Boolean(acc.profile?.isPaused),
+        termOrYear: acc.profile?.termOrYear || null,
+        locationCity: acc.profile?.locationCity || null,
+        locationState: acc.profile?.locationState || null,
+        photoCount: acc.profile?._count?.photos || 0,
+      },
+      activity: {
+        likesSent: mLikesSent.get(acc.id) || 0,
+        likesReceived: mLikesRecv.get(acc.id) || 0,
+        passesCount: mPasses.get(acc.id) || 0,
+        matchesCount: (mMatchesLow.get(acc.id) || 0) + (mMatchesHigh.get(acc.id) || 0),
+        blocksCount: mBlocks.get(acc.id) || 0,
+        reportsCount: (mReportsMade.get(acc.id) || 0) + (mReportsRecv.get(acc.id) || 0),
+      },
+    }));
+
+    return {
+      total: items.length,
+      items,
+    };
+  }
 }
