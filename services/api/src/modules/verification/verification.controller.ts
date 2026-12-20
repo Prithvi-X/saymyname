@@ -20,6 +20,7 @@ import {
   PresignEvidenceUploadDto,
   ReviewerDecisionDto,
   ReviewerQueueQueryDto,
+  PurgeAccountDto,
 } from './dto/verification.dto';
 
 @ApiTags('Verification & Eligibility Review')
@@ -108,5 +109,17 @@ export class VerificationController {
     @Body() dto: ReviewerDecisionDto,
   ) {
     return this.verificationService.decideCase(req.reviewerPrincipalId, caseId, dto);
+  }
+
+  @Post('accounts/purge')
+  @UseGuards(ReviewerGuard)
+  @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
+  @ApiHeader({ name: 'x-smn-reviewer-id', required: false })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Permanently delete a single account and all relational history (likes, passes, matches, chats, reports, blocks, verification) so it can re-onboard fresh',
+  })
+  purgeAccount(@Req() req: any, @Body() dto: PurgeAccountDto) {
+    return this.verificationService.purgeAccountForAdmin(req.reviewerPrincipalId, dto);
   }
 }

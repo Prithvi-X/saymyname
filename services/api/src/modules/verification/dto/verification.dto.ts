@@ -146,3 +146,15 @@ export class ReviewerQueueQueryDto {
   @IsIn(['age', 'student_enrolment'])
   checkType?: 'age' | 'student_enrolment';
 }
+
+export class PurgeAccountDto {
+  @ApiProperty({ example: '23f3000281@es.study.iitm.ac.in' })
+  @IsString()
+  @MaxLength(254)
+  email!: string;
+
+  @ApiProperty({ example: 'DELETE ALL USER DATA' })
+  @IsString()
+  @MaxLength(64)
+  confirmPhrase!: string;
+}

@@ -28,6 +28,7 @@ import {
   PresignEvidenceUploadDto,
   ReviewerDecisionDto,
   ReviewerQueueQueryDto,
+  PurgeAccountDto,
 } from './dto/verification.dto';
 
 @Injectable()
@@ -873,5 +874,105 @@ export class VerificationService {
         discoveryEligible: result.discoveryEligible,
       };
     });
+  }
+
+  /**
+   * Admin-only hard reset/purge for a single account and ALL relational history
+   * (likes, passes, blocks, reports, matches + cascaded chats/calls/games/dates/relationships,
+   * oauth transactions, audit records, and account + cascaded profile/eligibility/verification rows)
+   * so the user can re-onboard from scratch as a brand-new user.
+   */
+  async purgeAccountForAdmin(reviewerPrincipalId: string, dto: PurgeAccountDto) {
+    const email = (dto.email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      throw new BadRequestException('Provide a valid account email address to delete.');
+    }
+    if ((dto.confirmPhrase || '').trim().toUpperCase() !== 'DELETE ALL USER DATA') {
+      throw new BadRequestException('Type "DELETE ALL USER DATA" to confirm permanent deletion.');
+    }
+
+    const target = await this.prisma.account.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true, email: true },
+    });
+
+    if (!target) {
+      const orphanOauth = await this.prisma.oAuthTransaction
+        .deleteMany({ where: { providerEmail: { equals: email, mode: 'insensitive' } } })
+        .catch(() => ({ count: 0 }));
+      if (orphanOauth.count > 0) {
+        return {
+          purged: true,
+          email,
+          accountId: null,
+          deletedCounts: {
+            likes: 0,
+            passes: 0,
+            blocks: 0,
+            reports: 0,
+            matches: 0,
+            oauthTransactions: orphanOauth.count,
+            auditEvents: 0,
+            accounts: 0,
+          },
+          message: `No account found, but cleared ${orphanOauth.count} orphaned OAuth transaction(s).`,
+        };
+      }
+      throw new NotFoundException(`No account found for ${email}.`);
+    }
+
+    const deletedCounts = await this.prisma.$transaction(async (tx) => {
+      const likes = await tx.like.deleteMany({
+        where: { OR: [{ fromAccountId: target.id }, { toAccountId: target.id }] },
+      });
+      const passes = await tx.pass.deleteMany({
+        where: { OR: [{ fromAccountId: target.id }, { toAccountId: target.id }] },
+      });
+      const blocks = await tx.userBlock.deleteMany({
+        where: { OR: [{ blockerId: target.id }, { blockedId: target.id }] },
+      });
+      const reports = await tx.report.deleteMany({
+        where: { OR: [{ reporterId: target.id }, { reportedId: target.id }] },
+      });
+      const matches = await tx.match.deleteMany({
+        where: { OR: [{ userLowId: target.id }, { userHighId: target.id }] },
+      });
+      const oauthTransactions = await tx.oAuthTransaction.deleteMany({
+        where: {
+          OR: [
+            { actorAccountId: target.id },
+            { providerEmail: { equals: target.email, mode: 'insensitive' } },
+          ],
+        },
+      });
+      const auditEvents = await tx.auditEvent.deleteMany({
+        where: { actorId: target.id },
+      });
+      const accounts = await tx.account.deleteMany({
+        where: { id: target.id },
+      });
+
+      return {
+        likes: likes.count,
+        passes: passes.count,
+        blocks: blocks.count,
+        reports: reports.count,
+        matches: matches.count,
+        oauthTransactions: oauthTransactions.count,
+        auditEvents: auditEvents.count,
+        accounts: accounts.count,
+      };
+    });
+
+    this.realtimeBus?.publishAccountRevoked(target.id);
+
+    return {
+      purged: true,
+      email: target.email,
+      accountId: target.id,
+      reviewedBy: reviewerPrincipalId,
+      deletedCounts,
+      message: `Permanently deleted ${target.email} and all linked history.`,
+    };
   }
 }
