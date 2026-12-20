@@ -226,7 +226,7 @@ function OnboardingContent() {
       if (requestedStage === 'otp' && email) {
         setView('otp');
       } else {
-        setView('register');
+        setView((prev) => (prev === 'otp' ? 'otp' : 'register'));
       }
       return;
     }
@@ -386,6 +386,8 @@ function OnboardingContent() {
         email: normalizeInstitutionalEmail(email),
         otp: otpCheck.cleaned,
       });
+      setOtp('');
+      setDevOtpHint(null);
       await refreshUser();
       setNotice('Email ownership confirmed. Proceed to the 18+ age check.');
     } catch (err: unknown) {
@@ -465,7 +467,7 @@ function OnboardingContent() {
       }
 
       const res = await api.verifyStudent({
-        programmeFamily,
+        programmeFamily: lockedProgrammeFamily || programmeFamily,
         pathwayCode,
         ...(evidenceObjectKey
           ? {
@@ -601,7 +603,7 @@ function OnboardingContent() {
         acceptGuidelinesConsent: consentAccepted,
       });
       await refreshUser();
-      router.push('/discover');
+      router.replace('/discover');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to publish profile yet.');
     } finally {
