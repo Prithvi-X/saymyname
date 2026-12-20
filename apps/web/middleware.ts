@@ -120,9 +120,8 @@ export async function middleware(request: NextRequest) {
     if (secret) {
       const check = await verifyJwtEdge(accessToken);
       if (check.valid) {
-        if (!check.discoveryEligible) {
-          return NextResponse.redirect(new URL('/onboarding', request.url));
-        }
+        // Defer lifecycle/eligibility redirects to the SSR MemberAppLayout guard so a
+        // freshly published profile does not loop against a stale discoveryEligible=false JWT.
         return ensureCsrfCookie(request, NextResponse.next());
       }
 
