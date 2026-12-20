@@ -213,7 +213,10 @@ function OnboardingContent() {
     const requestedStage = searchParams.get('stage');
 
     if (lifecycleState === AccountLifecycleState.ACTIVE_MEMBER) {
-      router.replace(resolveSafeReturnUrl(searchParams.get('returnUrl'), '/discover'));
+      const target = searchParams.get('returnUrl');
+      router.replace(
+        target && target !== '/' ? resolveSafeReturnUrl(target, '/discover') : '/discover',
+      );
       return;
     }
 

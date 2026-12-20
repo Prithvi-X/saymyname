@@ -58,7 +58,15 @@ function LoginFormContent() {
   const rawReturn = searchParams.get('returnUrl');
   const accountDeleted = searchParams.get('deleted') === '1';
   const onboardingHref = appendSafeReturnUrl('/onboarding', rawReturn);
-  const { hydrateSessionUser } = useAuth();
+  const { hydrateSessionUser, lifecycleState, isLoading: authLoading } = useAuth();
+  const safePostAuthTarget =
+    rawReturn && rawReturn !== '/' ? resolveSafeReturnUrl(rawReturn, '/discover') : '/discover';
+
+  useEffect(() => {
+    if (!authLoading && lifecycleState === 'ACTIVE_MEMBER') {
+      router.replace(safePostAuthTarget);
+    }
+  }, [authLoading, lifecycleState, router, safePostAuthTarget]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -133,7 +141,7 @@ function LoginFormContent() {
         lifecycleState: response.lifecycleState ?? response.account?.lifecycleState,
       });
       if (user?.lifecycleState === 'ACTIVE_MEMBER') {
-        router.push(resolveSafeReturnUrl(rawReturn, '/discover'));
+        router.replace(safePostAuthTarget);
       } else {
         router.push(onboardingHref);
       }

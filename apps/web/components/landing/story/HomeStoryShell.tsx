@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useAuth } from '../../../lib/auth-context';
 import { useLivingField } from '../../pixel-signal/LivingFieldContext';
 import { STORY_CHAPTERS } from './HomeStoryData';
 
@@ -25,10 +26,18 @@ function clamp01(value: number): number {
  */
 export const HomeStoryShell: React.FC<HomeStoryShellProps> = ({ children }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const { lifecycleState, isLoading: authLoading } = useAuth();
   const livingField = useLivingField();
   const isQuiet =
     Boolean(livingField?.capabilities.reducedMotion) ||
     livingField?.userPref === 'quiet';
+
+  // Active verified members belong in Discover, never stranded on the visitor landing page.
+  useEffect(() => {
+    if (!authLoading && lifecycleState === 'ACTIVE_MEMBER' && typeof window !== 'undefined') {
+      window.location.replace('/discover');
+    }
+  }, [authLoading, lifecycleState]);
 
   useEffect(() => {
     const rootEl = rootRef.current;
