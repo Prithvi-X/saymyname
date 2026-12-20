@@ -132,17 +132,13 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
                 photo.isPrimary ? 'border-[#6489C4]' : 'border-[#2B4266]'
               } ${isHeroSlot ? 'col-span-2 row-span-2' : ''}`}
             >
-              <div
-                className={`relative flex-1 bg-[#070B16] overflow-hidden ${
-                  isHeroSlot ? 'min-h-[260px] sm:min-h-[340px]' : 'aspect-[3/4]'
-                }`}
-              >
+              <div className="relative aspect-[4/5] bg-[#070B16] overflow-hidden">
                 {photo.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={photo.photoUrl}
                     alt={`Portrait ${index + 1}`}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-[50%_20%]"
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-[#8797B0] p-4 text-center">
@@ -222,7 +218,7 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
             className={`relative rounded-[10px] border border-dashed border-[#48699B] hover:border-[#6BB5FF] focus-within:outline focus-within:outline-2 focus-within:outline-[#5CB8FF] focus-within:outline-offset-2 flex flex-col items-center justify-center text-center p-4 cursor-pointer bg-[#070B16]/75 transition-colors group ${
               photos.length === 0 && i === 0
                 ? 'col-span-2 row-span-2 min-h-[260px]'
-                : 'aspect-[3/4]'
+                : 'aspect-[4/5]'
             }`}
           >
             <input

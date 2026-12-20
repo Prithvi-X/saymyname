@@ -26,6 +26,7 @@ import {
 import { LoginCanvas } from '../../components/auth';
 import { PixelSignalField } from '../../components/pixel-signal/PixelSignalField';
 import { PixelSignalMark } from '../../components/pixel-signal/PixelSignalMark';
+import { PhotoCropModal } from '../../components/ui/PhotoCropModal';
 import { api, type VerificationCaseSummary } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import {
@@ -536,26 +537,9 @@ function OnboardingContent() {
     }
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError(null);
-    setNotice(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
 
-    if (!supportedImageMimes.includes(file.type.toLowerCase())) {
-      const labels = supportedImageMimes
-        .map((m) => m.replace('image/', '').toUpperCase())
-        .join(', ');
-      setError(`Select a supported portrait photo (${labels}).`);
-      e.target.value = '';
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setError('Portrait file size must not exceed 10 MB.');
-      e.target.value = '';
-      return;
-    }
-
+  const performPhotoUpload = async (file: File) => {
     setIsUploadingPhoto(true);
     try {
       const presign = await api.presignPhoto({
@@ -579,8 +563,37 @@ function OnboardingContent() {
       setError(err instanceof Error ? err.message : 'Portrait upload failed.');
     } finally {
       setIsUploadingPhoto(false);
-      e.target.value = '';
     }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+
+    const mime = file.type.toLowerCase();
+    if (!supportedImageMimes.includes(mime)) {
+      const labels = supportedImageMimes
+        .map((m) => m.replace('image/', '').toUpperCase())
+        .join(', ');
+      setError(`Select a supported portrait photo (${labels}).`);
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Portrait file size must not exceed 10 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    e.target.value = '';
+    // Open interactive 4:5 crop & zoom modal for browser-decodable formats
+    if (mime === 'image/heic' || mime === 'image/heif') {
+      await performPhotoUpload(file);
+      return;
+    }
+    setPendingCropFile(file);
   };
 
   const handleRemovePhoto = async (photoId: string) => {
@@ -955,6 +968,14 @@ function OnboardingContent() {
           ) : null}
         </div>
       </div>
+      <PhotoCropModal
+        file={pendingCropFile}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={(croppedFile) => {
+          setPendingCropFile(null);
+          void performPhotoUpload(croppedFile);
+        }}
+      />
     </div>
   );
 }

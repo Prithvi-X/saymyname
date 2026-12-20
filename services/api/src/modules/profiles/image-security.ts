@@ -10,6 +10,9 @@ const sharp: (input?: any, options?: any) => any = sharpModule.default || sharpM
 const execFileAsync = promisify(execFile);
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const MAX_PHOTO_WIDTH = 1080;
+export const MAX_PHOTO_HEIGHT = 1350;
+export const TARGET_OPTIMIZED_PHOTO_BYTES = 500 * 1024;
 export const BASE_IMAGE_MIMES: readonly string[] = [
   'image/jpeg',
   'image/png',
@@ -420,15 +423,27 @@ export async function verifyAndSanitizeR2Image(
       // 1. Primary path: native libheif via sharp (zero temp files)
       decoded = await sharp(buffer, { limitInputPixels: 40_000_000 })
         .rotate()
-        .jpeg({ quality: 90, mozjpeg: true })
+        .resize({
+          width: MAX_PHOTO_WIDTH,
+          height: MAX_PHOTO_HEIGHT,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 84, effort: 5 })
         .toBuffer({ resolveWithObject: true });
     } catch {
-      // 2. Fallback path: private local ffmpeg HEVC decoder -> sharp pixel sanitize & JPEG normalize
+      // 2. Fallback path: private local ffmpeg HEVC decoder -> sharp pixel sanitize & WebP normalize
       try {
         const pngBytes = await decodeHeicViaLocalFfmpeg(buffer);
         decoded = await sharp(pngBytes, { limitInputPixels: 40_000_000 })
           .rotate()
-          .jpeg({ quality: 90, mozjpeg: true })
+          .resize({
+            width: MAX_PHOTO_WIDTH,
+            height: MAX_PHOTO_HEIGHT,
+            fit: 'inside',
+            withoutEnlargement: true,
+          })
+          .webp({ quality: 84, effort: 5 })
           .toBuffer({ resolveWithObject: true });
       } catch {
         // Fail closed: never approve or serve an undecodable HEIC file
@@ -452,7 +467,7 @@ export async function verifyAndSanitizeR2Image(
 
     return {
       isValid: true,
-      detectedMime: 'image/jpeg',
+      detectedMime: 'image/webp',
       sizeBytes: decoded.data.length,
       exifStripped: true,
       isHeic: true,
@@ -464,15 +479,40 @@ export async function verifyAndSanitizeR2Image(
   }
 
   try {
-    const pipeline = sharp(buffer, { limitInputPixels: 40_000_000 }).rotate();
+    const pipeline = sharp(buffer, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({
+        width: MAX_PHOTO_WIDTH,
+        height: MAX_PHOTO_HEIGHT,
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
+
     let encoded: { data: Buffer; info: { width?: number; height?: number } };
-    if (base.detectedMime === 'image/png') {
-      encoded = await pipeline.png({ compressionLevel: 9 }).toBuffer({ resolveWithObject: true });
-    } else if (base.detectedMime === 'image/webp') {
-      encoded = await pipeline.webp({ quality: 90 }).toBuffer({ resolveWithObject: true });
+    let outputMime = base.detectedMime;
+
+    if (base.detectedMime === 'image/png' || base.detectedMime === 'image/webp' || base.detectedMime === 'image/jpeg') {
+      // Normalize portraits to high-quality WebP (smart size compression without visible quality loss)
+      outputMime = 'image/webp';
+      encoded = await pipeline
+        .webp({ quality: 84, effort: 5 })
+        .toBuffer({ resolveWithObject: true });
+
+      if (encoded.data.length > TARGET_OPTIMIZED_PHOTO_BYTES) {
+        encoded = await sharp(buffer, { limitInputPixels: 40_000_000 })
+          .rotate()
+          .resize({
+            width: MAX_PHOTO_WIDTH,
+            height: MAX_PHOTO_HEIGHT,
+            fit: 'inside',
+            withoutEnlargement: true,
+          })
+          .webp({ quality: 76, effort: 5 })
+          .toBuffer({ resolveWithObject: true });
+      }
     } else {
       encoded = await pipeline
-        .jpeg({ quality: 90, mozjpeg: true })
+        .jpeg({ quality: 86, mozjpeg: true })
         .toBuffer({ resolveWithObject: true });
     }
 
@@ -490,7 +530,7 @@ export async function verifyAndSanitizeR2Image(
 
     return {
       isValid: true,
-      detectedMime: base.detectedMime,
+      detectedMime: outputMime,
       sizeBytes: encoded.data.length,
       exifStripped: true,
       isHeic: false,

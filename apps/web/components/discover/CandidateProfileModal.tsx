@@ -66,13 +66,13 @@ export const CandidateProfileModal: React.FC<CandidateProfileModalProps> = ({
         )}
 
         <div className="border border-[#2B4266] bg-[#070B16] rounded-[10px] overflow-hidden flex flex-col">
-          <div className="relative aspect-[16/10] bg-[#070B16] overflow-hidden">
+          <div className="relative aspect-[4/5] max-h-[60vh] w-full max-w-[420px] mx-auto bg-[#070B16] overflow-hidden">
             {activePhoto?.photoUrl && !brokenPhotoIds[activePhoto.id] ? (
               <img
                 src={activePhoto.photoUrl}
                 alt={`${candidate.displayName} photo ${photoIndex + 1}`}
                 onError={() => onPhotoError(activePhoto.id)}
-                className="w-full h-full object-contain bg-[#070B16]"
+                className="w-full h-full object-cover object-[50%_20%] bg-[#070B16]"
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center bg-[#0A1430] text-[#F1F5FB] gap-2">

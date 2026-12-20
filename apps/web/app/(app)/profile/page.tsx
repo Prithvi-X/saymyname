@@ -37,6 +37,7 @@ import {
 import { ProfileOverviewSection } from '../../../components/profile/ProfileOverviewSection';
 import { ProfileEditorSection } from '../../../components/profile/ProfileEditorSection';
 import { PhotoManagerSection } from '../../../components/profile/PhotoManagerSection';
+import { PhotoCropModal } from '../../../components/ui/PhotoCropModal';
 import { PreferencesSection } from '../../../components/profile/PreferencesSection';
 import { VisibilitySection } from '../../../components/profile/VisibilitySection';
 import { AccountSecuritySection } from '../../../components/profile/AccountSecuritySection';
@@ -87,6 +88,7 @@ export default function ProfilePage() {
   );
   const [photoToDelete, setPhotoToDelete] = useState<PhotoItem | null>(null);
   const [isDeletingPhoto, setIsDeletingPhoto] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [supportedImageMimes, setSupportedImageMimes] = useState<string[]>(
     () =>
       (Array.isArray(cachedCatalog?.supportedImageMimes) &&
@@ -520,7 +522,12 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    await performPhotoUpload(file);
+    const mime = file.type.toLowerCase();
+    if (mime === 'image/heic' || mime === 'image/heif') {
+      await performPhotoUpload(file);
+      return;
+    }
+    setPendingCropFile(file);
   };
 
   const handleSetPrimaryPhoto = async (photoId: string) => {
@@ -1256,6 +1263,15 @@ export default function ProfilePage() {
         onChangeNewPassword={setNewAccountPassword}
         onChangeConfirmPassword={setConfirmNewPassword}
         onSubmit={(e) => void handleSetAccountPassword(e)}
+      />
+
+      <PhotoCropModal
+        file={pendingCropFile}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={(croppedFile) => {
+          setPendingCropFile(null);
+          void performPhotoUpload(croppedFile);
+        }}
       />
     </div>
   );

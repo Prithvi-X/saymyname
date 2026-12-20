@@ -49,13 +49,13 @@ export const LiveDiscoverPreviewCard: React.FC<LiveDiscoverPreviewCardProps> = (
         </Badge>
       </div>
 
-      <div className="relative aspect-[4/3.6] bg-[#070B16] overflow-hidden">
+      <div className="relative aspect-[4/5] bg-[#070B16] overflow-hidden">
         {primaryPhoto?.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={primaryPhoto.photoUrl}
             alt={displayName}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover object-[50%_20%]"
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-[#14213A]/60 text-[#8797B0] gap-2 p-4 text-center">
@@ -133,13 +133,13 @@ export const PeerPreviewDialog: React.FC<{
     >
       {previewData && (
         <div data-testid="peer-preview-dialog" className="flex flex-col gap-5">
-          <div className="relative aspect-[4/4.2] rounded-[8px] overflow-hidden bg-[#070B16] border border-[#2B4266]">
+          <div className="relative aspect-[4/5] max-h-[58vh] mx-auto rounded-[8px] overflow-hidden bg-[#070B16] border border-[#2B4266]">
             {previewData.photos?.[0]?.photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={previewData.photos[0].photoUrl}
                 alt={previewData.displayName}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-[50%_20%]"
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-[#8797B0]">

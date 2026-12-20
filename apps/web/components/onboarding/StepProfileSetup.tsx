@@ -490,13 +490,13 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
                     {photos.map((photo, idx) => (
                       <div
                         key={photo.id}
-                        className="relative aspect-[3/4] rounded-[8px] border border-[#2B4266] bg-[#0A1430] overflow-hidden"
+                        className="relative aspect-[4/5] rounded-[8px] border border-[#2B4266] bg-[#0A1430] overflow-hidden"
                       >
                         {photo.photoUrl ? (
                           <img
                             src={photo.photoUrl}
                             alt={`Profile photo ${idx + 1}`}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover object-[50%_20%]"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[11px] text-[#8797B0]">
@@ -610,12 +610,12 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
           </div>
 
           <div className="rounded-[10px] border border-[#2B4266] bg-[#0A1430] overflow-hidden">
-            <div className="aspect-[4/3] bg-[#0D172A] flex items-center justify-center relative">
+            <div className="aspect-[4/5] bg-[#0D172A] flex items-center justify-center relative">
               {primaryPhoto?.photoUrl ? (
                 <img
                   src={primaryPhoto.photoUrl}
                   alt="Primary profile preview"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-[50%_20%]"
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-[#8797B0]">
