@@ -2,7 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { INTENTION_OPTIONS } from '../../lib/onboarding-helpers';
+import {
+  GENDER_OPTIONS,
+  INTENTION_OPTIONS,
+  INTERESTED_IN_OPTIONS,
+  type GenderIdentity,
+} from '../../lib/onboarding-helpers';
 import {
   TERM_OR_LEVEL_OPTIONS,
   filterCities,
@@ -40,6 +45,9 @@ export interface StepProfileSetupProps {
   locationCity: string;
   locationState: string;
   intention: string;
+  gender?: GenderIdentity | null;
+  showGenderOnProfile?: boolean;
+  interestedIn?: GenderIdentity[];
   selectedInterests: string[];
   selectedPromptId: string;
   promptAnswer: string;
@@ -60,6 +68,10 @@ export interface StepProfileSetupProps {
   onLocationCityChange: (value: string) => void;
   onLocationStateChange: (value: string) => void;
   onIntentionChange: (value: string) => void;
+  onGenderChange?: (value: GenderIdentity) => void;
+  onShowGenderOnProfileChange?: (checked: boolean) => void;
+  onToggleInterestedIn?: (value: GenderIdentity) => void;
+  onSelectEveryone?: () => void;
   onToggleInterest: (name: string) => void;
   onSelectedPromptIdChange: (value: string) => void;
   onPromptAnswerChange: (value: string) => void;
@@ -90,6 +102,9 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
   locationCity,
   locationState,
   intention,
+  gender,
+  showGenderOnProfile = true,
+  interestedIn = [],
   selectedInterests,
   selectedPromptId,
   promptAnswer,
@@ -110,6 +125,10 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
   onLocationCityChange,
   onLocationStateChange,
   onIntentionChange,
+  onGenderChange,
+  onShowGenderOnProfileChange,
+  onToggleInterestedIn,
+  onSelectEveryone,
   onToggleInterest,
   onSelectedPromptIdChange,
   onPromptAnswerChange,
@@ -336,9 +355,84 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
                 </span>
               </div>
 
+              <div className="space-y-2.5">
+                <span className="block text-[13px] font-medium text-[#B6C3D6]">
+                  I am
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {GENDER_OPTIONS.map((opt) => {
+                    const selected = gender === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => onGenderChange?.(opt.value)}
+                        className={`min-h-[44px] rounded-[8px] border px-3 text-[13px] transition-colors ps-focus-ring ${
+                          selected
+                            ? 'bg-[#0A1430] border-[#1677F2] text-[#F1F5FB] font-medium'
+                            : 'bg-[#070B16] border-[#2B4266] hover:border-[#48699B] text-[#B6C3D6]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="inline-flex items-center gap-2 text-[12px] text-[#8797B0] cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={showGenderOnProfile}
+                    onChange={(e) => onShowGenderOnProfileChange?.(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[#1677F2]"
+                  />
+                  <span>Show my gender on my profile</span>
+                </label>
+              </div>
+
               <div className="space-y-2">
                 <span className="block text-[13px] font-medium text-[#B6C3D6]">
-                  Dating Intention
+                  Show me
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {INTERESTED_IN_OPTIONS.map((opt) => {
+                    const selected = interestedIn.includes(opt.value);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => onToggleInterestedIn?.(opt.value)}
+                        className={`min-h-[44px] rounded-[8px] border px-3 text-[13px] transition-colors ps-focus-ring ${
+                          selected
+                            ? 'bg-[#0A1430] border-[#1677F2] text-[#F1F5FB] font-medium'
+                            : 'bg-[#070B16] border-[#2B4266] hover:border-[#48699B] text-[#B6C3D6]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => onSelectEveryone?.()}
+                    className={`min-h-[44px] rounded-[8px] border px-3 text-[13px] transition-colors ps-focus-ring ${
+                      interestedIn.includes('WOMAN') &&
+                      interestedIn.includes('MAN') &&
+                      interestedIn.includes('NON_BINARY')
+                        ? 'bg-[#1677F2]/20 border-[#5CB8FF] text-[#F1F5FB] font-medium'
+                        : 'bg-[#070B16] border-[#2B4266] hover:border-[#48699B] text-[#B6C3D6]'
+                    }`}
+                  >
+                    Everyone
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#8797B0]">
+                  Only people who also want to see you will appear.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <span className="block text-[13px] font-medium text-[#B6C3D6]">
+                  Looking for
                 </span>
                 <div className="grid grid-cols-1 gap-2">
                   {INTENTION_OPTIONS.map((opt) => {

@@ -38,6 +38,8 @@ import {
   MutualMatchDialog,
   Skeleton,
 } from '../../../components/ui';
+import { MatchingSetupGate } from '../../../components/ui/MatchingSetupGate';
+import type { GenderIdentity } from '../../../lib/onboarding-helpers';
 
 type ActionKind = 'like' | 'pass' | 'block';
 
@@ -79,6 +81,13 @@ export default function DiscoverPage() {
   );
 
   const [isLoading, setIsLoading] = useState<boolean>(() => !initialCachedFeed);
+  const [matchingGate, setMatchingGate] = useState<{
+    open: boolean;
+    gender: GenderIdentity | null;
+    showGenderOnProfile: boolean;
+    interestedIn: GenderIdentity[];
+    intention: string | null;
+  } | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [isResuming, setIsResuming] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -199,6 +208,30 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     loadInitialFeed();
+    // Check if existing verified member still needs gender / interestedIn setup
+    let cancelled = false;
+    Promise.all([
+      api.getProfile().catch(() => null),
+      api.getPreferences().catch(() => null),
+    ]).then(([profile, prefs]) => {
+      if (cancelled || !profile || !prefs) return;
+      const hasGender = Boolean(profile.gender);
+      const hasInterestedIn = Array.isArray(prefs.interestedIn) && prefs.interestedIn.length > 0;
+      if (!hasGender || !hasInterestedIn) {
+        setMatchingGate({
+          open: true,
+          gender: (profile.gender as GenderIdentity | null) ?? null,
+          showGenderOnProfile: profile.showGenderOnProfile !== false,
+          interestedIn: Array.isArray(prefs.interestedIn)
+            ? (prefs.interestedIn as GenderIdentity[])
+            : [],
+          intention: profile.intention ?? null,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadInitialFeed]);
 
   useEffect(() => {
@@ -502,6 +535,22 @@ export default function DiscoverPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#070B16]/45 to-[#070B16]" />
       </div>
 
+      {matchingGate?.open ? (
+        <div className="relative z-10">
+          <MatchingSetupGate
+            initialGender={matchingGate.gender}
+            initialShowGenderOnProfile={matchingGate.showGenderOnProfile}
+            initialInterestedIn={matchingGate.interestedIn}
+            initialIntention={matchingGate.intention}
+            onComplete={() => {
+              setMatchingGate(null);
+              invalidateQueryKey('discover:feed');
+              void loadInitialFeed({ forceFresh: true });
+            }}
+          />
+        </div>
+      ) : (
+      <>
       <div
         className={`relative z-10 ps-container-shell max-w-[980px] pt-5 sm:pt-7 ${
           showMobileStickyDock ? 'pb-40 md:pb-12' : 'pb-24 md:pb-12'
@@ -884,6 +933,8 @@ export default function DiscoverPage() {
           onClose={() => setReportModalOpen(false)}
           onSubmit={handleSubmitReport}
         />
+      )}
+      </>
       )}
     </div>
   );

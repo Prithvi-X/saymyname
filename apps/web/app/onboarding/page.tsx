@@ -36,6 +36,7 @@ import {
   resolveSmartGoogleStepIndex,
   validateOtpInput,
   validateRegisterInputs,
+  type GenderIdentity,
   type OnboardingViewStage,
   type PathwayCode,
   type StudentEvidenceDocType,
@@ -94,6 +95,9 @@ function OnboardingContent() {
   const [locationCity, setLocationCity] = useState('');
   const [locationState, setLocationState] = useState('');
   const [intention, setIntention] = useState(INTENTION_OPTIONS[0]);
+  const [gender, setGender] = useState<GenderIdentity | null>(null);
+  const [showGenderOnProfile, setShowGenderOnProfile] = useState<boolean>(true);
+  const [interestedIn, setInterestedIn] = useState<GenderIdentity[]>([]);
   const [bio, setBio] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [catalogInterests, setCatalogInterests] = useState<
@@ -515,12 +519,16 @@ function OnboardingContent() {
         locationCity: locationCity.trim(),
         locationState: locationState.trim(),
         intention,
+        ...(gender ? { gender, showGenderOnProfile } : {}),
         interests: selectedInterests,
         promptAnswers:
           selectedPromptId && promptAnswer.trim()
             ? [{ promptId: selectedPromptId, answerText: promptAnswer.trim() }]
             : [],
       });
+      if (interestedIn.length > 0) {
+        await api.updatePreferences({ interestedIn });
+      }
       if (!silent) {
         setNotice('Profile draft saved safely.');
       }
@@ -934,6 +942,9 @@ function OnboardingContent() {
               locationCity={locationCity}
               locationState={locationState}
               intention={intention}
+              gender={gender}
+              showGenderOnProfile={showGenderOnProfile}
+              interestedIn={interestedIn}
               selectedInterests={selectedInterests}
               selectedPromptId={selectedPromptId}
               promptAnswer={promptAnswer}
@@ -954,6 +965,14 @@ function OnboardingContent() {
               onLocationCityChange={setLocationCity}
               onLocationStateChange={setLocationState}
               onIntentionChange={setIntention}
+              onGenderChange={setGender}
+              onShowGenderOnProfileChange={setShowGenderOnProfile}
+              onToggleInterestedIn={(value) =>
+                setInterestedIn((prev) =>
+                  prev.includes(value) ? prev.filter((g) => g !== value) : [...prev, value],
+                )
+              }
+              onSelectEveryone={() => setInterestedIn(['WOMAN', 'MAN', 'NON_BINARY'])}
               onToggleInterest={toggleInterest}
               onSelectedPromptIdChange={setSelectedPromptId}
               onPromptAnswerChange={setPromptAnswer}

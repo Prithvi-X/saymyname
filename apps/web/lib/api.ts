@@ -615,6 +615,10 @@ class ApiClient {
       locationCity?: string;
       locationState?: string;
       intention?: string;
+      gender?: 'WOMAN' | 'MAN' | 'NON_BINARY' | null;
+      showGenderOnProfile?: boolean;
+      pronouns?: string | null;
+      showPronounsOnProfile?: boolean;
       isPublished: boolean;
       isPaused: boolean;
       consentAcceptedAt?: string | null;
@@ -722,6 +726,9 @@ class ApiClient {
       minAge: number;
       maxAge: number;
       allowedProgrammes: string[];
+      interestedIn?: ('WOMAN' | 'MAN' | 'NON_BINARY')[];
+      strictIntentionFilter?: boolean;
+      allowedIntentions?: string[];
       maxDistanceKm?: number | null;
       showInDiscovery: boolean;
     }>('/api/bff/v1/profiles/me/preferences');
