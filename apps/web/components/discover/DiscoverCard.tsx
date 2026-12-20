@@ -216,6 +216,24 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
                     </>
                   )}
                   <span>{formatProgrammeLabel(candidate.programmeFamily)}</span>
+                  {candidate.gender && (
+                    <>
+                      <span aria-hidden="true" className="text-[#48699B]">·</span>
+                      <span className="text-[#B6C3D6]">
+                        {candidate.gender === 'WOMAN'
+                          ? 'Woman'
+                          : candidate.gender === 'MAN'
+                            ? 'Man'
+                            : 'Non-binary'}
+                      </span>
+                    </>
+                  )}
+                  {candidate.pronouns && (
+                    <>
+                      <span aria-hidden="true" className="text-[#48699B]">·</span>
+                      <span className="text-[#8797B0]">{candidate.pronouns}</span>
+                    </>
+                  )}
                   {candidate.currentTerm && (
                     <>
                       <span aria-hidden="true" className="text-[#48699B]">·</span>

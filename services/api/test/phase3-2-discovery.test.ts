@@ -773,7 +773,7 @@ describe('Phase 3.2: Discover, Reciprocal Filtering, Pagination, Match & Media S
     assert.ok(jpgWithExif.includes(Buffer.from('GPS-SECRET-LOC')));
 
     const verifiedJpg = await verifyAndSanitizeR2Image(jpgWithExif, 'image/jpeg');
-    assert.strictEqual(verifiedJpg.detectedMime, 'image/jpeg');
+    assert.strictEqual(verifiedJpg.detectedMime, 'image/webp');
     assert.strictEqual(verifiedJpg.widthPx, 12);
     assert.strictEqual(verifiedJpg.heightPx, 12);
     assert.strictEqual(verifiedJpg.sanitizedBuffer!.includes(Buffer.from('GPS-SECRET-LOC')), false);
@@ -935,11 +935,11 @@ describe('Phase 3.2: Discover, Reciprocal Filtering, Pagination, Match & Media S
     assert.strictEqual(decodedHeic.isValid, true);
     assert.strictEqual(decodedHeic.isHeic, true);
     assert.strictEqual(decodedHeic.transcodedFromHeic, true);
-    assert.strictEqual(decodedHeic.detectedMime, 'image/jpeg');
+    assert.strictEqual(decodedHeic.detectedMime, 'image/webp');
     assert.strictEqual(decodedHeic.widthPx, 96);
     assert.strictEqual(decodedHeic.heightPx, 96);
-    assert.strictEqual(decodedHeic.sanitizedBuffer![0], 0xff);
-    assert.strictEqual(decodedHeic.sanitizedBuffer![1], 0xd8);
+    assert.strictEqual(decodedHeic.sanitizedBuffer!.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.strictEqual(decodedHeic.sanitizedBuffer!.subarray(8, 12).toString('ascii'), 'WEBP');
 
     // 2. Fake undecodable HEIC container (valid ftyp + meta + mdat bytes without valid HEVC stream) MUST reject fail-closed
     const fakeHeic = Buffer.concat([

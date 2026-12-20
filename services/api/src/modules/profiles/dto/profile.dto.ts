@@ -76,6 +76,28 @@ export class UpdateProfileDto {
   @IsIn(['hidden', 'show_calculated_age'])
   ageDisplayMode?: 'hidden' | 'show_calculated_age';
 
+  @ApiPropertyOptional({ enum: ['WOMAN', 'MAN', 'NON_BINARY'] })
+  @IsOptional()
+  @IsString()
+  @IsIn(['WOMAN', 'MAN', 'NON_BINARY'])
+  gender?: 'WOMAN' | 'MAN' | 'NON_BINARY';
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  showGenderOnProfile?: boolean;
+
+  @ApiPropertyOptional({ example: 'she/her' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  pronouns?: string;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  showPronounsOnProfile?: boolean;
+
   @ApiPropertyOptional({ example: ['Machine Learning', 'Music', 'Hiking', 'Chess'] })
   @IsOptional()
   @IsArray()
@@ -162,6 +184,25 @@ export class UpdatePreferencesDto {
   @IsOptional()
   @IsBoolean()
   showInDiscovery?: boolean;
+
+  @ApiPropertyOptional({ example: ['WOMAN', 'MAN', 'NON_BINARY'] })
+  @IsOptional()
+  @IsArray()
+  @IsIn(['WOMAN', 'MAN', 'NON_BINARY'], { each: true })
+  interestedIn?: ('WOMAN' | 'MAN' | 'NON_BINARY')[];
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  strictIntentionFilter?: boolean;
+
+  @ApiPropertyOptional({
+    example: ['LONG_TERM', 'OPEN_TO_LONG_TERM'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  allowedIntentions?: string[];
 }
 
 export class PresignPhotoDto {

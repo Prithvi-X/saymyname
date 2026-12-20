@@ -227,24 +227,38 @@ model AppSession {
 // 2. PROFILES SCHEMA
 // ==========================================
 
+enum GenderIdentity {
+  WOMAN
+  MAN
+  NON_BINARY
+
+  @@schema("profiles")
+}
+
 model Profile {
-  id                String    @id @default(uuid()) @db.Uuid
-  accountId         String    @unique @map("account_id") @db.Uuid
-  displayName       String    @map("display_name") @db.Text
-  bio               String?   @db.Text
-  programmeFamily   String    @map("programme_family") @db.Text
-  termOrYear        String?   @map("term_or_year") @db.Text
-  locationCity      String?   @map("location_city") @db.Text
-  locationState     String?   @map("location_state") @db.Text
-  intention         String?   @db.Text
-  profileStatus     String    @default("draft") @map("profile_status") @db.Text
-  ageDisplayMode    String    @default("show_calculated_age") @map("age_display_mode") @db.Text
-  publishedAt       DateTime? @map("published_at") @db.Timestamptz
-  consentAcceptedAt DateTime? @map("consent_accepted_at") @db.Timestamptz
-  isPublished       Boolean   @default(false) @map("is_published")
-  isPaused          Boolean   @default(false) @map("is_paused")
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  id                    String          @id @default(uuid()) @db.Uuid
+  accountId             String          @unique @map("account_id") @db.Uuid
+  displayName           String          @map("display_name") @db.Text
+  bio                   String?         @db.Text
+  programmeFamily       String          @map("programme_family") @db.Text
+  termOrYear            String?         @map("term_or_year") @db.Text
+  locationCity          String?         @map("location_city") @db.Text
+  locationState         String?         @map("location_state") @db.Text
+  intention             String?         @db.Text
+  gender                GenderIdentity? @map("gender")
+  showGenderOnProfile   Boolean         @default(true) @map("show_gender_on_profile")
+  pronouns              String?         @db.VarChar(24)
+  showPronounsOnProfile Boolean         @default(false) @map("show_pronouns_on_profile")
+  lastActiveAt          DateTime?       @map("last_active_at") @db.Timestamptz
+  recentImpressionCount Int             @default(0) @map("recent_impression_count")
+  profileStatus         String          @default("draft") @map("profile_status") @db.Text
+  ageDisplayMode        String          @default("show_calculated_age") @map("age_display_mode") @db.Text
+  publishedAt           DateTime?       @map("published_at") @db.Timestamptz
+  consentAcceptedAt     DateTime?       @map("consent_accepted_at") @db.Timestamptz
+  isPublished           Boolean         @default(false) @map("is_published")
+  isPaused              Boolean         @default(false) @map("is_paused")
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   account       Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
   photos        ProfilePhoto[]
@@ -253,6 +267,7 @@ model Profile {
   preferences   PreferenceSetting?
 
   @@index([profileStatus, isPublished, isPaused, programmeFamily], map: "profiles_discovery_status_idx")
+  @@index([isPublished, isPaused, profileStatus, gender, programmeFamily], map: "idx_profile_discovery_pool")
   @@map("profiles")
   @@schema("profiles")
 }
@@ -332,18 +347,22 @@ model ProfilePromptAnswer {
 }
 
 model PreferenceSetting {
-  id                String   @id @default(uuid()) @db.Uuid
-  profileId         String   @unique @map("profile_id") @db.Uuid
-  minAge            Int      @default(18) @map("min_age")
-  maxAge            Int      @default(35) @map("max_age")
-  allowedProgrammes String[] @default([]) @map("allowed_programmes")
-  maxDistanceKm     Int?     @map("max_distance_km")
-  showInDiscovery   Boolean  @default(true) @map("show_in_discovery")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id                    String           @id @default(uuid()) @db.Uuid
+  profileId             String           @unique @map("profile_id") @db.Uuid
+  minAge                Int              @default(18) @map("min_age")
+  maxAge                Int              @default(35) @map("max_age")
+  allowedProgrammes     String[]         @default([]) @map("allowed_programmes")
+  interestedIn          GenderIdentity[] @default([]) @map("interested_in")
+  strictIntentionFilter Boolean          @default(false) @map("strict_intention_filter")
+  allowedIntentions     String[]         @default([]) @map("allowed_intentions")
+  maxDistanceKm         Int?             @map("max_distance_km")
+  showInDiscovery       Boolean          @default(true) @map("show_in_discovery")
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  @@index([showInDiscovery], map: "idx_pref_show_in_discovery")
   @@map("preference_settings")
   @@schema("profiles")
 }

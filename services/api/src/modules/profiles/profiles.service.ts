@@ -362,6 +362,16 @@ export class ProfilesService {
           ...(dto.locationState !== undefined ? { locationState: dto.locationState.trim() } : {}),
           ...(dto.intention !== undefined ? { intention: dto.intention.trim() } : {}),
           ...(dto.ageDisplayMode !== undefined ? { ageDisplayMode: dto.ageDisplayMode } : {}),
+          ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
+          ...(dto.showGenderOnProfile !== undefined
+            ? { showGenderOnProfile: dto.showGenderOnProfile }
+            : {}),
+          ...(dto.pronouns !== undefined
+            ? { pronouns: dto.pronouns.trim().slice(0, 24) || null }
+            : {}),
+          ...(dto.showPronounsOnProfile !== undefined
+            ? { showPronounsOnProfile: dto.showPronounsOnProfile }
+            : {}),
         },
       });
 
@@ -760,6 +770,9 @@ export class ProfilesService {
           'aeronautics_space',
           'management_data_science',
         ],
+        interestedIn: [],
+        strictIntentionFilter: false,
+        allowedIntentions: [],
         maxDistanceKm: null,
         showInDiscovery: true,
       };
@@ -793,6 +806,11 @@ export class ProfilesService {
 
     const profile = await this.getProfile(accountId);
 
+    const cleanInterestedIn =
+      dto.interestedIn !== undefined
+        ? Array.from(new Set(dto.interestedIn))
+        : undefined;
+
     return this.prisma.preferenceSetting.upsert({
       where: { profileId: profile.id },
       create: {
@@ -800,6 +818,9 @@ export class ProfilesService {
         minAge: dto.minAge ?? 18,
         maxAge: dto.maxAge ?? 35,
         allowedProgrammes: dto.allowedProgrammes ?? [],
+        interestedIn: cleanInterestedIn ?? [],
+        strictIntentionFilter: dto.strictIntentionFilter ?? false,
+        allowedIntentions: dto.allowedIntentions ?? [],
         maxDistanceKm: dto.maxDistanceKm,
         showInDiscovery: dto.showInDiscovery ?? true,
       },
@@ -807,6 +828,13 @@ export class ProfilesService {
         minAge: dto.minAge,
         maxAge: dto.maxAge,
         allowedProgrammes: dto.allowedProgrammes,
+        ...(cleanInterestedIn !== undefined ? { interestedIn: cleanInterestedIn } : {}),
+        ...(dto.strictIntentionFilter !== undefined
+          ? { strictIntentionFilter: dto.strictIntentionFilter }
+          : {}),
+        ...(dto.allowedIntentions !== undefined
+          ? { allowedIntentions: dto.allowedIntentions }
+          : {}),
         maxDistanceKm: dto.maxDistanceKm,
         showInDiscovery: dto.showInDiscovery,
       },

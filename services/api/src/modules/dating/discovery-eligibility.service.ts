@@ -3,9 +3,17 @@ import * as crypto from 'crypto';
 import { ProgrammeFamily } from '@saymyname/contracts';
 import { calculateAgeYears, isPrivateIdentifierLike } from '@saymyname/validation';
 import { resolveDiscoveryCursorSecret } from './discovery-cursor';
+import {
+  ALL_GENDERS,
+  ALL_INTENTIONS,
+  type GenderIdentity,
+  normalizeDatingIntention,
+} from './discovery-scoring';
 
 const APPROVED_PROGRAMME_LIST = Object.values(ProgrammeFamily) as string[];
 const APPROVED_PROGRAMME_SET = new Set<string>(APPROVED_PROGRAMME_LIST);
+const APPROVED_GENDER_SET = new Set<string>(ALL_GENDERS);
+const APPROVED_INTENTION_SET = new Set<string>(ALL_INTENTIONS);
 const MIN_DISCOVERY_AGE = 18;
 const MAX_DISCOVERY_AGE = 65;
 
@@ -13,6 +21,9 @@ export interface NormalizedDiscoveryPreferences {
   minAge: number;
   maxAge: number;
   allowedProgrammes: string[];
+  interestedIn: GenderIdentity[];
+  strictIntentionFilter: boolean;
+  allowedIntentions: string[];
   showInDiscovery: boolean;
 }
 
@@ -155,16 +166,38 @@ export class DiscoveryEligibilityService {
     const allowedProgrammes =
       rawProgrammes.length > 0 ? Array.from(new Set<string>(rawProgrammes)) : [...APPROVED_PROGRAMME_LIST];
 
+    const rawInterestedIn = Array.isArray(rawPrefs?.interestedIn)
+      ? rawPrefs.interestedIn.filter((g: string) => APPROVED_GENDER_SET.has(g))
+      : [];
+    const interestedIn = Array.from(new Set<GenderIdentity>(rawInterestedIn as GenderIdentity[]));
+
+    const rawIntentions = Array.isArray(rawPrefs?.allowedIntentions)
+      ? rawPrefs.allowedIntentions
+          .map((i: string) => normalizeDatingIntention(i))
+          .filter((i: string | null): i is NonNullable<typeof i> => Boolean(i && APPROVED_INTENTION_SET.has(i)))
+      : [];
+    const allowedIntentions = Array.from(new Set<string>(rawIntentions));
+
     return {
       minAge,
       maxAge,
       allowedProgrammes,
+      interestedIn,
+      strictIntentionFilter: Boolean(rawPrefs?.strictIntentionFilter) && allowedIntentions.length > 0,
+      allowedIntentions,
       showInDiscovery: rawPrefs?.showInDiscovery !== false,
     };
   }
 
+  hasMatchingSetup(profile: any): boolean {
+    const genderValid = Boolean(profile?.gender && APPROVED_GENDER_SET.has(profile.gender));
+    const prefs = this.normalizePreferences(profile?.preferences);
+    return genderValid && prefs.interestedIn.length > 0;
+  }
+
   /**
-   * Evaluates strictly bidirectional age and 4-programme compatibility.
+   * Evaluates strictly bidirectional age, 4-programme, gender <-> interestedIn,
+   * and optional strict intention compatibility.
    * maxDistanceKm is intentionally dormant and never evaluated.
    */
   evaluateReciprocalCompatibility(
@@ -212,6 +245,46 @@ export class DiscoveryEligibilityService {
       viewerAccount?.eligibility?.programmeFamily || viewerProfile?.programmeFamily;
     if (!viewerProgramme || !candidatePrefs.allowedProgrammes.includes(viewerProgramme)) {
       return false;
+    }
+
+    // 3. Bidirectional Gender <-> InterestedIn (enforced whenever either side has configured gender/interestedIn)
+    const viewerGender = viewerProfile?.gender as GenderIdentity | null | undefined;
+    const candidateGender = candidateProfile?.gender as GenderIdentity | null | undefined;
+    const genderConfiguredOnEitherSide =
+      Boolean(viewerGender) ||
+      Boolean(candidateGender) ||
+      viewerPrefs.interestedIn.length > 0 ||
+      candidatePrefs.interestedIn.length > 0;
+
+    if (genderConfiguredOnEitherSide) {
+      if (
+        !viewerGender ||
+        !candidateGender ||
+        viewerPrefs.interestedIn.length === 0 ||
+        candidatePrefs.interestedIn.length === 0
+      ) {
+        return false;
+      }
+      if (!viewerPrefs.interestedIn.includes(candidateGender)) {
+        return false;
+      }
+      if (!candidatePrefs.interestedIn.includes(viewerGender)) {
+        return false;
+      }
+    }
+
+    // 4. Optional Bidirectional Strict Intention Filter
+    if (viewerPrefs.strictIntentionFilter) {
+      const candidateIntention = normalizeDatingIntention(candidateProfile?.intention);
+      if (!candidateIntention || !viewerPrefs.allowedIntentions.includes(candidateIntention)) {
+        return false;
+      }
+    }
+    if (candidatePrefs.strictIntentionFilter) {
+      const viewerIntention = normalizeDatingIntention(viewerProfile?.intention);
+      if (!viewerIntention || !candidatePrefs.allowedIntentions.includes(viewerIntention)) {
+        return false;
+      }
     }
 
     return true;

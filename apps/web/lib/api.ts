@@ -74,6 +74,8 @@ export interface DiscoveryCandidate {
   displayName: string;
   age: number | null;
   ageVisible?: boolean;
+  gender?: 'WOMAN' | 'MAN' | 'NON_BINARY' | null;
+  pronouns?: string | null;
   programmeFamily: ProgrammeFamily;
   bio: string;
   locationCity?: string | null;
@@ -636,6 +638,10 @@ class ApiClient {
     locationState?: string;
     intention?: string;
     ageDisplayMode?: 'hidden' | 'show_calculated_age';
+    gender?: 'WOMAN' | 'MAN' | 'NON_BINARY';
+    showGenderOnProfile?: boolean;
+    pronouns?: string;
+    showPronounsOnProfile?: boolean;
     interests?: string[];
     promptAnswers?: Array<{ promptId?: string; promptText?: string; answerText: string }>;
   }) {
@@ -747,6 +753,9 @@ class ApiClient {
     minAge?: number;
     maxAge?: number;
     allowedProgrammes?: string[];
+    interestedIn?: ('WOMAN' | 'MAN' | 'NON_BINARY')[];
+    strictIntentionFilter?: boolean;
+    allowedIntentions?: string[];
     showInDiscovery?: boolean;
   }) {
     return this.request<any>('/api/bff/v1/profiles/me/preferences', {

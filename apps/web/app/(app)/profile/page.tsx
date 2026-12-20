@@ -1091,6 +1091,22 @@ export default function ProfilePage() {
                     return { ...prev, allowedProgrammes: next };
                   })
                 }
+                onToggleInterestedIn={(gender) =>
+                  setPreferences((prev) => {
+                    const current = prev.interestedIn || [];
+                    const exists = current.includes(gender);
+                    const next = exists
+                      ? current.filter((g) => g !== gender)
+                      : [...current, gender];
+                    return { ...prev, interestedIn: next };
+                  })
+                }
+                onSelectEveryone={() =>
+                  setPreferences((prev) => ({
+                    ...prev,
+                    interestedIn: ['WOMAN', 'MAN', 'NON_BINARY'],
+                  }))
+                }
                 onToggleShowInDiscovery={(checked) =>
                   setPreferences((prev) => ({ ...prev, showInDiscovery: checked }))
                 }

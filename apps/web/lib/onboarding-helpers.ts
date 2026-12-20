@@ -106,10 +106,34 @@ export const EVIDENCE_TYPE_OPTIONS: readonly {
   { value: 'term_fee_receipt', label: 'Current Term Fee Receipt (non-financial ref only)' },
 ] as const;
 
+export type GenderIdentity = 'WOMAN' | 'MAN' | 'NON_BINARY';
+
+export const GENDER_OPTIONS: readonly { value: GenderIdentity; label: string }[] = [
+  { value: 'WOMAN', label: 'Woman' },
+  { value: 'MAN', label: 'Man' },
+  { value: 'NON_BINARY', label: 'Non-binary' },
+] as const;
+
+export const INTERESTED_IN_OPTIONS: readonly { value: GenderIdentity; label: string }[] = [
+  { value: 'WOMAN', label: 'Women' },
+  { value: 'MAN', label: 'Men' },
+  { value: 'NON_BINARY', label: 'Non-binary' },
+] as const;
+
 export const INTENTION_OPTIONS: readonly string[] = [
-  'Long-term intentional relationship',
-  'Meaningful connection across distance',
-  'Getting to know peers calmly first',
+  'Long-term relationship',
+  'Open to long-term',
+  'Short-term dating',
+  'Still figuring it out',
+  'Friends first',
+] as const;
+
+export const PRONOUN_PRESETS: readonly string[] = [
+  'she/her',
+  'he/him',
+  'they/them',
+  'she/they',
+  'he/they',
 ] as const;
 
 /**

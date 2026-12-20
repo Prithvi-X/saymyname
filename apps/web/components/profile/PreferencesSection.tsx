@@ -3,7 +3,13 @@
 import React from 'react';
 import { Button, Input } from '../ui';
 import { LockIcon } from '../icons';
-import { PROGRAMME_LABELS, type DatingPreferencesState } from './types';
+import { PROGRAMME_LABELS, type DatingPreferencesState, type GenderIdentity } from './types';
+
+const SHOW_ME_OPTIONS: readonly { value: GenderIdentity; label: string }[] = [
+  { value: 'WOMAN', label: 'Women' },
+  { value: 'MAN', label: 'Men' },
+  { value: 'NON_BINARY', label: 'Non-binary' },
+];
 
 export interface PreferencesSectionProps {
   preferences: DatingPreferencesState;
@@ -11,6 +17,8 @@ export interface PreferencesSectionProps {
   onChangeMinAge: (minAge: number) => void;
   onChangeMaxAge: (maxAge: number) => void;
   onToggleProgramme: (code: string) => void;
+  onToggleInterestedIn?: (gender: GenderIdentity) => void;
+  onSelectEveryone?: () => void;
   onToggleShowInDiscovery?: (checked: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -25,8 +33,15 @@ export const PreferencesSection: React.FC<PreferencesSectionProps> = ({
   onChangeMinAge,
   onChangeMaxAge,
   onToggleProgramme,
+  onToggleInterestedIn,
+  onSelectEveryone,
   onSubmit,
 }) => {
+  const selectedGenders = preferences.interestedIn || [];
+  const isEveryone =
+    selectedGenders.includes('WOMAN') &&
+    selectedGenders.includes('MAN') &&
+    selectedGenders.includes('NON_BINARY');
   return (
     <form
       onSubmit={onSubmit}
@@ -38,6 +53,48 @@ export const PreferencesSection: React.FC<PreferencesSectionProps> = ({
         <div className="text-[13px] text-[#B6C3D6] leading-relaxed">
           <strong className="text-[#F1F5FB]">Confidential discovery criteria:</strong>{' '}
           These filters guide reciprocal matching in Discover and never appear on your public profile card or Peer Preview.
+        </div>
+      </div>
+
+      <div className="p-5 sm:p-6 flex flex-col gap-4">
+        <div>
+          <h2 className="text-lg font-semibold text-[#F1F5FB]">Show me</h2>
+          <p className="text-[13px] text-[#B6C3D6] mt-1">
+            Only people who also want to see you will appear in Discover.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {SHOW_ME_OPTIONS.map((opt) => {
+            const isChecked = selectedGenders.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onToggleInterestedIn?.(opt.value)}
+                disabled={!onToggleInterestedIn}
+                className={`min-h-[48px] px-3 rounded-[8px] border text-[13px] font-medium transition-colors ps-focus-ring ${
+                  isChecked
+                    ? 'bg-[#1B2C49] border-[#6489C4] text-[#F1F5FB]'
+                    : 'bg-[#070B16] border-[#2B4266] text-[#B6C3D6] hover:bg-[#14213A]'
+                } disabled:opacity-60`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => onSelectEveryone?.()}
+            disabled={!onSelectEveryone}
+            className={`min-h-[48px] px-3 rounded-[8px] border text-[13px] font-medium transition-colors ps-focus-ring ${
+              isEveryone
+                ? 'bg-[#1677F2]/20 border-[#5CB8FF] text-[#F1F5FB]'
+                : 'bg-[#070B16] border-[#2B4266] text-[#B6C3D6] hover:bg-[#14213A]'
+            } disabled:opacity-60`}
+          >
+            Everyone
+          </button>
         </div>
       </div>
 

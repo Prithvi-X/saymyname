@@ -20,7 +20,14 @@ import {
   getDiscoveryUtcDay,
   decodeLikesCursor,
   encodeLikesCursor,
+  resolveDiscoveryCursorSecret,
 } from './discovery-cursor';
+import {
+  buildDailyBandSortKey,
+  getUtcDayStart,
+  scoreCandidate,
+  type ScoringProfileInput,
+} from './discovery-scoring';
 import {
   DiscoveryFeedQueryDto,
   LikesFeedQueryDto,
@@ -410,11 +417,16 @@ export class DatingService {
       answerText: pa.answerText,
     }));
 
+    const showGender = profile.showGenderOnProfile !== false && Boolean(profile.gender);
+    const showPronouns = Boolean(profile.showPronounsOnProfile) && Boolean(profile.pronouns?.trim());
+
     return {
       profileId: profile.id,
       displayName: this.eligibility.sanitizeDisplayName(profile.displayName),
       age: exposedAge,
       ageVisible: !hideAge && exposedAge !== null,
+      gender: showGender ? profile.gender : null,
+      pronouns: showPronouns ? profile.pronouns.trim() : null,
       programmeFamily:
         profile.account?.eligibility?.programmeFamily || profile.programmeFamily,
       termOrYear: profile.termOrYear ?? null,
@@ -578,9 +590,23 @@ export class DatingService {
           interests: { include: { interest: true } },
           promptAnswers: { include: { prompt: true } },
         },
+        take: 500,
       });
     } catch (err) {
       this.wrapStorageFailure(err);
+    }
+
+    // Throttled internal lastActiveAt touch (max once per 15 min) — never exposed publicly
+    const fifteenMinAgoMs = now.getTime() - 15 * 60 * 1000;
+    const prevActiveMs = viewerProfile?.lastActiveAt ? new Date(viewerProfile.lastActiveAt).getTime() : 0;
+    if (
+      viewerProfile?.id &&
+      typeof prismaAny.profile?.update === 'function' &&
+      prevActiveMs < fifteenMinAgoMs
+    ) {
+      prismaAny.profile
+        .update({ where: { id: viewerProfile.id }, data: { lastActiveAt: now } })
+        .catch(() => null);
     }
 
     const viewerInterestNames = new Set<string>(
@@ -590,6 +616,35 @@ export class DatingService {
     );
 
     const daySalt = getDiscoveryUtcDay(now);
+    const utcDayStart = getUtcDayStart(now);
+    const hmacSecret = resolveDiscoveryCursorSecret();
+
+    const toScoringInput = (p: any): ScoringProfileInput => {
+      const interestList = (p?.interests || [])
+        .map((i: any) => i?.interest?.name || i?.name)
+        .filter((n: unknown): n is string => typeof n === 'string' && n.length > 0);
+      const approvedPhotos = (p?.photos || []).filter(
+        (ph: any) => !ph.deletedAt && (ph.moderationStatus === undefined || ph.moderationStatus === 'approved'),
+      );
+      return {
+        profileId: p.id,
+        accountId: p.accountId,
+        gender: p.gender ?? null,
+        termOrYear: p.termOrYear ?? null,
+        locationCity: p.locationCity ?? null,
+        locationState: p.locationState ?? null,
+        intention: p.intention ?? null,
+        interests: interestList,
+        approvedPhotoCount: approvedPhotos.length,
+        bioLength: typeof p.bio === 'string' ? p.bio.trim().length : 0,
+        promptAnswerCount: Array.isArray(p.promptAnswers) ? p.promptAnswers.length : 0,
+        publishedAt: p.publishedAt ?? null,
+        lastActiveAt: p.lastActiveAt ?? null,
+        recentImpressionCount: p.recentImpressionCount ?? 0,
+      };
+    };
+
+    const viewerScoringInput = toScoringInput(viewerProfile);
 
     const eligibleSorted = (rawCandidates || [])
       .filter((candidateProfile: any) => {
@@ -603,20 +658,24 @@ export class DatingService {
         );
       })
       .map((candidateProfile: any) => {
-        const sharedCount = (candidateProfile.interests || []).filter((i: any) =>
-          viewerInterestNames.has(i?.interest?.name || i?.name),
-        ).length;
-        const sortKey = this.eligibility.computeDailySortKey(
+        const score = scoreCandidate(
+          viewerScoringInput,
+          toScoringInput(candidateProfile),
+          utcDayStart,
+        );
+        const sortKey = buildDailyBandSortKey(
           accountId,
           candidateProfile.id,
+          score,
           daySalt,
-          sharedCount,
+          hmacSecret,
         );
         return { profile: candidateProfile, sortKey };
       })
       .sort((a, b) => {
         if (a.sortKey !== b.sortKey) {
-          return a.sortKey < b.sortKey ? -1 : 1;
+          // Higher 5-point band ranks first; within-band order rotates daily via HMAC tie-breaker
+          return a.sortKey > b.sortKey ? -1 : 1;
         }
         return a.profile.id < b.profile.id ? -1 : a.profile.id > b.profile.id ? 1 : 0;
       });
@@ -624,7 +683,7 @@ export class DatingService {
     const afterCursor = decodedCursor
       ? eligibleSorted.filter(
           (item) =>
-            item.sortKey > decodedCursor.sk ||
+            item.sortKey < decodedCursor.sk ||
             (item.sortKey === decodedCursor.sk && item.profile.id > decodedCursor.pid),
         )
       : eligibleSorted;

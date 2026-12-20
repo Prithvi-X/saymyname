@@ -27,10 +27,15 @@ export interface PromptAnswerEntry {
   answerText: string;
 }
 
+export type GenderIdentity = 'WOMAN' | 'MAN' | 'NON_BINARY';
+
 export interface DatingPreferencesState {
   minAge: number;
   maxAge: number;
   allowedProgrammes: string[];
+  interestedIn?: GenderIdentity[];
+  strictIntentionFilter?: boolean;
+  allowedIntentions?: string[];
   maxDistanceKm: number | null;
   showInDiscovery: boolean;
 }
@@ -81,10 +86,11 @@ export const STUDY_LEVEL_OPTIONS = [
 ] as const;
 
 export const INTENTION_OPTIONS = [
-  'Long-term intentional relationship',
-  'Intentional dating & deep connection',
-  'Thoughtful companionship across distance',
-  'Getting to know each other over study sessions',
+  'Long-term relationship',
+  'Open to long-term',
+  'Short-term dating',
+  'Still figuring it out',
+  'Friends first',
 ] as const;
 
 export const SUPPORTED_IMAGE_MIMES_FALLBACK = [
