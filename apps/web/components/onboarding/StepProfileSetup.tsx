@@ -12,6 +12,7 @@ import {
 import { PixelSignalMark } from '../pixel-signal/PixelSignalMark';
 import { Badge, Button, Input } from '../ui';
 import { OnboardingAlert } from './OnboardingAlert';
+import { PixelSelect } from './PixelSelect';
 
 export type ProfileSubStep = 'basics' | 'intentions' | 'interests' | 'prompts' | 'photos';
 
@@ -199,37 +200,13 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
                 >
                   Current Term or Level
                 </label>
-                <div className="relative">
-                  <select
-                    id="onboarding-term-level"
-                    value={termOrYear}
-                    onChange={(e) => onTermOrYearChange(e.target.value)}
-                    className="w-full h-11 pl-3.5 pr-9 rounded-[8px] border border-[#2B4266] bg-[#070B16] hover:border-[#48699B] focus:border-[#5CB8FF] focus:outline-none text-[14px] text-[#F1F5FB] appearance-none transition-colors ps-focus-ring"
-                  >
-                    <option value="">Select your current level</option>
-                    {levelOptions.map((lvl) => (
-                      <option key={lvl} value={lvl} className="bg-[#0D172A] text-[#F1F5FB]">
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    aria-hidden="true"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8797B0]"
-                  >
-                    <path
-                      d="M3.5 5.25L7 8.75L10.5 5.25"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
+                <PixelSelect
+                  id="onboarding-term-level"
+                  value={termOrYear}
+                  placeholder="Select your current level"
+                  options={levelOptions.map((lvl) => ({ value: lvl, label: lvl }))}
+                  onChange={onTermOrYearChange}
+                />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="relative">
@@ -451,19 +428,13 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
                 >
                   Featured Conversation Prompt
                 </label>
-                <select
+                <PixelSelect
                   id="prompt-primary-select"
                   value={selectedPromptId}
-                  onChange={(e) => onSelectedPromptIdChange(e.target.value)}
-                  className="w-full min-h-[44px] h-[44px] rounded-[8px] border border-[#6489C4] bg-[#0D172A] px-3 text-[13px] text-[#F1F5FB] ps-focus-ring"
-                >
-                  <option value="">Choose a prompt...</option>
-                  {catalogPrompts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.promptText}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Choose a prompt..."
+                  options={catalogPrompts.map((p) => ({ value: p.id, label: p.promptText }))}
+                  onChange={onSelectedPromptIdChange}
+                />
                 <textarea
                   rows={3}
                   maxLength={240}
@@ -554,10 +525,26 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
                 <p className="font-mono uppercase tracking-[0.12em] text-[#8CE7FF] text-[11px]">
                   Publication Checklist
                 </p>
-                <ChecklistRow ok={readyName} label="Display name set" />
-                <ChecklistRow ok={readyBio} label="Bio is 20+ characters" />
-                <ChecklistRow ok={readyInterests} label="At least 2 interests selected" />
-                <ChecklistRow ok={readyPhoto} label="At least 1 photo uploaded" />
+                <ChecklistRow
+                  ok={readyName}
+                  label="Display name set"
+                  onFix={() => onProfileStepChange('basics')}
+                />
+                <ChecklistRow
+                  ok={readyBio}
+                  label={`Bio is 20+ characters (${bio.trim().length}/20)`}
+                  onFix={() => onProfileStepChange('intentions')}
+                />
+                <ChecklistRow
+                  ok={readyInterests}
+                  label={`At least 2 interests selected (${selectedInterests.length}/2)`}
+                  onFix={() => onProfileStepChange('interests')}
+                />
+                <ChecklistRow
+                  ok={readyPhoto}
+                  label="At least 1 photo uploaded"
+                  onFix={() => onProfileStepChange('photos')}
+                />
               </div>
 
               <label className="flex items-start gap-2.5 rounded-[8px] border border-[#2B4266] bg-[#070B16] p-3 text-[12px] leading-relaxed text-[#B6C3D6] cursor-pointer">
@@ -670,11 +657,25 @@ export const StepProfileSetup: React.FC<StepProfileSetupProps> = ({
   );
 };
 
-const ChecklistRow: React.FC<{ ok: boolean; label: string }> = ({ ok, label }) => (
+const ChecklistRow: React.FC<{ ok: boolean; label: string; onFix?: () => void }> = ({
+  ok,
+  label,
+  onFix,
+}) => (
   <div className="flex items-center justify-between gap-2">
-    <span className={ok ? 'text-[#F1F5FB]' : 'text-[#8797B0]'}>{label}</span>
-    <span className={`font-mono text-[11px] ${ok ? 'text-[#77C5A1]' : 'text-[#8797B0]'}`}>
-      {ok ? 'Ready' : 'Pending'}
-    </span>
+    <span className={ok ? 'text-[#F1F5FB]' : 'text-[#E8C078]'}>{label}</span>
+    {ok ? (
+      <span className="font-mono text-[11px] text-[#77C5A1]">Ready</span>
+    ) : onFix ? (
+      <button
+        type="button"
+        onClick={onFix}
+        className="font-mono text-[11px] text-[#8CE7FF] hover:text-[#F1F5FB] underline ps-focus-ring rounded-[4px]"
+      >
+        Complete
+      </button>
+    ) : (
+      <span className="font-mono text-[11px] text-[#E8C078]">Pending</span>
+    )}
   </div>
 );

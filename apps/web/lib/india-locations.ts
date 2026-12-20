@@ -5,9 +5,7 @@ export interface CityEntry {
 
 export const TERM_OR_LEVEL_OPTIONS: readonly string[] = [
   'Foundation Level',
-  'Diploma Level (Programming)',
-  'Diploma Level (Data Science)',
-  'Diploma Level (Electronic Systems)',
+  'Diploma Level',
   'BSc Degree Level',
   'BS Degree Level',
 ] as const;
