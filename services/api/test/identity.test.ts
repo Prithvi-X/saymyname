@@ -160,7 +160,7 @@ describe('Identity, Verification & Security Domain Tests (Phase 2)', () => {
     );
   });
 
-  test('Rule 3 (D-P2-01): 18+ DOB stays pending review and never auto-approves', async () => {
+  test('Rule 3 (ADR-028 Hybrid A+C): 18+ manual DOB approves immediately as USER_DECLARED_DOB without granting Google verified badge', async () => {
     const prisma = createMockPrisma({
       eligibility: {
         accountId: 'mock-id',
@@ -178,9 +178,12 @@ describe('Identity, Verification & Security Domain Tests (Phase 2)', () => {
     const result = await identityService.checkAge('mock-id', { dateOfBirth: adultDob });
 
     assert.strictEqual(result.calculatedAge >= 18, true);
-    assert.strictEqual(result.ageStatus, 'pending');
-    assert.strictEqual(result.verificationPendingReview, true);
-    assert.strictEqual(result.eligibility.ageStatus, 'pending');
+    assert.strictEqual(result.ageStatus, 'approved');
+    assert.strictEqual(result.dobSource, 'USER_DECLARED_DOB');
+    assert.strictEqual(result.ageVerifiedBadge, false);
+    assert.strictEqual(result.verificationPendingReview, false);
+    assert.strictEqual(result.eligibility.ageStatus, 'approved');
+    // Still requires approved student status before discoveryEligible flips true
     assert.strictEqual(result.eligibility.discoveryEligible, false);
   });
 

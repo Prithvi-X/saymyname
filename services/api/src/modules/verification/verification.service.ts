@@ -181,80 +181,98 @@ export class VerificationService {
       );
     }
 
+    const now = new Date();
+    const existingElig = await this.prisma.accountEligibility
+      ?.findUnique({ where: { accountId } })
+      ?.catch(() => null);
+    const studentAlreadyApproved = existingElig?.studentStatus === 'approved';
+    const nextDiscoveryEligible = studentAlreadyApproved;
+    // Preserve Tier 1 Google-verified birthday provenance if already established.
+    const nextDobSource =
+      existingElig?.dobSource === 'GOOGLE_PROFILE_BIRTHDAY'
+        ? 'GOOGLE_PROFILE_BIRTHDAY'
+        : 'USER_DECLARED_DOB';
+
     const result = await this.prisma.$transaction(async (tx) => {
       const eligibility = await tx.accountEligibility.upsert({
         where: { accountId },
         create: {
           accountId,
-          ageStatus: 'pending',
+          ageStatus: 'approved',
           studentStatus: 'not_started',
           dateOfBirth: parsedDob,
           dobSource: 'USER_DECLARED_DOB',
+          ageVerifiedAt: now,
           discoveryEligible: false,
           verifiedBy: null,
           verifiedAt: null,
         },
         update: {
-          ageStatus: 'pending',
+          ageStatus: 'approved',
           dateOfBirth: parsedDob,
-          dobSource: 'USER_DECLARED_DOB',
-          discoveryEligible: false,
-          ageVerifiedAt: null,
-          verifiedAt: null,
-          verifiedBy: null,
+          dobSource: nextDobSource,
+          ageVerifiedAt: existingElig?.ageVerifiedAt || now,
+          discoveryEligible: nextDiscoveryEligible,
+          verifiedAt: nextDiscoveryEligible ? existingElig?.verifiedAt || now : null,
+          verifiedBy: nextDiscoveryEligible ? existingElig?.verifiedBy || nextDobSource : null,
         },
         include: { account: { select: { id: true, email: true, accountStatus: true } } },
       });
 
       await tx.account.update({
         where: { id: accountId },
-        data: { accountStatus: 'pending_verification' },
+        data: {
+          accountStatus: nextDiscoveryEligible ? 'active' : 'pending_verification',
+        },
       });
 
-      const inv = await this.matchAuth.invalidateActiveMatchesForAccount(tx, accountId, {
-        reasonCode: 'verification_revoked',
-        actorId: accountId,
-        metadata: { checkType: 'age', decision: 'pending' },
-      });
+      await tx.verificationCase
+        .updateMany?.({
+          where: { accountId, checkType: 'age', status: 'pending' },
+          data: { status: 'approved', decidedAt: now },
+        })
+        ?.catch(() => null);
 
       const vCase = await tx.verificationCase.create({
         data: {
           accountId,
           checkType: 'age',
-          providerCode: evaluation.providerCode,
-          status: 'pending',
+          providerCode:
+            nextDobSource === 'GOOGLE_PROFILE_BIRTHDAY'
+              ? 'google_people_birthday'
+              : 'user_declared_dob',
+          status: 'approved',
+          decidedAt: now,
         },
       });
 
       await tx.auditEvent.create({
         data: {
           actorId: accountId,
-          action: 'verification.age_submitted',
+          action:
+            nextDobSource === 'GOOGLE_PROFILE_BIRTHDAY'
+              ? 'verification.age_google_verified'
+              : 'verification.age_self_declared_approved',
           resourceType: 'verification_case',
           resourceId: vCase.id,
-          metadata: { checkType: 'age', providerCode: evaluation.providerCode },
+          metadata: { checkType: 'age', dobSource: nextDobSource },
         },
       });
 
-      return { eligibility, vCase, revokedConversations: inv.closedConversations || [] };
+      return { eligibility, vCase, revokedConversations: [] as any[] };
     }).catch((err) => this.throwVerificationPersistenceError('age verification check', err));
 
-    for (const conv of result.revokedConversations || []) {
-      this.realtimeBus?.publishMatchEnded({
-        matchId: conv.matchId,
-        conversationId: conv.conversationId,
-        participantAccountIds: conv.participantAccountIds,
-        reason: 'connection_unavailable',
-      });
-    }
-
     return {
-      message:
-        'Age eligibility assertion submitted for verification review. Self-declared age does not unlock discovery until approved.',
+      message: nextDiscoveryEligible
+        ? '18+ age confirmed. You can verify your birthday via Google later to earn the Age Verified badge.'
+        : '18+ age confirmed. Complete your IITM BS verification to enter Discover.',
       isAdult: true,
       calculatedAge: evaluation.calculatedAge,
-      ageStatus: 'pending',
-      verificationPendingReview: true,
+      ageStatus: 'approved',
+      dobSource: nextDobSource,
+      ageVerifiedBadge: nextDobSource === 'GOOGLE_PROFILE_BIRTHDAY',
+      verificationPendingReview: false,
+      discoveryEligible: nextDiscoveryEligible,
       caseId: result.vCase.id,
       eligibility: result.eligibility,
     };
@@ -397,10 +415,12 @@ export class VerificationService {
           });
 
       if (autoApproveStudent) {
-        await tx.verificationCase.updateMany({
-          where: { accountId, checkType: 'student_enrolment', status: 'pending' },
-          data: { status: 'approved', decidedAt: now },
-        });
+        await tx.verificationCase
+          .updateMany?.({
+            where: { accountId, checkType: 'student_enrolment', status: 'pending' },
+            data: { status: 'approved', decidedAt: now },
+          })
+          ?.catch(() => null);
       }
 
       const vCase = await tx.verificationCase.create({

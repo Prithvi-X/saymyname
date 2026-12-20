@@ -584,6 +584,21 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
           backfillData.cohortSource = parsedIdentity.cohortSource;
           backfillData.emailParserVersion = parsedIdentity.parserVersion;
         }
+        // ADR-028 Hybrid A+C: unblock existing 18+ accounts previously stuck in manual age review
+        if (
+          existingEligibility.ageStatus === 'pending' &&
+          existingEligibility.dobSource === 'USER_DECLARED_DOB' &&
+          existingEligibility.dateOfBirth
+        ) {
+          const existingDobIso = new Date(existingEligibility.dateOfBirth).toISOString().slice(0, 10);
+          const existingAge = calculateAgeYearsInTimeZone(existingDobIso, 'Asia/Kolkata', now);
+          if (existingAge !== null && existingAge >= 18) {
+            backfillData.ageStatus = 'approved';
+            backfillData.ageVerifiedAt = existingEligibility.ageVerifiedAt || now;
+          }
+        }
+        const effectiveAgeApproved =
+          existingEligibility.ageStatus === 'approved' || backfillData.ageStatus === 'approved';
         if (
           (existingEligibility.studentStatus === 'not_started' ||
             existingEligibility.studentStatus === 'pending') &&
@@ -594,12 +609,16 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
           backfillData.studentVerifiedAt = now;
           backfillData.credentialSource = 'IITM_ISSUED_STUDENT_EMAIL';
           backfillData.credentialVerifiedAt = now;
-          if (existingEligibility.ageStatus === 'approved') {
-            backfillData.discoveryEligible = true;
-            backfillData.verifiedAt = existingEligibility.verifiedAt || now;
-            backfillData.verifiedBy =
-              existingEligibility.verifiedBy || 'IITM_ISSUED_STUDENT_EMAIL';
-          }
+        }
+        const effectiveStudentApproved =
+          existingEligibility.studentStatus === 'approved' ||
+          backfillData.studentStatus === 'approved';
+        if (effectiveAgeApproved && effectiveStudentApproved && !existingEligibility.discoveryEligible) {
+          backfillData.discoveryEligible = true;
+          backfillData.verifiedAt = existingEligibility.verifiedAt || now;
+          backfillData.verifiedBy =
+            existingEligibility.verifiedBy ||
+            (backfillData.ageStatus === 'approved' ? 'USER_DECLARED_DOB' : 'IITM_ISSUED_STUDENT_EMAIL');
         }
       }
 
@@ -610,6 +629,19 @@ export class GoogleOAuthService implements OnModuleInit, OnModuleDestroy {
               existingEligibility?.studentStatus === 'approved')) &&
           account.accountStatus !== 'suspended' &&
           !account.deletedAt;
+
+        if (backfillData.ageStatus === 'approved') {
+          await this.prisma.verificationCase
+            .updateMany({
+              where: {
+                accountId: account.id,
+                checkType: 'age',
+                status: 'pending',
+              },
+              data: { status: 'approved', decidedAt: now },
+            })
+            .catch(() => null);
+        }
 
         if (backfillData.studentStatus === 'approved') {
           await this.prisma.verificationCase

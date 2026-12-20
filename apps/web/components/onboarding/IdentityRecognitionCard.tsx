@@ -25,7 +25,7 @@ function formatAgeStatusLabel(
   if (ageStatus === 'approved') {
     return dobSource === 'GOOGLE_PROFILE_BIRTHDAY'
       ? 'Verified 18+ from Google profile birthday'
-      : 'Verified 18+';
+      : '18+ confirmed (verify via Google later for badge)';
   }
   if (ageStatus === 'rejected') {
     return 'Not eligible (under 18)';
