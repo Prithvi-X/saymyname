@@ -311,16 +311,21 @@ export const FinaleConvergeMark: React.FC = () => (
     {/* Exact Center Convergence Anchor with real PixelSignalMark */}
     <div className="relative shrink-0 flex items-center gap-3 sm:gap-4 px-1">
       {/* Soft breathing convergence halo behind emblem */}
-      <div className="finale-center-halo pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[200px] h-[200px] bg-[radial-gradient(circle,rgba(53,200,244,0.24)_0%,rgba(235,55,168,0.12)_48%,transparent_72%)]" />
-      <span className="finale-dot-pulse relative z-10 w-1.5 h-1.5 rounded-full bg-[#35C8F4] shadow-[0_0_12px_#35C8F4]" />
+      <div className="finale-center-halo pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[210px] h-[210px] bg-[radial-gradient(circle,rgba(53,200,244,0.24)_0%,rgba(235,55,168,0.12)_48%,transparent_72%)]" />
+      {/* Expanding mutual-match pulse ring triggered when both signals arrive */}
+      <div
+        aria-hidden="true"
+        className="finale-match-ring pointer-events-none absolute left-1/2 top-1/2 w-[68px] h-[68px] rounded-[14px] border border-[#8CE7FF]/55"
+      />
+      <span className="finale-dot-cyan relative z-10 w-1.5 h-1.5 rounded-full bg-[#35C8F4] shadow-[0_0_12px_#35C8F4]" />
       <PixelSignalMark
         variant="color"
         size={56}
         centerTone="rose"
         decorative
-        className="relative z-10 drop-shadow-[0_0_26px_rgba(53,200,244,0.42)]"
+        className="finale-mark-pulse relative z-10 drop-shadow-[0_0_26px_rgba(53,200,244,0.42)]"
       />
-      <span className="finale-dot-pulse relative z-10 w-1.5 h-1.5 rounded-full bg-[#EB37A8] shadow-[0_0_12px_#EB37A8]" />
+      <span className="finale-dot-rose relative z-10 w-1.5 h-1.5 rounded-full bg-[#EB37A8] shadow-[0_0_12px_#EB37A8]" />
     </div>
 
     {/* Right Rose Wave — always starts at exact vertical midpoint (y=80/160) */}

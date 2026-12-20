@@ -948,47 +948,77 @@ a, button {
   animation: home-cue-bob 2.2s ease-in-out infinite;
 }
 
-/* Finale converging signal pulse animations (cyan left->center, rose right->center) */
+/* Finale continuous mutual-match choreography (4.8s seamless cycle):
+   0%-52%: one cyan & one rose signal glide independently inward
+   52%-64%: simultaneous arrival ignites endpoints & [·] emblem
+   64%-90%: quiet expanding interval ring unlocks & fades out
+   90%-100%: calm breath before next cycle */
 @keyframes finale-travel-cyan {
-  0% { stroke-dashoffset: 1.18; opacity: 0; }
-  12% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { stroke-dashoffset: -0.18; opacity: 0; }
+  0% { stroke-dashoffset: 0.14; opacity: 0; }
+  8% { opacity: 1; }
+  48% { opacity: 1; }
+  56% { stroke-dashoffset: -0.96; opacity: 0; }
+  100% { stroke-dashoffset: -0.96; opacity: 0; }
 }
 
 @keyframes finale-travel-rose {
-  0% { stroke-dashoffset: -0.18; opacity: 0; }
-  12% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { stroke-dashoffset: 1.18; opacity: 0; }
+  0% { stroke-dashoffset: -1.14; opacity: 0; }
+  8% { opacity: 1; }
+  48% { opacity: 1; }
+  56% { stroke-dashoffset: 0.14; opacity: 0; }
+  100% { stroke-dashoffset: 0.14; opacity: 0; }
+}
+
+@keyframes finale-dot-arrive {
+  0%, 44% { opacity: 0.45; transform: scale(0.9); }
+  54% { opacity: 1; transform: scale(1.65); }
+  72%, 100% { opacity: 0.45; transform: scale(0.9); }
+}
+
+@keyframes finale-mark-unlock {
+  0%, 48% { transform: scale(1); }
+  56% { transform: scale(1.075); }
+  74%, 100% { transform: scale(1); }
 }
 
 @keyframes finale-halo-breathe {
-  0%, 100% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.95); }
-  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  0%, 46% { opacity: 0.48; transform: translate(-50%, -50%) scale(0.9); }
+  58% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
+  88%, 100% { opacity: 0.48; transform: translate(-50%, -50%) scale(0.9); }
 }
 
-@keyframes finale-dot-pulse {
-  0%, 100% { opacity: 0.75; transform: scale(0.92); }
-  50% { opacity: 1; transform: scale(1.25); }
+@keyframes finale-match-ring {
+  0%, 50% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+  55% { opacity: 0.65; transform: translate(-50%, -50%) scale(1); }
+  88% { opacity: 0; transform: translate(-50%, -50%) scale(2.25); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.25); }
 }
 
 .finale-pulse-cyan {
-  stroke-dasharray: 0.16 0.84;
-  animation: finale-travel-cyan 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  stroke-dasharray: 0.14 2;
+  animation: finale-travel-cyan 4.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
 .finale-pulse-rose {
-  stroke-dasharray: 0.16 0.84;
-  animation: finale-travel-rose 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  stroke-dasharray: 0.14 2;
+  animation: finale-travel-rose 4.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.finale-dot-cyan,
+.finale-dot-rose {
+  animation: finale-dot-arrive 4.8s ease-out infinite;
+}
+
+.finale-mark-pulse {
+  animation: finale-mark-unlock 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .finale-center-halo {
-  animation: finale-halo-breathe 3.8s ease-in-out infinite;
+  animation: finale-halo-breathe 4.8s ease-in-out infinite;
 }
 
-.finale-dot-pulse {
-  animation: finale-dot-pulse 3.8s ease-in-out infinite;
+.finale-match-ring {
+  animation: finale-match-ring 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 [data-home-story-quiet="true"] .home-parallax-far,
@@ -999,7 +1029,9 @@ a, button {
 [data-home-story-quiet="true"] .home-orbit-pulse,
 [data-home-story-quiet="true"] .home-cue-bob,
 [data-home-story-quiet="true"] .finale-center-halo,
-[data-home-story-quiet="true"] .finale-dot-pulse,
+[data-home-story-quiet="true"] .finale-dot-cyan,
+[data-home-story-quiet="true"] .finale-dot-rose,
+[data-home-story-quiet="true"] .finale-mark-pulse,
 [data-home-story-quiet="true"] [data-story-reveal] {
   transform: none !important;
   animation: none !important;
@@ -1008,7 +1040,8 @@ a, button {
 }
 
 [data-home-story-quiet="true"] .finale-pulse-cyan,
-[data-home-story-quiet="true"] .finale-pulse-rose {
+[data-home-story-quiet="true"] .finale-pulse-rose,
+[data-home-story-quiet="true"] .finale-match-ring {
   display: none !important;
 }
 
@@ -1026,7 +1059,9 @@ a, button {
   .home-orbit-pulse,
   .home-cue-bob,
   .finale-center-halo,
-  .finale-dot-pulse,
+  .finale-dot-cyan,
+  .finale-dot-rose,
+  .finale-mark-pulse,
   [data-story-reveal] {
     transform: none !important;
     animation: none !important;
@@ -1035,7 +1070,8 @@ a, button {
   }
 
   .finale-pulse-cyan,
-  .finale-pulse-rose {
+  .finale-pulse-rose,
+  .finale-match-ring {
     display: none !important;
   }
 
