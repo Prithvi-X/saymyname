@@ -34,6 +34,7 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
   const { authState, lifecycleState, user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [homeScrolled, setHomeScrolled] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const accountToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -55,6 +56,23 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
     setMobileMenuOpen(false);
     setAccountMenuOpen(false);
   }, [pathname]);
+
+  // Close mobile drawer automatically when resizing across md (768px) breakpoint
+  useEffect(() => {
+    if (!mobileMenuOpen || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileMenuOpen(false);
+    };
+    if (mq.matches) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [mobileMenuOpen]);
 
   // Escape & outside-click dismissal for mobile public drawer
   useEffect(() => {
@@ -119,16 +137,32 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
     { label: 'Profile', href: '/profile', icon: UserIcon },
   ];
 
-  const publicNavItems = useEditorialVisitorNav
-    ? [
-        { label: 'How It Works', href: '#how-it-works' },
-        { label: 'Eligibility', href: '/eligibility' },
-        { label: 'Safety', href: '/safety' },
-      ]
-    : [
-        { label: 'Eligibility', href: '/eligibility' },
-        { label: 'Safety', href: '/safety' },
-      ];
+  const isHomeStoryNav =
+    pathname === '/' && !isActiveMember && !isAuthenticatedIncomplete;
+
+  // Toggle frosted nav backing after scrolling past the top hero edge on `/`
+  useEffect(() => {
+    if (!isHomeStoryNav) {
+      setHomeScrolled(false);
+      return;
+    }
+    const update = () => setHomeScrolled(window.scrollY > 36);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [isHomeStoryNav]);
+
+  const publicNavItems =
+    useEditorialVisitorNav || isHomeStoryNav
+      ? [
+          { label: 'How It Works', href: '#how-it-works' },
+          { label: 'Eligibility', href: '/eligibility' },
+          { label: 'Safety', href: '/safety' },
+        ]
+      : [
+          { label: 'Eligibility', href: '/eligibility' },
+          { label: 'Safety', href: '/safety' },
+        ];
 
   const isSignUpRoute = pathname === '/onboarding' || pathname === '/register';
   const isLoginCanvasNav =
@@ -141,15 +175,79 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
       ref={headerRef}
       data-testid="production-navbar"
       data-shell-mode={isActiveMember ? 'member' : isAuthenticatedIncomplete ? 'incomplete' : 'public'}
-      className={`sticky top-0 z-50 font-ui select-none transition-colors ${
-        isLoginCanvasNav && !mobileMenuOpen
-          ? 'bg-[#070B16]/85 md:bg-transparent border-b border-transparent'
-          : 'bg-[#0D172A] border-b border-[#2B4266]'
+      className={`sticky top-0 z-50 font-ui select-none transition-[background-color,border-color,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isLoginCanvasNav
+          ? mobileMenuOpen
+            ? 'bg-[#0D172A] border-b border-[#2B4266] md:bg-transparent md:border-transparent'
+            : 'bg-[#070B16]/85 md:bg-transparent border-b border-transparent'
+          : isHomeStoryNav
+            ? homeScrolled || mobileMenuOpen
+              ? 'bg-transparent border-b-0 pt-2.5 px-3 sm:px-5 md:pt-3 md:px-6'
+              : 'bg-transparent border-b-0 pt-0 px-0'
+            : 'bg-[#0D172A] border-b border-[#2B4266]'
       }`}
     >
-      <div className="container-app flex items-center justify-between gap-2 lg:gap-4 h-[64px] md:h-[68px]">
+      <div
+        style={
+          isHomeStoryNav && (homeScrolled || mobileMenuOpen)
+            ? {
+                WebkitBackdropFilter: 'blur(22px) saturate(150%)',
+                backdropFilter: 'blur(22px) saturate(150%)',
+              }
+            : undefined
+        }
+        className={
+          isHomeStoryNav
+            ? `relative mx-auto w-full flex items-center justify-between gap-2 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                homeScrolled || mobileMenuOpen
+                  ? 'max-w-[1160px] h-[54px] md:h-[58px] px-3.5 sm:px-4 md:px-5 rounded-[12px] border border-[#6BB5FF]/25 bg-[linear-gradient(135deg,rgba(14,24,48,0.52)_0%,rgba(6,12,26,0.40)_100%)] shadow-[0_16px_44px_rgba(2,6,18,0.55),inset_0_1px_0_rgba(241,245,251,0.14),inset_0_-1px_0_rgba(53,200,244,0.08)]'
+                  : 'max-w-[1440px] h-[64px] md:h-[68px] px-4 sm:px-6 lg:px-10 rounded-none border border-transparent bg-transparent shadow-none'
+              }`
+            : `container-app h-[64px] md:h-[68px] ${
+                !isActiveMember
+                  ? 'flex items-center justify-between gap-2 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4'
+                  : 'flex items-center justify-between gap-2 lg:gap-4'
+              }`
+        }
+      >
+        {/* Subtle opposite-corner Pixel Signal ticks fading in smoothly when morphed into floating dock */}
+        {isHomeStoryNav && (
+          <>
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              className={`pointer-events-none select-none absolute -top-[1px] -left-[1px] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                homeScrolled || mobileMenuOpen ? 'opacity-85 scale-100' : 'opacity-0 scale-75'
+              }`}
+            >
+              <rect x="0" y="0" width="4" height="4" fill="#35C8F4" />
+              <rect x="5" y="0" width="3" height="3" fill="#1677F2" fillOpacity="0.7" />
+              <rect x="0" y="5" width="3" height="3" fill="#1677F2" fillOpacity="0.7" />
+            </svg>
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              className={`pointer-events-none select-none absolute -bottom-[1px] -right-[1px] rotate-180 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                homeScrolled || mobileMenuOpen ? 'opacity-85 scale-100' : 'opacity-0 scale-75'
+              }`}
+            >
+              <rect x="0" y="0" width="4" height="4" fill="#EB37A8" />
+              <rect x="5" y="0" width="3" height="3" fill="#FF7CC9" fillOpacity="0.65" />
+              <rect x="0" y="5" width="3" height="3" fill="#FF7CC9" fillOpacity="0.65" />
+            </svg>
+          </>
+        )}
+
         {/* Brand Lockup (Left Anchor) */}
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center shrink-0 md:justify-self-start">
           <span className="lg:hidden inline-flex items-center">
             <Logo
               href={isActiveMember ? '/discover' : '/'}
@@ -210,7 +308,11 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
           </nav>
         ) : (
           <nav
-            className="hidden md:flex items-center justify-center gap-6 lg:gap-7 h-full min-w-0"
+            className={
+              isHomeStoryNav
+                ? 'hidden md:flex md:justify-self-center items-center justify-center gap-1 min-w-0'
+                : 'hidden md:flex md:justify-self-center items-center justify-center gap-6 lg:gap-7 h-full min-w-0'
+            }
             aria-label="Public Navigation"
           >
             {publicNavItems.map((item) => {
@@ -220,12 +322,30 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative h-full inline-flex items-center px-2 text-sm font-medium transition-colors duration-120 whitespace-nowrap ps-focus-ring ${
-                    isActive ? 'text-[#F1F5FB] font-semibold' : 'text-[#B6C3D6] hover:text-[#F1F5FB]'
-                  }`}
+                  className={
+                    isHomeStoryNav
+                      ? `group inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[7px] text-[13px] font-medium transition-colors duration-150 whitespace-nowrap ps-focus-ring ${
+                          isActive
+                            ? 'bg-[#1677F2]/18 text-[#F1F5FB] font-semibold'
+                            : 'text-[#B6C3D6] hover:text-[#F1F5FB] hover:bg-[#1677F2]/12'
+                        }`
+                      : `relative h-full inline-flex items-center px-2 text-sm font-medium transition-colors duration-120 whitespace-nowrap ps-focus-ring ${
+                          isActive ? 'text-[#F1F5FB] font-semibold' : 'text-[#B6C3D6] hover:text-[#F1F5FB]'
+                        }`
+                  }
                 >
-                  {item.label}
-                  {isActive && (
+                  {isHomeStoryNav && (
+                    <span
+                      aria-hidden="true"
+                      className={`w-[4px] h-[4px] transition-colors duration-150 ${
+                        isActive
+                          ? 'bg-[#35C8F4]'
+                          : 'bg-[#35C8F4]/0 group-hover:bg-[#35C8F4]/90'
+                      }`}
+                    />
+                  )}
+                  <span>{item.label}</span>
+                  {!isHomeStoryNav && isActive && (
                     <span
                       aria-hidden="true"
                       className="absolute bottom-0 left-1 right-1 h-[2px] bg-[#1677F2]"
@@ -238,7 +358,7 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         )}
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0 relative">
+        <div className={`flex items-center gap-2 shrink-0 relative ${!isActiveMember ? 'md:justify-self-end' : ''}`}>
           {isActiveMember ? (
             <>
               {/* Single compact verification state connected to live session */}
@@ -350,14 +470,16 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                   </button>
                 </div>
               ) : (
-                <div className="hidden md:flex items-center gap-2.5">
+                <div className="hidden md:flex items-center gap-2">
                   <Link
                     href="/login"
                     aria-current={pathname === '/login' ? 'page' : undefined}
-                    className={`min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] text-sm font-medium transition-colors ps-focus-ring whitespace-nowrap ${
-                      pathname === '/login'
-                        ? 'bg-[#14213A] text-[#F1F5FB] border border-[#6489C4]'
-                        : 'text-[#B6C3D6] border border-[#2B4266] hover:bg-[#14213A] hover:border-[#48699B] hover:text-[#F1F5FB]'
+                    className={`min-h-[38px] px-4 inline-flex items-center justify-center text-[13px] font-medium transition-colors ps-focus-ring whitespace-nowrap ${
+                      isHomeStoryNav
+                        ? 'rounded-[8px] text-[#C8D4E6] hover:text-[#F1F5FB] hover:bg-[#1677F2]/12 border border-transparent hover:border-[#2C6EC4]/45'
+                        : pathname === '/login'
+                          ? 'rounded-[8px] bg-[#14213A] text-[#F1F5FB] border border-[#6489C4]'
+                          : 'rounded-[8px] text-[#B6C3D6] border border-[#2B4266] hover:bg-[#14213A] hover:border-[#48699B] hover:text-[#F1F5FB]'
                     }`}
                   >
                     Sign In
@@ -365,15 +487,17 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                   <Link
                     href="/onboarding"
                     aria-current={isSignUpRoute ? 'page' : undefined}
-                    className={`relative overflow-hidden min-h-[40px] px-4 inline-flex items-center justify-center rounded-[8px] text-sm font-semibold transition-colors ps-focus-ring whitespace-nowrap ${
+                    className={`relative overflow-hidden min-h-[38px] inline-flex items-center justify-center text-[13px] font-semibold transition-colors ps-focus-ring whitespace-nowrap ${
                       isSignUpRoute
-                        ? 'bg-[#0F56B5] text-white ring-2 ring-[#5CB8FF]'
-                        : isLoginCanvasNav
-                          ? 'bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_60%,#0D4FA8_100%)] hover:bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_60%,#0F5BBF_100%)] border border-[#5CB8FF]/50 text-white'
-                          : 'bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white'
+                        ? 'px-4 rounded-[8px] bg-[#0F56B5] text-white ring-2 ring-[#5CB8FF]'
+                        : isHomeStoryNav
+                          ? 'px-5 rounded-[8px] bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_60%,#0D4FA8_100%)] hover:bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_60%,#0F5BBF_100%)] border border-[#5CB8FF]/50 text-white shadow-[0_0_20px_rgba(22,119,242,0.28)]'
+                          : isLoginCanvasNav
+                            ? 'px-4 rounded-[8px] bg-[linear-gradient(95deg,#136BD0_0%,#1263CC_60%,#0D4FA8_100%)] hover:bg-[linear-gradient(95deg,#1677E6_0%,#146CE0_60%,#0F5BBF_100%)] border border-[#5CB8FF]/50 text-white'
+                            : 'px-4 rounded-[8px] bg-[#1263CC] hover:bg-[#0F56B5] active:bg-[#0D4A9E] text-white'
                     }`}
                   >
-                    {isLoginCanvasNav && (
+                    {(isLoginCanvasNav || isHomeStoryNav) && (
                       <svg
                         aria-hidden="true"
                         focusable="false"
@@ -428,12 +552,24 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer for Visitors & Incomplete Accounts (Strictly < 768px) */}
+      {/* Mobile Navigation Drawer for Visitors & Incomplete Accounts (Strictly < 768px, overlays cleanly with zero layout shift) */}
       {!isActiveMember && mobileMenuOpen && (
         <nav
           id="mobile-public-drawer"
           aria-label="Mobile Public Navigation"
-          className="md:hidden border-t border-[#2B4266] bg-[#070B16] px-4 py-4 flex flex-col gap-2 max-h-[calc(100dvh-65px)] overflow-y-auto"
+          style={
+            isHomeStoryNav
+              ? {
+                  WebkitBackdropFilter: 'blur(22px) saturate(150%)',
+                  backdropFilter: 'blur(22px) saturate(150%)',
+                }
+              : undefined
+          }
+          className={
+            isHomeStoryNav
+              ? 'md:hidden absolute left-3 right-3 sm:left-5 sm:right-5 top-[calc(100%+8px)] z-50 rounded-[12px] border border-[#6BB5FF]/25 bg-[linear-gradient(135deg,rgba(14,24,48,0.68)_0%,rgba(6,12,26,0.60)_100%)] shadow-[0_24px_48px_rgba(2,6,18,0.72),inset_0_1px_0_rgba(241,245,251,0.12)] px-4 py-4 flex flex-col gap-2 max-h-[calc(100dvh-84px)] overflow-y-auto'
+              : 'md:hidden absolute inset-x-0 top-full z-50 border-b border-[#2B4266] bg-[#070B16]/98 backdrop-blur-xl shadow-[0_24px_48px_rgba(3,7,18,0.72)] px-4 py-4 flex flex-col gap-2 max-h-[calc(100dvh-65px)] overflow-y-auto'
+          }
         >
           {publicNavItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);

@@ -122,14 +122,17 @@ export const LoginCanvas: React.FC<LoginCanvasProps> = ({ children }) => {
             data-testid="login-form-panel"
             className="relative w-full max-w-[540px] lg:max-w-[560px] p-5 sm:p-6 lg:p-6 xl:p-7 drop-shadow-[0_0_24px_rgba(22,119,242,0.12)]"
           >
-            {/* Stepped-cutout translucent card background (zero opaque corner patches) */}
+            {/* Stepped-cutout translucent glassmorphic card background (zero opaque corner patches) */}
             <div
               aria-hidden="true"
               style={{
                 clipPath: LOGIN_PANEL_CLIP_PATH,
-                boxShadow: 'inset 0 1px 0 rgba(107, 181, 255, 0.18)',
+                WebkitBackdropFilter: 'blur(20px) saturate(140%)',
+                backdropFilter: 'blur(20px) saturate(140%)',
+                boxShadow:
+                  'inset 0 1px 0 rgba(241, 245, 251, 0.14), inset 0 -1px 0 rgba(53, 200, 244, 0.08)',
               }}
-              className="pointer-events-none absolute inset-0 rounded-tr-[16px] rounded-bl-[16px] bg-[#070E20]/[0.92]"
+              className="pointer-events-none absolute inset-0 rounded-tr-[16px] rounded-bl-[16px] bg-[linear-gradient(145deg,rgba(14,24,48,0.68)_0%,rgba(6,12,26,0.58)_100%)]"
             />
 
             {/* Frame perimeter that stops flush at top-left & bottom-right pixel staircases */}

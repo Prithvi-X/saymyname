@@ -19,6 +19,13 @@
 html {
   font-size: 16px;
   text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -84,7 +91,20 @@ button {
   outline-offset: 3px;
 }
 
-/* Architectural Minimalist Scrollbar */
+/* Hide global vertical scrollbar on the right edge while preserving full scrolling */
+html,
+body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Architectural Minimalist Scrollbar (inner scroll regions such as chats/modals) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -823,4 +843,204 @@ html[data-ps-custom-cursor="on"] * {
 
 .ps-cursor-spin {
   animation: ps-cursor-spin 0.9s steps(8) infinite;
+}
+
+/* ==========================================================================
+   Homepage Connected Space Story — GPU-Only Parallax & Motion
+   Natural document scrolling only; disabled cleanly under Quiet/reduced-motion.
+   ========================================================================== */
+.home-story-root {
+  --story-progress: 0;
+  --story-p1: 0.45;
+  --story-p2: 0.85;
+  --story-p3: 0.5;
+  --story-p4: 0.5;
+  --story-p5: 0.8;
+}
+
+.home-parallax-far {
+  transform: translate3d(0, calc((var(--story-progress, 0) - 0.5) * -44px), 0);
+  will-change: transform;
+}
+
+.home-parallax-hero-art {
+  transform: translate3d(0, calc((var(--story-p1, 0.45) - 0.45) * -52px), 0);
+  will-change: transform;
+}
+
+.home-parallax-ring {
+  transform: rotate(calc((var(--story-p4, 0.5) - 0.5) * 14deg))
+    scale(calc(0.96 + var(--story-p4, 0.5) * 0.08));
+  will-change: transform;
+}
+
+.home-scroll-cue {
+  opacity: clamp(0, calc(1 - var(--story-progress, 0) * 11), 1);
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth GPU-only scroll reveals on homepage chapters (SSR stays visible until hydrated) */
+[data-story-reveal] {
+  transition:
+    opacity 720ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+[data-story-reveal="hidden"] {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+}
+
+[data-story-reveal="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Global subtle interaction easing for smooth links & controls */
+a, button {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-signal-draw-cyan {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - clamp(0.08, (var(--story-p2, 0.85) - 0.12) * 1.45, 1));
+}
+
+.home-signal-draw-rose {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - clamp(0.05, (var(--story-p2, 0.85) - 0.16) * 1.42, 1));
+}
+
+@keyframes home-cluster-float-a {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes home-cluster-float-b {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, 6px, 0); }
+}
+
+@keyframes home-orbit-pulse {
+  0%, 100% { opacity: 0.88; }
+  50% { opacity: 1; }
+}
+
+@keyframes home-cue-bob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, 4px, 0); }
+}
+
+.home-cluster-a {
+  animation: home-cluster-float-a 7s ease-in-out infinite;
+}
+
+.home-cluster-b {
+  animation: home-cluster-float-b 8s ease-in-out infinite;
+}
+
+.home-orbit-pulse {
+  animation: home-orbit-pulse 4.5s ease-in-out infinite;
+}
+
+.home-cue-bob {
+  animation: home-cue-bob 2.2s ease-in-out infinite;
+}
+
+/* Finale converging signal pulse animations (cyan left->center, rose right->center) */
+@keyframes finale-travel-cyan {
+  0% { stroke-dashoffset: 1.18; opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { stroke-dashoffset: -0.18; opacity: 0; }
+}
+
+@keyframes finale-travel-rose {
+  0% { stroke-dashoffset: -0.18; opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { stroke-dashoffset: 1.18; opacity: 0; }
+}
+
+@keyframes finale-halo-breathe {
+  0%, 100% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.95); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+@keyframes finale-dot-pulse {
+  0%, 100% { opacity: 0.75; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.finale-pulse-cyan {
+  stroke-dasharray: 0.16 0.84;
+  animation: finale-travel-cyan 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.finale-pulse-rose {
+  stroke-dasharray: 0.16 0.84;
+  animation: finale-travel-rose 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.finale-center-halo {
+  animation: finale-halo-breathe 3.8s ease-in-out infinite;
+}
+
+.finale-dot-pulse {
+  animation: finale-dot-pulse 3.8s ease-in-out infinite;
+}
+
+[data-home-story-quiet="true"] .home-parallax-far,
+[data-home-story-quiet="true"] .home-parallax-hero-art,
+[data-home-story-quiet="true"] .home-parallax-ring,
+[data-home-story-quiet="true"] .home-cluster-a,
+[data-home-story-quiet="true"] .home-cluster-b,
+[data-home-story-quiet="true"] .home-orbit-pulse,
+[data-home-story-quiet="true"] .home-cue-bob,
+[data-home-story-quiet="true"] .finale-center-halo,
+[data-home-story-quiet="true"] .finale-dot-pulse,
+[data-home-story-quiet="true"] [data-story-reveal] {
+  transform: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  transition: none !important;
+}
+
+[data-home-story-quiet="true"] .finale-pulse-cyan,
+[data-home-story-quiet="true"] .finale-pulse-rose {
+  display: none !important;
+}
+
+[data-home-story-quiet="true"] .home-signal-draw-cyan,
+[data-home-story-quiet="true"] .home-signal-draw-rose {
+  stroke-dashoffset: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-parallax-far,
+  .home-parallax-hero-art,
+  .home-parallax-ring,
+  .home-cluster-a,
+  .home-cluster-b,
+  .home-orbit-pulse,
+  .home-cue-bob,
+  .finale-center-halo,
+  .finale-dot-pulse,
+  [data-story-reveal] {
+    transform: none !important;
+    animation: none !important;
+    opacity: 1 !important;
+    transition: none !important;
+  }
+
+  .finale-pulse-cyan,
+  .finale-pulse-rose {
+    display: none !important;
+  }
+
+  .home-signal-draw-cyan,
+  .home-signal-draw-rose {
+    stroke-dashoffset: 0 !important;
+  }
 }
