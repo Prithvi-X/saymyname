@@ -165,7 +165,7 @@ test('Chats locked split-pane height accounts for exact 65px mobile and 69px des
 
 test('DiscoverCard and AuthSplitShell avoid excessive desktop empty height and keep hidden-bar global scroll intact', () => {
   const discoverCardSrc = readWebSource('components/discover/DiscoverCard.tsx');
-  assert.match(discoverCardSrc, /aspect-\[4\/5\]/);
+  assert.match(discoverCardSrc, /<PortraitFrame/);
   assert.doesNotMatch(discoverCardSrc, /md:min-h-\[460px\]/);
 
   const authShellSrc = readWebSource('components/auth/AuthSplitShell.tsx');

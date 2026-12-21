@@ -19,10 +19,15 @@
   --smn-text-secondary: #A6B0BC;
   --smn-text-muted: #6F7A87;
   --smn-accent-primary: #2F7CF6;
+  --smn-accent-primary-hover: #438AF8;
   --smn-accent-rose: #E87A9F;
+  --smn-semantic-success: #6DBE98;
+  --smn-semantic-warning: #DFB360;
+  --smn-semantic-danger: #E87171;
   --smn-radius-sm: 8px;
   --smn-radius-md: 12px;
   --smn-radius-lg: 16px;
+  --smn-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Custom dark dual-handle range slider styling (zero native spinners/white tracks) */

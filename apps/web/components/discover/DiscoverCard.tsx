@@ -10,7 +10,7 @@ import {
   getInitials,
 } from '../../lib/discover-state';
 import { HeartIcon, MoreVerticalIcon, ShieldIcon, XIcon } from '../icons';
-import { Button } from '../ui';
+import { Button, PortraitFrame } from '../ui';
 
 export interface DiscoverCardProps {
   candidate: DiscoveryCandidate;
@@ -42,8 +42,6 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
   activeAction,
   actionError,
   onSelectPhoto,
-  onPrevPhoto,
-  onNextPhoto,
   onPhotoError,
   onPass,
   onLike,
@@ -82,7 +80,6 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
   }, [menuOpen]);
 
   const photos = candidate.photos || [];
-  const currentPhoto = photos[photoIndex] ?? photos[0] ?? null;
   const coarseLocation = formatCoarseLocation(candidate.locationCity, candidate.locationState);
   const intentionLabel = formatIntentionLabel(candidate.intention);
   const sharedSet = new Set(candidate.sharedInterests || []);
@@ -113,83 +110,18 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-12">
-        {/* Left Portrait Column (Unified 4:5 Portrait Ratio, Zero Stretching or Letterboxing) */}
-        <div
-          className="md:col-span-5 relative aspect-[4/5] md:max-h-[min(560px,calc(100vh-190px))] w-full bg-[#0E1116] overflow-hidden select-none border-b md:border-b-0 md:border-r border-white/[0.07]"
-          tabIndex={photos.length > 1 ? 0 : undefined}
-          aria-label={photos.length > 1 ? 'Candidate photos, use left and right keys to switch' : undefined}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowLeft') onPrevPhoto();
-            if (e.key === 'ArrowRight') onNextPhoto();
-          }}
-        >
-          {photos.length > 1 && (
-            <div
-              className="absolute top-3 left-3 right-3 z-20 flex gap-1.5"
-              role="tablist"
-              aria-label="Candidate photos"
-            >
-              {photos.map((p, idx) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === photoIndex}
-                  aria-label={`View photo ${idx + 1} of ${photos.length}`}
-                  onClick={() => onSelectPhoto(idx)}
-                  className={`h-[3px] flex-1 rounded-full transition-colors ps-focus-ring ${
-                    idx === photoIndex ? 'bg-[#F1F5FB]' : 'bg-[#48699B]/70 hover:bg-[#B6C3D6]'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
-
-          {currentPhoto?.photoUrl && !brokenPhotoIds[currentPhoto.id] ? (
-            <img
-              src={currentPhoto.photoUrl}
-              alt={`${candidate.displayName} portrait ${photoIndex + 1}`}
-              onError={() => onPhotoError(currentPhoto.id)}
-              className="w-full h-full object-cover object-top block"
-            />
-          ) : (
-            <div className="w-full h-full min-h-[260px] flex flex-col items-center justify-center bg-[#0A1430] text-[#B6C3D6] gap-3 p-6">
-              <div className="w-20 h-20 rounded-[10px] bg-[#14213A] border border-[#48699B] flex items-center justify-center text-2xl font-semibold text-[#F1F5FB] tracking-wider">
-                {getInitials(candidate.displayName)}
-              </div>
-              <p className="text-xs text-[#8797B0]">Portrait unavailable</p>
-            </div>
-          )}
-
-          {photos.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={onPrevPhoto}
-                aria-label="Previous photo"
-                data-testid="photo-prev-btn"
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-[8px] bg-[#070B16]/85 border border-[#48699B] text-[#F1F5FB] flex items-center justify-center hover:bg-[#14213A] transition-colors ps-focus-ring"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                onClick={onNextPhoto}
-                aria-label="Next photo"
-                data-testid="photo-next-btn"
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-[8px] bg-[#070B16]/85 border border-[#48699B] text-[#F1F5FB] flex items-center justify-center hover:bg-[#14213A] transition-colors ps-focus-ring"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
-              <span className="absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded-[6px] bg-[#070B16]/90 border border-[#2B4266] text-xs font-medium text-[#B6C3D6] tabular-nums">
-                {photoIndex + 1} / {photos.length}
-              </span>
-            </>
-          )}
+        {/* Left Portrait Column — Unified 4:5 PortraitFrame primitive */}
+        <div className="md:col-span-5 relative w-full bg-[#0E1116] overflow-hidden border-b md:border-b-0 md:border-r border-white/[0.07]">
+          <PortraitFrame
+            photos={photos}
+            altBase={candidate.displayName}
+            activeIndex={photoIndex}
+            onChangeIndex={onSelectPhoto}
+            brokenPhotoIds={brokenPhotoIds}
+            onPhotoError={onPhotoError}
+            fallbackInitials={getInitials(candidate.displayName)}
+            showCounter
+          />
         </div>
 
         {/* Right Editorial Identity, Story & Desktop Action Column */}
@@ -323,15 +255,15 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
             </div>
 
             {/* Bio */}
-            <p className="text-sm sm:text-[15px] text-[#B6C3D6] leading-[1.65] whitespace-pre-line break-words">
+            <p className="text-sm sm:text-[15px] text-[#A6B0BC] leading-[1.65] whitespace-pre-line break-words">
               {candidate.bio?.trim() || 'No written biography added yet.'}
             </p>
 
-            {/* Primary Conversation Prompt */}
+            {/* Primary Conversation Prompt (soft tonal surface, zero loud blue box) */}
             {primaryPrompt && (
-              <div className="rounded-[8px] border border-[#2B4266] bg-[#070B16]/85 p-3.5 sm:p-4">
-                <p className="text-xs font-medium text-[#6BB5FF]">{primaryPrompt.promptText}</p>
-                <p className="text-sm text-[#F1F5FB] mt-1.5 leading-relaxed">
+              <div className="rounded-[12px] bg-[#181C24] p-4">
+                <p className="text-xs font-medium text-[#A6B0BC]">{primaryPrompt.promptText}</p>
+                <p className="text-sm text-[#F0F1EE] mt-1.5 leading-relaxed">
                   {primaryPrompt.answerText}
                 </p>
               </div>
@@ -378,7 +310,7 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
           </div>
 
           {/* Desktop & Tablet Primary Actions + Quiet Privacy Footer */}
-          <div className="hidden md:flex flex-col gap-3 pt-4 border-t border-[#2B4266]">
+          <div className="hidden md:flex flex-col gap-3 pt-4 border-t border-white/[0.07]">
             <div className="grid grid-cols-2 gap-3">
               <Button
                 theme="pixel-signal"
@@ -402,22 +334,22 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
                 isLoading={activeAction === 'like'}
                 data-testid="like-btn"
                 leftIcon={
-                  <HeartIcon size={18} color="#FFE5F4" fill="#FFB3DE" aria-hidden="true" />
+                  <HeartIcon size={18} color="#FDE7F0" fill="#E87A9F" aria-hidden="true" />
                 }
                 className="w-full"
               >
                 Like
               </Button>
             </div>
-            <div className="flex items-center justify-between text-xs text-[#8797B0]">
-              <span>Passes remain strictly private.</span>
+            <div className="flex items-center justify-between text-xs text-[#6F7A87]">
+              <span>Passes stay private</span>
               <button
                 type="button"
                 onClick={onOpenFullProfile}
                 data-testid="view-profile-btn"
-                className="font-medium text-[#6BB5FF] hover:text-[#F1F5FB] ps-focus-ring rounded-[4px] py-0.5 transition-colors"
+                className="font-medium text-[#A6B0BC] hover:text-[#F0F1EE] ps-focus-ring rounded-[4px] py-0.5 transition-colors"
               >
-                View Profile
+                View Full Profile
               </button>
             </div>
           </div>
