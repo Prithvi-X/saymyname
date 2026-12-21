@@ -631,11 +631,97 @@ model RelationshipSpace {
   disbandedAt    DateTime? @map("disbanded_at") @db.Timestamptz
   disbandedById  String?   @map("disbanded_by_id") @db.Uuid
 
-  match      Match                    @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  milestones RelationshipMilestone[]
-  journals   RelationshipJournal[]
+  match       Match                    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  milestones  RelationshipMilestone[]
+  journals    RelationshipJournal[]
+  countdown   RelationshipCountdown?
+  dailyPrompts DailyPromptResponse[]
+  memories    RelationshipMemory[]
+  bucketItems RelationshipBucketItem[]
+  notes       ScheduledNote[]
 
   @@map("relationship_spaces")
+  @@schema("together")
+}
+
+model RelationshipCountdown {
+  relationshipId  String   @id @map("relationship_id") @db.Uuid
+  title           String   @db.VarChar(80)
+  targetDate      DateTime @map("target_date") @db.Timestamptz
+  updatedByUserId String   @map("updated_by_user_id") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  space RelationshipSpace @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@map("relationship_countdowns")
+  @@schema("together")
+}
+
+model DailyPromptResponse {
+  id             String   @id @default(uuid()) @db.Uuid
+  relationshipId String   @map("relationship_id") @db.Uuid
+  utcDayKey      String   @map("utc_day_key") @db.Text
+  promptId       String   @map("prompt_id") @db.Text
+  userId         String   @map("user_id") @db.Uuid
+  answerText     String   @map("answer_text") @db.VarChar(400)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  space RelationshipSpace @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@unique([relationshipId, utcDayKey, userId], map: "daily_prompt_unique_rel_day_user")
+  @@map("daily_prompt_responses")
+  @@schema("together")
+}
+
+model RelationshipMemory {
+  id             String    @id @default(uuid()) @db.Uuid
+  relationshipId String    @map("relationship_id") @db.Uuid
+  authorUserId   String    @map("author_user_id") @db.Uuid
+  title          String    @db.VarChar(80)
+  caption        String?   @db.VarChar(300)
+  memoryDate     DateTime  @map("memory_date") @db.Date
+  r2ObjectKey    String?   @map("r2_object_key") @db.Text
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  space RelationshipSpace @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@index([relationshipId, deletedAt, memoryDate], map: "relationship_memories_idx")
+  @@map("relationship_memories")
+  @@schema("together")
+}
+
+model RelationshipBucketItem {
+  id             String    @id @default(uuid()) @db.Uuid
+  relationshipId String    @map("relationship_id") @db.Uuid
+  authorUserId   String    @map("author_user_id") @db.Uuid
+  title          String    @db.VarChar(120)
+  isCompleted    Boolean   @default(false) @map("is_completed")
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  space RelationshipSpace @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@index([relationshipId, isCompleted], map: "relationship_bucket_items_idx")
+  @@map("relationship_bucket_items")
+  @@schema("together")
+}
+
+model ScheduledNote {
+  id              String    @id @default(uuid()) @db.Uuid
+  relationshipId  String    @map("relationship_id") @db.Uuid
+  authorUserId    String    @map("author_user_id") @db.Uuid
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  title           String    @db.VarChar(80)
+  body            String    @db.VarChar(1000)
+  unlockAt        DateTime  @map("unlock_at") @db.Timestamptz
+  openedAt        DateTime? @map("opened_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  space RelationshipSpace @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@index([relationshipId, unlockAt], map: "scheduled_notes_rel_unlock_idx")
+  @@map("scheduled_notes")
   @@schema("together")
 }
 
