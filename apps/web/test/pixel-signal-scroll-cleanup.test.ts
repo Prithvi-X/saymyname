@@ -91,15 +91,15 @@ test('Dialog owns a single modal scroll body without competing inner overflow co
   );
   assert.match(
     matchesSrc,
-    /relative w-full \$\{inModal \?/,
-    'matches workbench photo container must span full card width without dead space',
+    /<PortraitFrame/,
+    'matches workbench must render portraits inside PortraitFrame without landscape cropping',
   );
 });
 
 test('Candidate photo controls and Tabs avoid accidental horizontal scrollbars', () => {
   const candidateModalSrc = readWebSource('components/discover/CandidateProfileModal.tsx');
   assert.doesNotMatch(candidateModalSrc, /overflow-x-auto/);
-  assert.match(candidateModalSrc, /flex flex-wrap gap-1\.5 p-2/);
+  assert.match(candidateModalSrc, /<PortraitFrame/);
 
   const matchesSrc = readWebSource('app/(app)/matches/page.tsx');
   assert.doesNotMatch(matchesSrc, /overflow-x-auto/);
@@ -163,9 +163,9 @@ test('Chats locked split-pane height accounts for exact 65px mobile and 69px des
   assert.match(navbarSrc, /max-h-\[calc\(100dvh-65px\)\]\s+overflow-y-auto/);
 });
 
-test('DiscoverCard and AuthSplitShell avoid excessive desktop empty height while keeping global scrollbars visible', () => {
+test('DiscoverCard and AuthSplitShell avoid excessive desktop empty height and keep hidden-bar global scroll intact', () => {
   const discoverCardSrc = readWebSource('components/discover/DiscoverCard.tsx');
-  assert.match(discoverCardSrc, /md:min-h-\[380px\]/);
+  assert.match(discoverCardSrc, /aspect-\[4\/5\]/);
   assert.doesNotMatch(discoverCardSrc, /md:min-h-\[460px\]/);
 
   const authShellSrc = readWebSource('components/auth/AuthSplitShell.tsx');
@@ -173,6 +173,7 @@ test('DiscoverCard and AuthSplitShell avoid excessive desktop empty height while
   assert.doesNotMatch(authShellSrc, /min-h-\[520px\]/);
 
   const globalsSrc = readWebSource('app/globals.css');
-  assert.doesNotMatch(globalsSrc, /scrollbar-width:\s*none|::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
+  assert.match(globalsSrc, /scrollbar-width:\s*none/);
+  assert.match(globalsSrc, /html::-webkit-scrollbar,\s*body::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
   assert.match(globalsSrc, /\.app-main-content\s*\{[\s\S]*flex:\s*1 1 0%[\s\S]*flex-direction:\s*column/);
 });

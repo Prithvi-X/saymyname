@@ -398,11 +398,7 @@ export function TogetherGamesModal({
               Keep Playing Later
             </Button>
           </div>
-        ) : (
-          <Button theme="pixel-signal" variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-        )
+        ) : undefined
       }
     >
       <div className="flex flex-col gap-4" data-testid="together-games-modal">
@@ -693,11 +689,7 @@ export function TogetherVirtualDateModal({
       title="Virtual Dates"
       description={`Propose and mutually confirm a low-pressure virtual session with ${partnerName}.`}
       maxWidth="md"
-      footer={
-        <Button theme="pixel-signal" variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      }
+      footer={undefined}
     >
       <div className="flex flex-col gap-5" data-testid="together-dates-modal">
         {error && (
@@ -743,7 +735,7 @@ export function TogetherVirtualDateModal({
                 value={scheduledForLocal}
                 onChange={(e) => setScheduledForLocal(e.target.value)}
                 required
-                className="w-full h-10 px-3 rounded-[8px] bg-[#070B16] border border-[#6489C4] text-xs text-[#F1F5FB] outline-none focus:border-[#5CB8FF]"
+                className="w-full h-10 px-3 rounded-[10px] bg-[#0E1116] border border-white/[0.08] text-[13px] text-[#F0F1EE] outline-none focus:border-[#2F7CF6] [color-scheme:dark]"
               />
             </div>
           </div>
@@ -1043,11 +1035,7 @@ export function TogetherRelationshipModal({
       title="Relationship Mode"
       description="Opt-in mutual space requiring two independent affirmative actions, with unilateral independent exit anytime."
       maxWidth="md"
-      footer={
-        <Button theme="pixel-signal" variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      }
+      footer={undefined}
     >
       <div className="flex flex-col gap-4" data-testid="together-relationship-modal">
         {error && (

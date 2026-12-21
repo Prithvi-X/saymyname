@@ -18,7 +18,7 @@ import {
   Skeleton,
   Tabs,
 } from '../../../components/ui';
-import { CheckIcon, CompassIcon, LockIcon, XIcon } from '../../../components/icons';
+import { CheckIcon, CompassIcon, XIcon } from '../../../components/icons';
 import {
   MAX_BIO_LENGTH,
   MAX_INTERESTS_SELECTED,
@@ -39,13 +39,11 @@ import { ProfileEditorSection } from '../../../components/profile/ProfileEditorS
 import { PhotoManagerSection } from '../../../components/profile/PhotoManagerSection';
 import { PhotoCropModal } from '../../../components/ui/PhotoCropModal';
 import { PreferencesSection } from '../../../components/profile/PreferencesSection';
-import { VisibilitySection } from '../../../components/profile/VisibilitySection';
 import { AccountSecuritySection } from '../../../components/profile/AccountSecuritySection';
 import {
   ConnectGoogleDialog,
   DeleteAccountDialog,
   DeletePhotoDialog,
-  LiveDiscoverPreviewCard,
   PeerPreviewDialog,
   SetAccountPasswordDialog,
   UnlinkGoogleDialog,
@@ -746,18 +744,7 @@ export default function ProfilePage() {
   };
 
   const primaryPhoto = photos.find((p) => p.isPrimary) || photos[0];
-  const coarseLocationPreview = [locationCity.trim(), locationState.trim()]
-    .filter(Boolean)
-    .join(', ');
   const isEffectivelyPaused = isPaused || (isPublished && !preferences.showInDiscovery);
-  const canPublishToDiscover = Boolean(
-    displayName.trim() &&
-      displayName.trim() !== 'Member' &&
-      !isPrivateIdentifierLike(displayName.trim()) &&
-      photos.length >= 1 &&
-      user?.eligibility?.ageStatus === 'approved' &&
-      user?.eligibility?.studentStatus === 'approved',
-  );
 
   if (isHydratingProfile) {
     return (
@@ -809,130 +796,84 @@ export default function ProfilePage() {
     );
   }
 
-  const isPublicFocusedTab =
-    activeTab === 'overview' ||
-    activeTab === 'edit' ||
-    activeTab === 'photos' ||
-    activeTab === 'visibility';
+  const activeSection: 'edit' | 'preferences' | 'account' =
+    activeTab === 'preferences' || activeTab === 'visibility'
+      ? 'preferences'
+      : activeTab === 'account'
+        ? 'account'
+        : 'edit';
 
   return (
     <div
       data-ui-theme="pixel-signal"
-      className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui"
+      className="flex-1 bg-[#0B0D10] text-[#F0F1EE] font-ui"
     >
-      <div className="ps-container-shell pt-5 pb-24 sm:pt-7 md:pb-12 flex flex-col gap-6">
-        {/* Header */}
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2B4266] pb-5">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-[8px] overflow-hidden bg-[#14213A] border border-[#48699B] flex items-center justify-center shrink-0">
+      <div className="w-full max-w-[680px] mx-auto px-4 sm:px-6 pt-5 pb-24 sm:pt-7 md:pb-12 flex flex-col gap-6">
+        {/* Clean Minimal Header */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="relative w-14 h-14 rounded-full overflow-hidden bg-[#181C24] border border-white/[0.08] flex items-center justify-center shrink-0">
               {primaryPhoto?.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={primaryPhoto.photoUrl}
                   alt={displayName}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-top"
                 />
               ) : (
-                <span className="text-xl font-semibold text-[#6BB5FF]">
+                <span className="text-lg font-semibold text-[#F0F1EE]">
                   {displayName.charAt(0).toUpperCase() || 'M'}
                 </span>
               )}
             </div>
 
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-semibold text-[#F0F1EE] tracking-[-0.02em] truncate">
+                  {displayName || 'Member'}
+                </h1>
                 {user?.eligibility?.ageStatus === 'approved' &&
                   user?.eligibility?.studentStatus === 'approved' && (
                     <Badge theme="pixel-signal" variant="verified" size="sm">
                       Verified
                     </Badge>
                   )}
-                <Badge
-                  theme="pixel-signal"
-                  variant={
-                    isPublished && !isEffectivelyPaused
-                      ? 'verified'
-                      : isEffectivelyPaused
-                        ? 'warning'
-                        : 'neutral'
-                  }
-                  size="sm"
-                >
-                  {isPublished && !isEffectivelyPaused
-                    ? 'Live in Discover'
-                    : isEffectivelyPaused
-                      ? 'Discovery Paused'
-                      : 'Private Draft'}
-                </Badge>
               </div>
-              <h1 className="text-2xl sm:text-[1.85rem] font-semibold text-[#F1F5FB] tracking-[-0.02em] truncate">
-                {displayName || 'Member'}
-              </h1>
-              <p className="text-[13px] sm:text-sm text-[#B6C3D6] mt-0.5 truncate">
+              <p className="text-[13px] text-[#A6B0BC] mt-0.5 truncate">
                 {PROGRAMME_LABELS[programmeFamily] || 'IITM BS Degree'} · {currentTerm}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              theme="pixel-signal"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                if (!isLoadingPreview) void handleOpenPreview();
-              }}
-              aria-disabled={isLoadingPreview || undefined}
-              leftIcon={<CompassIcon size={15} />}
-              data-testid="open-peer-preview-btn"
-            >
-              {isLoadingPreview ? 'Loading...' : 'Peer Preview'}
-            </Button>
-
-            {isPublished && !isEffectivelyPaused ? (
-              <Button
-                theme="pixel-signal"
-                variant="secondary"
-                size="sm"
-                onClick={() => handleTogglePublish(false)}
-                disabled={isTogglingDiscovery}
-                data-testid="header-pause-discovery-btn"
-                className="!border-[#E6BC69]/55 !text-[#E6BC69] hover:!bg-[#2E2412]"
-              >
-                {isTogglingDiscovery ? 'Pausing...' : 'Pause Discovery'}
-              </Button>
-            ) : (
-              <Button
-                theme="pixel-signal"
-                variant="primary"
-                size="sm"
-                onClick={() => handleTogglePublish(true)}
-                disabled={isTogglingDiscovery || !canPublishToDiscover}
-                data-testid="header-publish-discovery-btn"
-              >
-                {isTogglingDiscovery ? 'Publishing...' : 'Publish to Discover'}
-              </Button>
-            )}
-          </div>
+          <Button
+            theme="pixel-signal"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (!isLoadingPreview) void handleOpenPreview();
+            }}
+            aria-disabled={isLoadingPreview || undefined}
+            leftIcon={<CompassIcon size={15} />}
+            data-testid="open-peer-preview-btn"
+            className="shrink-0"
+          >
+            {isLoadingPreview ? 'Loading...' : 'Preview Profile'}
+          </Button>
         </header>
 
-        {/* Section Tabs */}
+        {/* 3 Focused Tabs: Profile | Preferences | Account */}
         <Tabs
           theme="pixel-signal"
-          mobileWrap
           ariaLabel="Profile and account sections"
-          activeTab={activeTab}
+          activeTab={activeSection}
           onChange={(id) => {
             setActiveTab(id as ProfileTab);
             setSaveError(null);
             setSaveFeedback(null);
           }}
           tabs={[
-            { id: 'overview', label: 'Overview' },
-            { id: 'edit', label: 'Edit Profile' },
-            { id: 'photos', label: 'Photos', badge: photos.length },
+            { id: 'edit', label: 'Profile' },
             { id: 'preferences', label: 'Preferences' },
-            { id: 'visibility', label: 'Visibility' },
             { id: 'account', label: 'Account' },
           ]}
         />
@@ -942,7 +883,7 @@ export default function ProfilePage() {
           <div
             role="status"
             data-testid="profile-global-feedback"
-            className="px-4 py-3 rounded-[8px] bg-[#132B24] border border-[#77C5A1]/45 text-[#77C5A1] text-sm flex items-center gap-2.5"
+            className="px-4 py-3 rounded-[10px] bg-[#132B24] border border-[#77C5A1]/30 text-[#77C5A1] text-sm flex items-center gap-2.5"
           >
             <CheckIcon size={17} className="shrink-0" aria-hidden="true" />
             <span>{saveFeedback}</span>
@@ -952,18 +893,16 @@ export default function ProfilePage() {
           <div
             role="alert"
             data-testid="profile-global-error"
-            className="px-4 py-3 rounded-[8px] bg-[#34161D] border border-[#F07878]/45 text-[#F07878] text-sm flex items-center gap-2.5"
+            className="px-4 py-3 rounded-[10px] bg-[#34161D] border border-[#F07878]/35 text-[#F07878] text-sm flex items-center gap-2.5"
           >
             <XIcon size={17} className="shrink-0" aria-hidden="true" />
             <span>{saveError}</span>
           </div>
         )}
 
-        {/* 12-Column Responsive Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Active Workspace Column */}
-          <div className="lg:col-span-8 flex flex-col gap-6 min-w-0">
-            {activeTab === 'overview' && (
+        {/* Single Centered Column (max-w-[680px]) */}
+        <div className="flex flex-col gap-6 min-w-0">
+            {activeSection === 'edit' && completionReport.percentage < 100 && (
               <ProfileOverviewSection
                 completionReport={completionReport}
                 isPublished={isPublished}
@@ -973,7 +912,30 @@ export default function ProfilePage() {
               />
             )}
 
-            {activeTab === 'edit' && (
+            {activeSection === 'edit' && (
+              <PhotoManagerSection
+                photos={photos}
+                supportedImageMimes={supportedImageMimes}
+                isUploadingPhoto={isUploadingPhoto}
+                uploadProgress={uploadProgress}
+                failedUploadFile={failedUploadFile}
+                onUploadFileChange={handlePhotoUpload}
+                onRetryFailedUpload={() => {
+                  if (failedUploadFile) {
+                    void performPhotoUpload(failedUploadFile.file);
+                  }
+                }}
+                onDismissFailedUpload={() => {
+                  setFailedUploadFile(null);
+                  setSaveError(null);
+                }}
+                onSetPrimaryPhoto={(photoId) => void handleSetPrimaryPhoto(photoId)}
+                onMovePhoto={(index, dir) => void handleMovePhoto(index, dir)}
+                onRequestRemovePhoto={(photo) => setPhotoToDelete(photo)}
+              />
+            )}
+
+            {activeSection === 'edit' && (
               <ProfileEditorSection
                 displayName={displayName}
                 programmeFamily={programmeFamily}
@@ -1049,30 +1011,7 @@ export default function ProfilePage() {
               />
             )}
 
-            {activeTab === 'photos' && (
-              <PhotoManagerSection
-                photos={photos}
-                supportedImageMimes={supportedImageMimes}
-                isUploadingPhoto={isUploadingPhoto}
-                uploadProgress={uploadProgress}
-                failedUploadFile={failedUploadFile}
-                onUploadFileChange={handlePhotoUpload}
-                onRetryFailedUpload={() => {
-                  if (failedUploadFile) {
-                    void performPhotoUpload(failedUploadFile.file);
-                  }
-                }}
-                onDismissFailedUpload={() => {
-                  setFailedUploadFile(null);
-                  setSaveError(null);
-                }}
-                onSetPrimaryPhoto={(photoId) => void handleSetPrimaryPhoto(photoId)}
-                onMovePhoto={(index, dir) => void handleMovePhoto(index, dir)}
-                onRequestRemovePhoto={(photo) => setPhotoToDelete(photo)}
-              />
-            )}
-
-            {activeTab === 'preferences' && (
+            {activeSection === 'preferences' && (
               <PreferencesSection
                 preferences={preferences}
                 isSaving={isSaving}
@@ -1107,26 +1046,16 @@ export default function ProfilePage() {
                     interestedIn: ['WOMAN', 'MAN', 'NON_BINARY'],
                   }))
                 }
-                onToggleShowInDiscovery={(checked) =>
-                  setPreferences((prev) => ({ ...prev, showInDiscovery: checked }))
-                }
+                onToggleShowInDiscovery={(checked) => {
+                  if (isTogglingDiscovery) return;
+                  setPreferences((prev) => ({ ...prev, showInDiscovery: checked }));
+                  void handleTogglePublish(checked);
+                }}
                 onSubmit={handleSavePreferences}
               />
             )}
 
-            {activeTab === 'visibility' && (
-              <VisibilitySection
-                isPublished={isPublished}
-                isPaused={isEffectivelyPaused}
-                photosCount={photos.length}
-                canPublish={canPublishToDiscover}
-                isTogglingDiscovery={isTogglingDiscovery}
-                onTogglePublish={(next) => void handleTogglePublish(next)}
-                onOpenPreview={() => void handleOpenPreview()}
-              />
-            )}
-
-            {activeTab === 'account' && (
+            {activeSection === 'account' && (
               <AccountSecuritySection
                 accountEmail={user?.email}
                 programmeFamily={programmeFamily}
@@ -1165,56 +1094,6 @@ export default function ProfilePage() {
                 }}
               />
             )}
-          </div>
-
-          {/* Right Sticky Context Rail (4 Cols Desktop): Public Preview for Public Tabs, Privacy Boundary for Private/Confidential Tabs */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-[84px] flex flex-col gap-5">
-            {isPublicFocusedTab ? (
-              <LiveDiscoverPreviewCard
-                displayName={displayName}
-                programmeFamily={programmeFamily}
-                currentTerm={currentTerm}
-                coarseLocationPreview={coarseLocationPreview}
-                ageDisplayMode={ageDisplayMode}
-                bio={bio}
-                selectedInterests={selectedInterests}
-                primaryPhoto={primaryPhoto}
-              />
-            ) : (
-              <div
-                data-testid="private-scope-rail-card"
-                className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-5 flex flex-col gap-3.5"
-              >
-                <div className="flex items-center gap-2 text-[#6BB5FF]">
-                  <LockIcon size={15} aria-hidden="true" />
-                  <span className="text-[11px] font-mono uppercase tracking-[0.1em]">
-                    {activeTab === 'preferences'
-                      ? 'Private Matching Scope'
-                      : 'Confidential Account Scope'}
-                  </span>
-                </div>
-                <p className="text-sm font-semibold text-[#F1F5FB]">
-                  {activeTab === 'preferences'
-                    ? 'Never shown on your public card'
-                    : 'Isolated from discovery & peer APIs'}
-                </p>
-                <p className="text-xs text-[#B6C3D6] leading-relaxed">
-                  {activeTab === 'preferences'
-                    ? 'Your age range and programme preferences are evaluated server-side to compute reciprocal discovery compatibility. Other members cannot see or infer your filter bounds.'
-                    : 'Your email address, birth date, roll number, and verification documents never appear in Peer Preview, Discover cards, Likes, Matches, or Chats.'}
-                </p>
-                <Button
-                  theme="pixel-signal"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleOpenPreview}
-                  className="w-full"
-                >
-                  Inspect Public Peer Preview
-                </Button>
-              </div>
-            )}
-          </aside>
         </div>
       </div>
 

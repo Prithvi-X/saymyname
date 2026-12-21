@@ -9,8 +9,7 @@ import {
   formatProgrammeLabel,
   getInitials,
 } from '../../lib/discover-state';
-import { ShieldIcon } from '../icons';
-import { Dialog } from '../ui';
+import { ModalSheet, PortraitFrame } from '../ui';
 
 export interface CandidateProfileModalProps {
   isOpen: boolean;
@@ -27,7 +26,8 @@ export interface CandidateProfileModalProps {
 }
 
 /**
- * Shared Pixel Signal Full Candidate Inspection Modal reused across Discover and Likes.
+ * Shared Full Candidate Inspection Modal built on ModalSheet + PortraitFrame.
+ * Zero black letterboxing, zero "Photo 1" / "Photo 2" text buttons, single top-right ×.
  */
 export const CandidateProfileModal: React.FC<CandidateProfileModalProps> = ({
   isOpen,
@@ -45,128 +45,84 @@ export const CandidateProfileModal: React.FC<CandidateProfileModalProps> = ({
   if (!candidate) return null;
 
   const photos = candidate.photos || [];
-  const activePhoto = photos[photoIndex] ?? photos[0] ?? null;
   const coarseLocation = formatCoarseLocation(candidate.locationCity, candidate.locationState);
   const intentionLabel = formatIntentionLabel(candidate.intention);
   const programmeLabel = formatProgrammeLabel(candidate.programmeFamily);
 
   return (
-    <Dialog
-      theme="pixel-signal"
+    <ModalSheet
       isOpen={isOpen}
       onClose={onClose}
       title={formatCandidateHeading(candidate.displayName, candidate.age)}
       description={description || programmeLabel}
-      maxWidth="lg"
+      maxWidth="md"
       footer={footer}
     >
       <div data-testid={testId} className="flex flex-col gap-5">
         {refreshing && (
-          <p className="text-xs text-[#8797B0]">Refreshing live profile availability...</p>
+          <p className="text-xs text-[#6F7A87]">Refreshing profile...</p>
         )}
 
-        <div className="border border-[#2B4266] bg-[#070B16] rounded-[10px] overflow-hidden flex flex-col">
-          <div className="relative aspect-[4/5] max-h-[60vh] w-full max-w-[420px] mx-auto bg-[#070B16] overflow-hidden">
-            {activePhoto?.photoUrl && !brokenPhotoIds[activePhoto.id] ? (
-              <img
-                src={activePhoto.photoUrl}
-                alt={`${candidate.displayName} photo ${photoIndex + 1}`}
-                onError={() => onPhotoError(activePhoto.id)}
-                className="w-full h-full object-cover object-[50%_20%] bg-[#070B16]"
-              />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center bg-[#0A1430] text-[#F1F5FB] gap-2">
-                <span className="text-2xl font-semibold">{getInitials(candidate.displayName)}</span>
-                <span className="text-xs text-[#8797B0]">Portrait unavailable</span>
-              </div>
-            )}
-          </div>
-
-          {photos.length > 1 && (
-            <div className="flex flex-wrap gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266]">
-              {photos.map((p, idx) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => onSelectPhoto(idx)}
-                  className={`min-h-[36px] px-3 py-1 rounded-[6px] text-xs border transition-colors ps-focus-ring ${
-                    idx === photoIndex
-                      ? 'bg-[#1263CC] text-white border-[#5CB8FF] font-semibold'
-                      : 'bg-[#070B16] text-[#B6C3D6] border-[#2B4266] hover:border-[#48699B]'
-                  }`}
-                >
-                  Photo {idx + 1}
-                </button>
-              ))}
-            </div>
-          )}
+        <div className="rounded-[12px] overflow-hidden max-w-[380px] w-full mx-auto">
+          <PortraitFrame
+            photos={photos}
+            altBase={candidate.displayName}
+            activeIndex={photoIndex}
+            onChangeIndex={onSelectPhoto}
+            brokenPhotoIds={brokenPhotoIds}
+            onPhotoError={onPhotoError}
+            fallbackInitials={getInitials(candidate.displayName)}
+            showCounter
+          />
         </div>
 
-        {/* Clean editorial metadata line rather than stacked badges */}
-        <div className="flex flex-col gap-1 text-xs sm:text-sm text-[#B6C3D6]">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            {candidate.isVerified !== false && (
-              <>
-                <span className="inline-flex items-center gap-1 text-[#77C5A1] font-medium">
-                  <ShieldIcon size={13} color="#77C5A1" aria-hidden="true" />
-                  Verified
-                </span>
-                <span aria-hidden="true" className="text-[#48699B]">·</span>
-              </>
-            )}
+        <div className="flex flex-col gap-1.5 text-[13px] text-[#A6B0BC]">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[#F0F1EE]/90">
             <span>{programmeLabel}</span>
             {candidate.currentTerm && (
               <>
-                <span aria-hidden="true" className="text-[#48699B]">·</span>
-                <span className="text-[#8797B0]">{candidate.currentTerm}</span>
+                <span aria-hidden="true" className="text-[#6F7A87]">·</span>
+                <span className="text-[#A6B0BC]">{candidate.currentTerm}</span>
               </>
             )}
           </p>
-          {(coarseLocation || !candidate.ageVisible) && (
-            <p className="text-xs text-[#8797B0]">
-              {[coarseLocation, !candidate.ageVisible ? 'Age private' : null]
+          {(coarseLocation || !candidate.ageVisible || intentionLabel) && (
+            <p className="text-[12.5px] text-[#6F7A87]">
+              {[coarseLocation, !candidate.ageVisible ? 'Age private' : null, intentionLabel]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
           )}
-          {intentionLabel && (
-            <p className="text-xs text-[#B6C3D6] mt-0.5">
-              Looking for: <span className="text-[#F1F5FB] font-medium">{intentionLabel}</span>
-            </p>
-          )}
         </div>
 
-        <div>
-          <h3 className="text-xs font-medium text-[#8797B0] mb-1.5">About</h3>
-          <p className="text-sm text-[#F1F5FB] leading-relaxed whitespace-pre-line">
-            {candidate.bio?.trim() || 'No written biography provided.'}
+        {candidate.bio && (
+          <p className="text-[14px] text-[#F0F1EE]/90 leading-relaxed whitespace-pre-wrap">
+            {candidate.bio}
           </p>
-        </div>
+        )}
 
-        {candidate.promptAnswers.length > 0 && (
-          <div className="flex flex-col gap-2.5">
-            <h3 className="text-xs font-medium text-[#8797B0]">Prompts</h3>
+        {candidate.promptAnswers && candidate.promptAnswers.length > 0 && (
+          <div className="space-y-3 pt-2 border-t border-white/[0.07]">
             {candidate.promptAnswers.map((pa, idx) => (
-              <div
-                key={pa.id || idx}
-                className="p-3.5 rounded-[8px] bg-[#070B16]/85 border border-[#2B4266]"
-              >
-                <p className="text-xs text-[#6BB5FF] font-medium mb-1">{pa.promptText}</p>
-                <p className="text-sm text-[#F1F5FB] leading-relaxed">{pa.answerText}</p>
+              <div key={pa.id || idx} className="space-y-1">
+                <p className="text-[12px] text-[#6F7A87]">{pa.promptText}</p>
+                <p className="text-[14px] text-[#F0F1EE] leading-relaxed">{pa.answerText}</p>
               </div>
             ))}
           </div>
         )}
 
-        {candidate.interests.length > 0 && (
-          <div>
-            <h3 className="text-xs font-medium text-[#8797B0] mb-1.5">Interests</h3>
-            <p className="text-sm text-[#B6C3D6] leading-relaxed">
+        {candidate.interests && candidate.interests.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-white/[0.07]">
+            <p className="text-[12px] text-[#6F7A87]">Interests</p>
+            <p className="text-[13px] text-[#A6B0BC] leading-relaxed">
               {candidate.interests.join(' · ')}
             </p>
           </div>
         )}
       </div>
-    </Dialog>
+    </ModalSheet>
   );
 };
+
+export default CandidateProfileModal;

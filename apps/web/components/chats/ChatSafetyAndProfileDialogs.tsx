@@ -82,12 +82,9 @@ export const ChatSafetyAndProfileDialogs: React.FC<ChatSafetyAndProfileDialogsPr
         }
         maxWidth="sm"
         footer={
-          <div className="flex items-center justify-between w-full gap-2">
+          <div className="flex items-center justify-end w-full">
             <Button theme="pixel-signal" variant="secondary" size="sm" onClick={onGoToMatches}>
               Manage in Matches
-            </Button>
-            <Button theme="pixel-signal" variant="primary" size="sm" onClick={onCloseModal}>
-              Close
             </Button>
           </div>
         }

@@ -13,7 +13,6 @@ import {
   HandshakeIcon,
   ChatIcon,
   UserIcon,
-  ShieldIcon,
 } from './icons';
 
 export interface NavbarProps {
@@ -45,9 +44,6 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
     !isActiveMember &&
     lifecycleState !== 'UNAUTHENTICATED' &&
     authState !== 'UNAUTHENTICATED';
-  const isVerifiedActive =
-    isActiveMember &&
-    (user?.lifecycleState === 'ACTIVE_MEMBER' || Boolean(user?.eligibility?.discoveryEligible));
   const useEditorialVisitorNav =
     editorialEnabled && pathname === '/' && !isActiveMember && !isAuthenticatedIncomplete;
 
@@ -184,7 +180,9 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
             ? homeScrolled || mobileMenuOpen
               ? 'bg-transparent border-b-0 pt-2.5 px-3 sm:px-5 md:pt-3 md:px-6'
               : 'bg-transparent border-b-0 pt-0 px-0'
-            : 'bg-[#0D172A] border-b border-[#2B4266]'
+            : isActiveMember
+              ? 'bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/[0.07]'
+              : 'bg-[#0D172A] border-b border-[#2B4266]'
       }`}
     >
       <div
@@ -286,20 +284,20 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative h-full inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 text-[13px] lg:text-sm font-medium transition-colors duration-120 whitespace-nowrap ps-focus-ring ${
                     isActive
-                      ? 'text-[#F1F5FB] font-semibold'
-                      : 'text-[#B6C3D6] hover:text-[#F1F5FB]'
+                      ? 'text-[#F0F1EE] font-semibold'
+                      : 'text-[#A6B0BC] hover:text-[#F0F1EE]'
                   }`}
                 >
                   <Icon
                     size={16}
-                    color={isActive ? '#6BB5FF' : 'currentColor'}
+                    color={isActive ? '#2F7CF6' : 'currentColor'}
                     strokeWidth={isActive ? 2.1 : 1.75}
                   />
                   <span>{tab.label}</span>
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0 left-2 right-2 h-[2px] bg-[#1677F2]"
+                      className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-[#2F7CF6]"
                     />
                   )}
                 </Link>
@@ -361,41 +359,7 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
         <div className={`flex items-center gap-2 shrink-0 relative ${!isActiveMember ? 'md:justify-self-end' : ''}`}>
           {isActiveMember ? (
             <>
-              {/* Single compact verification state connected to live session */}
-              {isVerifiedActive && (
-                <span
-                  className="inline-flex items-center gap-1.5 px-2 lg:px-2.5 py-1 rounded-[6px] bg-[#132B24] border border-[#77C5A1]/35 text-[#77C5A1] text-xs font-medium"
-                  title="Verified 18+ IIT Madras BS Member"
-                >
-                  <ShieldIcon size={13} color="#77C5A1" aria-hidden="true" />
-                  <span className="sr-only lg:not-sr-only">Verified</span>
-                </span>
-              )}
-
-              {/* Desktop (lg+ 1024px+): Profile Identity + Direct Sign Out */}
-              <div className="hidden lg:flex items-center gap-2.5">
-                <Link
-                  href="/profile"
-                  aria-label={cleanDisplayName ? `Account profile (${cleanDisplayName})` : 'Account profile'}
-                  className="inline-flex items-center gap-2 rounded-[6px] px-1.5 py-1 text-sm font-medium text-[#B6C3D6] hover:text-[#F1F5FB] transition-colors ps-focus-ring"
-                >
-                  <Avatar theme="pixel-signal" size="sm" name={cleanDisplayName || 'Member'} verified={false} />
-                  <span className="hidden xl:inline max-w-[120px] truncate text-[#F1F5FB] font-semibold">
-                    {cleanDisplayName || 'Account'}
-                  </span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => void logout()}
-                  title="Sign out of session"
-                  className="min-h-[38px] px-3.5 rounded-[8px] border border-[#48699B] bg-[#14213A] hover:bg-[#1B2C49] text-xs font-medium text-[#F1F5FB] transition-colors ps-focus-ring whitespace-nowrap"
-                >
-                  Sign Out
-                </button>
-              </div>
-
-              {/* Tablet (768-1023px) & Mobile (<768px): Compact Account Menu preventing header collisions */}
+              {/* Single minimal Avatar dropdown (member-ui-contract.md §3) */}
               <button
                 ref={accountToggleRef}
                 type="button"
@@ -403,47 +367,43 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                 aria-expanded={accountMenuOpen}
                 aria-controls="member-account-menu"
                 aria-label="Member account menu"
-                className="lg:hidden min-w-[44px] min-h-[40px] px-3 inline-flex items-center justify-center rounded-[8px] border border-[#48699B] bg-[#14213A] hover:bg-[#1B2C49] text-xs font-medium text-[#F1F5FB] transition-colors ps-focus-ring whitespace-nowrap"
+                className="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-white/[0.06] transition-colors ps-focus-ring"
               >
-                <span>Account</span>
+                <Avatar theme="pixel-signal" size="sm" name={cleanDisplayName || 'Member'} verified={false} />
               </button>
 
               {accountMenuOpen && (
                 <div
                   id="member-account-menu"
-                  role="region"
+                  role="menu"
                   aria-label="Member Account Actions"
-                  className="lg:hidden absolute right-0 top-12 w-56 rounded-[10px] border border-[#48699B] bg-[#14213A] p-2 shadow-xl flex flex-col gap-1 z-50"
+                  className="absolute right-0 top-12 w-48 rounded-[12px] border border-white/[0.08] bg-[#181C24] p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.55)] flex flex-col gap-0.5 z-50"
                 >
-                  <div className="px-2.5 py-2 border-b border-[#2B4266]">
-                    <p className="text-xs font-semibold text-[#F1F5FB] truncate">
-                      {cleanDisplayName || 'Verified Member'}
-                    </p>
-                    <p className="text-[11px] text-[#77C5A1] mt-0.5">
-                      {isVerifiedActive ? '18+ IITM BS Verified' : 'Session Active'}
-                    </p>
-                  </div>
                   <Link
-                    href="/profile"
+                    href="/profile?tab=account"
+                    role="menuitem"
                     onClick={() => setAccountMenuOpen(false)}
-                    className="min-h-[40px] px-2.5 rounded-[6px] text-xs font-medium text-[#B6C3D6] hover:bg-[#1B2C49] hover:text-[#F1F5FB] flex items-center ps-focus-ring"
+                    className="min-h-[40px] px-3 rounded-[8px] text-[13px] font-medium text-[#F0F1EE] hover:bg-white/[0.06] flex items-center transition-colors ps-focus-ring"
                   >
-                    Profile &amp; Account
+                    Account
                   </Link>
                   <Link
                     href="/safety"
+                    role="menuitem"
                     onClick={() => setAccountMenuOpen(false)}
-                    className="min-h-[40px] px-2.5 rounded-[6px] text-xs font-medium text-[#B6C3D6] hover:bg-[#1B2C49] hover:text-[#F1F5FB] flex items-center ps-focus-ring"
+                    className="min-h-[40px] px-3 rounded-[8px] text-[13px] font-medium text-[#A6B0BC] hover:bg-white/[0.06] hover:text-[#F0F1EE] flex items-center transition-colors ps-focus-ring"
                   >
-                    Safety &amp; Consent
+                    Safety &amp; Help
                   </Link>
+                  <div className="my-1 border-t border-white/[0.07]" />
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setAccountMenuOpen(false);
                       void logout();
                     }}
-                    className="min-h-[40px] px-2.5 rounded-[6px] text-left text-xs font-medium text-[#F07878] hover:bg-[#34161D] flex items-center ps-focus-ring"
+                    className="min-h-[40px] px-3 rounded-[8px] text-left text-[13px] font-medium text-[#F07878] hover:bg-[#34161D]/70 flex items-center transition-colors ps-focus-ring"
                   >
                     Sign Out
                   </button>

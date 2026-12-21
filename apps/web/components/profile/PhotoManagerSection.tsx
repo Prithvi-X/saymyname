@@ -120,44 +120,43 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
         </div>
       )}
 
-      {/* Responsive Portrait Slot Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 auto-rows-fr">
+      {/* Uniform 3×2 desktop / 2×3 mobile 4:5 Portrait Grid (member-ui-contract.md §2) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
         {photos.map((photo, index) => {
-          const isHeroSlot = index === 0;
           return (
             <div
               key={photo.id}
               data-testid={`photo-slot-${photo.id}`}
-              className={`rounded-[10px] overflow-hidden bg-[#14213A] border flex flex-col ${
-                photo.isPrimary ? 'border-[#6489C4]' : 'border-[#2B4266]'
-              } ${isHeroSlot ? 'col-span-2 row-span-2' : ''}`}
+              className={`rounded-[12px] overflow-hidden bg-[#12151B] border flex flex-col ${
+                photo.isPrimary ? 'border-[#2F7CF6]/70' : 'border-white/[0.07]'
+              }`}
             >
-              <div className="relative aspect-[4/5] bg-[#070B16] overflow-hidden">
+              <div className="relative aspect-[4/5] bg-[#0E1116] overflow-hidden">
                 {photo.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={photo.photoUrl}
                     alt={`Portrait ${index + 1}`}
-                    className="w-full h-full object-cover object-[50%_20%]"
+                    className="w-full h-full object-cover object-top"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-[#8797B0] p-4 text-center">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-[#6F7A87] p-4 text-center">
                     <UserIcon size={28} />
-                    <span className="text-xs mt-2">Private media slot</span>
+                    <span className="text-xs mt-2">No photo</span>
                   </div>
                 )}
 
                 {photo.isPrimary && (
                   <div
                     data-testid={`primary-badge-${photo.id}`}
-                    className="absolute top-3 left-3 px-2.5 py-1 rounded-[6px] bg-[#1263CC] text-white text-xs font-semibold"
+                    className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[6px] bg-[#2F7CF6] text-white text-[11px] font-medium"
                   >
                     Primary
                   </div>
                 )}
               </div>
 
-              <div className="p-2.5 bg-[#14213A] border-t border-[#2B4266] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="p-2 bg-[#12151B] border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-1.5 text-xs">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -215,11 +214,7 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
         {Array.from({ length: Math.max(0, MAX_PROFILE_PHOTOS - photos.length) }).map((_, i) => (
           <label
             key={`empty-${i}`}
-            className={`relative rounded-[10px] border border-dashed border-[#48699B] hover:border-[#6BB5FF] focus-within:outline focus-within:outline-2 focus-within:outline-[#5CB8FF] focus-within:outline-offset-2 flex flex-col items-center justify-center text-center p-4 cursor-pointer bg-[#070B16]/75 transition-colors group ${
-              photos.length === 0 && i === 0
-                ? 'col-span-2 row-span-2 min-h-[260px]'
-                : 'aspect-[4/5]'
-            }`}
+            className="relative aspect-[4/5] rounded-[12px] border border-dashed border-white/[0.14] hover:border-[#2F7CF6] focus-within:outline focus-within:outline-2 focus-within:outline-[#2F7CF6] focus-within:outline-offset-2 flex flex-col items-center justify-center text-center p-4 cursor-pointer bg-[#0E1116] transition-colors group"
           >
             <input
               type="file"

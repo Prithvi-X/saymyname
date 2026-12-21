@@ -43,7 +43,7 @@ export default function BottomNav() {
   return (
     <nav
       data-testid="production-bottom-nav"
-      className="nav-mobile-bar bg-[#0D172A] border-t border-[#2B4266] fixed bottom-0 left-0 right-0 h-[62px] px-2 items-center justify-around z-40 font-ui pb-[env(safe-area-inset-bottom,0px)]"
+      className="nav-mobile-bar bg-[#0B0D10]/95 backdrop-blur-md border-t border-white/[0.07] fixed bottom-0 left-0 right-0 h-[62px] px-2 items-center justify-around z-40 font-ui pb-[env(safe-area-inset-bottom,0px)]"
       aria-label="Mobile Navigation Bar"
     >
       {tabs.map((tab) => {
@@ -56,16 +56,16 @@ export default function BottomNav() {
             aria-current={isActive ? 'page' : undefined}
             className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] min-w-[56px] min-h-[44px] transition-colors duration-120 select-none ps-focus-ring rounded-[6px] ${
               isActive
-                ? 'text-[#F1F5FB] font-semibold'
-                : 'text-[#8797B0] hover:text-[#F1F5FB]'
+                ? 'text-[#F0F1EE] font-semibold'
+                : 'text-[#6F7A87] hover:text-[#F0F1EE]'
             }`}
           >
             {isActive && (
-              <span aria-hidden="true" className="absolute top-0 inset-x-2 h-[2px] bg-[#1677F2]" />
+              <span aria-hidden="true" className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[#2F7CF6]" />
             )}
             <Icon
               size={18}
-              color={isActive ? '#6BB5FF' : 'currentColor'}
+              color={isActive ? '#2F7CF6' : 'currentColor'}
               strokeWidth={isActive ? 2.1 : 1.75}
             />
             <span>{tab.label}</span>

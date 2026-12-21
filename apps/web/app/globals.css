@@ -8,6 +8,45 @@
   --smn-nav-height: 68px;
   --smn-bubble-own-bg: #29283B;
   --smn-bubble-own-border: #514C7D;
+  /* Member Workspace Softened Semantic Tokens */
+  --smn-canvas: #0B0D10;
+  --smn-surface: #12151B;
+  --smn-surface-elevated: #181C24;
+  --smn-surface-input: #0E1116;
+  --smn-border-subtle: rgba(255, 255, 255, 0.07);
+  --smn-border-strong: rgba(255, 255, 255, 0.14);
+  --smn-text-primary: #F0F1EE;
+  --smn-text-secondary: #A6B0BC;
+  --smn-text-muted: #6F7A87;
+  --smn-accent-primary: #2F7CF6;
+  --smn-accent-rose: #E87A9F;
+  --smn-radius-sm: 8px;
+  --smn-radius-md: 12px;
+  --smn-radius-lg: 16px;
+}
+
+/* Custom dark dual-handle range slider styling (zero native spinners/white tracks) */
+.smn-range-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #F0F1EE;
+  border: 2px solid #2F7CF6;
+  cursor: pointer;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+.smn-range-thumb::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #F0F1EE;
+  border: 2px solid #2F7CF6;
+  cursor: pointer;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 }
 
 *, *::before, *::after {

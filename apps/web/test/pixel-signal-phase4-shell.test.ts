@@ -271,7 +271,8 @@ test('Navbar, BottomNav, and PublicFooter handle visitor, incomplete, and active
     assert.match(memberNav, /Matches/);
     assert.match(memberNav, /Chats/);
     assert.match(memberNav, /Profile/);
-    assert.match(memberNav, /Verified/);
+    // Per member-ui-contract.md §3: top bar keeps minimal Avatar menu without persistent Verified pill
+    assert.equal(/Verified/.test(memberNav), false);
     assert.match(memberNav, /aria-controls="member-account-menu"/);
     assert.match(memberNav, /aria-current="page"/);
     assert.match(memberBottom, /production-bottom-nav/);

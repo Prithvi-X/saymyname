@@ -552,7 +552,7 @@ export default function DiscoverPage() {
       ) : (
       <>
       <div
-        className={`relative z-10 ps-container-shell max-w-[980px] pt-5 sm:pt-7 ${
+        className={`relative z-10 ps-container-shell max-w-[920px] pt-5 sm:pt-7 ${
           showMobileStickyDock ? 'pb-40 md:pb-12' : 'pb-24 md:pb-12'
         } flex flex-col gap-4 sm:gap-5`}
       >

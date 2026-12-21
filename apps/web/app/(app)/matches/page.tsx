@@ -32,6 +32,7 @@ import {
   Dialog,
   IntervalEmptyComposition,
   PageHeader,
+  PortraitFrame,
   Skeleton,
   StructuredListRow,
 } from '../../../components/ui';
@@ -338,58 +339,29 @@ export default function MatchesPage() {
   ) => {
     const c = match.candidate;
     const photos = c.photos || [];
-    const activePhoto = photos[photoIndex] || photos[0] || null;
-    const photoBroken = activePhoto ? Boolean(brokenPhotoIds[activePhoto.id]) : true;
     const coarseLocation = formatCoarseLocation(c.locationCity, c.locationState);
     const intentionLabel = formatIntentionLabel(c.intention);
 
     return (
-      <div className="flex flex-col gap-5">
-        {/* Photo Stage (Zero pixel distraction behind photos) */}
-        <div className="rounded-[10px] border border-[#2B4266] bg-[#070B16] overflow-hidden">
-          <div className={`relative w-full ${inModal ? 'aspect-[4/3.6] max-h-[340px]' : 'aspect-[4/3.2] max-h-[360px]'} bg-[#070B16] overflow-hidden`}>
-            {activePhoto?.photoUrl && !photoBroken ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={activePhoto.photoUrl}
-                alt={`${c.displayName} portrait ${photoIndex + 1}`}
-                onError={() =>
-                  setBrokenPhotoIds((prev) => ({ ...prev, [activePhoto.id]: true }))
-                }
-                className="w-full h-full object-cover bg-[#070B16]"
-              />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center bg-[#14213A]/70 text-[#8797B0] gap-2">
-                <div className="w-16 h-16 rounded-[8px] bg-[#0D172A] border border-[#48699B] flex items-center justify-center text-xl font-semibold text-[#F1F5FB]">
-                  {getInitials(c.displayName)}
-                </div>
-                <span className="text-xs">Portrait unavailable</span>
-              </div>
-            )}
-          </div>
-
-          {photos.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[#0D172A] border-t border-[#2B4266]">
-              {photos.map((ph, idx) => (
-                <button
-                  key={ph.id}
-                  type="button"
-                  onClick={() => setPhotoIndex(idx)}
-                  className={`px-2.5 py-1 rounded-[6px] text-xs border transition-colors ps-focus-ring ${
-                    idx === photoIndex
-                      ? 'bg-[#1263CC] text-white border-[#1263CC] font-semibold'
-                      : 'bg-[#14213A] text-[#B6C3D6] border-[#2B4266] hover:bg-[#1B2C49]'
-                  }`}
-                >
-                  Photo {idx + 1}
-                </button>
-              ))}
-            </div>
-          )}
+      <div className={inModal ? 'flex flex-col gap-5' : 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'}>
+        {/* Strict 4:5 PortraitFrame — zero landscape cropping, zero Photo 1/Photo 2 buttons */}
+        <div className={inModal ? 'w-full max-w-[340px] mx-auto rounded-[12px] overflow-hidden' : 'lg:col-span-5 w-full max-w-[340px] lg:max-w-none rounded-[12px] overflow-hidden'}>
+          <PortraitFrame
+            photos={photos}
+            altBase={c.displayName}
+            activeIndex={photoIndex}
+            onChangeIndex={setPhotoIndex}
+            brokenPhotoIds={brokenPhotoIds}
+            onPhotoError={(id) =>
+              setBrokenPhotoIds((prev) => ({ ...prev, [id]: true }))
+            }
+            fallbackInitials={getInitials(c.displayName)}
+            showCounter
+          />
         </div>
 
         {/* Identity & Metadata */}
-        <div className="flex flex-col gap-2">
+        <div className={`${inModal ? '' : 'lg:col-span-7'} flex flex-col gap-2`}>
           <div className="flex flex-wrap items-center gap-2">
             <Badge theme="pixel-signal" variant="verified" size="sm">
               Verified
@@ -565,15 +537,15 @@ export default function MatchesPage() {
   return (
     <div
       data-ui-theme="pixel-signal"
-      className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui"
+      className="flex-1 bg-[#0B0D10] text-[#F0F1EE] font-ui"
     >
       <div className="ps-container-shell pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-6">
         <PageHeader
           theme="pixel-signal"
           accent="blue"
-          contextLabel={`Bilateral connections · ${matches.length} active`}
-          title="Mutual Matches"
-          description="Verified IIT Madras BS peers where both of you expressed interest independently. Unmatching ends the connection cleanly."
+          contextLabel={`${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`}
+          title="Matches"
+          description="People you've mutually connected with."
           actions={
             <>
               <Link href="/likes">

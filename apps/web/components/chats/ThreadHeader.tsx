@@ -343,7 +343,7 @@ export const ThreadHeader: React.FC<ThreadHeaderProps> = ({
         <div className="flex items-center gap-1.5 min-w-0">
           <LockIcon size={11} color="#6BB5FF" className="shrink-0" aria-hidden="true" />
           <span className="truncate">
-            Mutual match active · No default call recording or forced read receipts
+            Private chat · No call recording or read receipts
           </span>
         </div>
         {realtimeStatus !== 'connected' && (

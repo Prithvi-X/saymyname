@@ -92,7 +92,7 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
     <article
       aria-label="Current discovery candidate"
       data-testid="discover-candidate-card"
-      className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden flex flex-col"
+      className="rounded-[16px] border border-white/[0.07] bg-[#12151B] overflow-hidden flex flex-col"
     >
       {/* Inline Action Error Preserve & Retry Banner */}
       {actionError && actionError.profileId === candidate.profileId && (
@@ -115,7 +115,7 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-12">
         {/* Left Portrait Column (Unified 4:5 Portrait Ratio, Zero Stretching or Letterboxing) */}
         <div
-          className="md:col-span-5 relative aspect-[4/5] md:max-h-[min(600px,calc(100vh-190px))] w-full bg-[#070B16] overflow-hidden select-none border-b md:border-b-0 md:border-r border-[#2B4266]"
+          className="md:col-span-5 relative aspect-[4/5] md:max-h-[min(560px,calc(100vh-190px))] w-full bg-[#0E1116] overflow-hidden select-none border-b md:border-b-0 md:border-r border-white/[0.07]"
           tabIndex={photos.length > 1 ? 0 : undefined}
           aria-label={photos.length > 1 ? 'Candidate photos, use left and right keys to switch' : undefined}
           onKeyDown={(e) => {
@@ -150,7 +150,7 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
               src={currentPhoto.photoUrl}
               alt={`${candidate.displayName} portrait ${photoIndex + 1}`}
               onError={() => onPhotoError(currentPhoto.id)}
-              className="w-full h-full object-cover object-[50%_20%] block"
+              className="w-full h-full object-cover object-top block"
             />
           ) : (
             <div className="w-full h-full min-h-[260px] flex flex-col items-center justify-center bg-[#0A1430] text-[#B6C3D6] gap-3 p-6">

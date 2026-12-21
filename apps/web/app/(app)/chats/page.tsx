@@ -2046,9 +2046,9 @@ function ChatsContent() {
                 ref={threadContainerRef}
                 onScroll={handleThreadScroll}
                 data-testid="ps-chats-message-stream"
-                className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-6 py-4 bg-[#070B16]"
+                className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-6 py-4 bg-[#0B0D10]"
               >
-                <div className="max-w-[740px] mx-auto flex flex-col gap-3">
+                <div className="max-w-[760px] w-full mx-auto flex flex-col gap-3">
                   {hasOlderHistory && (
                     <div className="flex justify-center pb-2">
                       <Button

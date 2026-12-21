@@ -32,9 +32,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <div
       data-ui-theme={theme}
-      className={`flex flex-col items-center justify-center text-center p-8 sm:p-10 border rounded-[12px] max-w-lg mx-auto ${
+      className={`flex flex-col items-center justify-center text-center p-8 sm:p-10 border rounded-[16px] max-w-lg mx-auto ${
         isPixelSignal
-          ? 'border-[#2B4266] bg-[#0D172A]/85'
+          ? 'border-white/[0.07] bg-[#12151B]'
           : 'border-edge/60 bg-coal/50'
       } ${className}`}
     >
