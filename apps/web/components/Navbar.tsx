@@ -367,7 +367,7 @@ export default function Navbar({ editorialEnabled = false }: NavbarProps) {
                 aria-expanded={accountMenuOpen}
                 aria-controls="member-account-menu"
                 aria-label="Member account menu"
-                className="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-white/[0.06] transition-colors ps-focus-ring"
+                className="w-10 h-10 rounded-[8px] inline-flex items-center justify-center hover:bg-white/[0.06] transition-colors ps-focus-ring"
               >
                 <Avatar theme="pixel-signal" size="sm" name={cleanDisplayName || 'Member'} verified={false} />
               </button>

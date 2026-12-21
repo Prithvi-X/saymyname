@@ -360,8 +360,9 @@ export default function MatchesPage() {
           />
         </div>
 
-        {/* Identity & Metadata */}
-        <div className={`${inModal ? '' : 'lg:col-span-7'} flex flex-col gap-2`}>
+        {/* Right Column: Identity, Actions, About, Prompts, Interests */}
+        <div className={`${inModal ? '' : 'lg:col-span-7'} flex flex-col gap-5 min-w-0`}>
+        <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge theme="pixel-signal" variant="verified" size="sm">
               Verified
@@ -530,6 +531,7 @@ export default function MatchesPage() {
             </div>
           </div>
         )}
+        </div>
       </div>
     );
   };
