@@ -1,7 +1,7 @@
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["identity", "profiles", "dating", "messaging", "together", "safety", "platform"]
+  schemas  = ["identity", "profiles", "dating", "messaging", "together", "safety", "platform", "billing"]
 }
 
 generator client {
@@ -355,6 +355,7 @@ model PreferenceSetting {
   interestedIn          GenderIdentity[] @default([]) @map("interested_in")
   strictIntentionFilter Boolean          @default(false) @map("strict_intention_filter")
   allowedIntentions     String[]         @default([]) @map("allowed_intentions")
+  quietBrowseEnabled    Boolean          @default(false) @map("quiet_browse_enabled")
   maxDistanceKm         Int?             @map("max_distance_km")
   showInDiscovery       Boolean          @default(true) @map("show_in_discovery")
   createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz
@@ -816,4 +817,125 @@ model AuditEvent {
 
   @@map("audit_events")
   @@schema("platform")
+}
+
+// ==========================================
+// 8. BILLING SCHEMA (Feature-Flagged: BILLING_ENABLED=false by default)
+// ==========================================
+
+enum PlanCode {
+  NOTE_SINGLE
+  NOTE_PACK_3
+  PLUS_WEEKEND
+  PLUS_MONTHLY
+  PLUS_TERM
+  TOGETHER_MONTHLY
+  TOGETHER_TERM
+
+  @@schema("billing")
+}
+
+enum BillingOrderStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+
+  @@schema("billing")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCEL_AT_PERIOD_END
+  EXPIRED
+  CANCELLED
+
+  @@schema("billing")
+}
+
+model BillingOrder {
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  planCode          PlanCode           @map("plan_code")
+  amountPaise       Int                @map("amount_paise")
+  currency          String             @default("INR") @db.Text
+  status            BillingOrderStatus @default(CREATED)
+  provider          String             @default("RAZORPAY") @db.Text
+  providerOrderId   String             @unique @map("provider_order_id") @db.Text
+  providerPaymentId String?            @unique @map("provider_payment_id") @db.Text
+  idempotencyKey    String             @unique @map("idempotency_key") @db.Text
+  relationshipId    String?            @map("relationship_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  paidAt            DateTime?          @map("paid_at") @db.Timestamptz
+
+  @@index([userId, status, createdAt], map: "billing_orders_user_status_idx")
+  @@map("billing_orders")
+  @@schema("billing")
+}
+
+model UserSubscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  userId                 String             @map("user_id") @db.Uuid
+  planCode               PlanCode           @map("plan_code")
+  tier                   String             @db.Text
+  status                 SubscriptionStatus @default(ACTIVE)
+  startsAt               DateTime           @map("starts_at") @db.Timestamptz
+  expiresAt              DateTime           @map("expires_at") @db.Timestamptz
+  cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
+  cancelledAt            DateTime?          @map("cancelled_at") @db.Timestamptz
+  providerSubscriptionId String?            @unique @map("provider_subscription_id") @db.Text
+  sourceOrderId          String             @map("source_order_id") @db.Uuid
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  shares TogetherEntitlementShare[]
+
+  @@index([userId, status, expiresAt], map: "user_subscriptions_user_status_idx")
+  @@map("user_subscriptions")
+  @@schema("billing")
+}
+
+model TogetherEntitlementShare {
+  id                String    @id @default(uuid()) @db.Uuid
+  subscriptionId    String    @map("subscription_id") @db.Uuid
+  relationshipId    String    @map("relationship_id") @db.Uuid
+  payerUserId       String    @map("payer_user_id") @db.Uuid
+  beneficiaryUserId String    @map("beneficiary_user_id") @db.Uuid
+  active            Boolean   @default(true)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz
+  revokeReason      String?   @map("revoke_reason") @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  subscription UserSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([relationshipId, active], map: "together_shares_relationship_active_idx")
+  @@index([beneficiaryUserId, active], map: "together_shares_beneficiary_active_idx")
+  @@map("together_entitlement_shares")
+  @@schema("billing")
+}
+
+model ConsumableWallet {
+  userId                String   @id @map("user_id") @db.Uuid
+  priorityNotesBalance  Int      @default(0) @map("priority_notes_balance")
+  freeNoteUsedWeekKey   String?  @map("free_note_used_week_key") @db.Text
+  freeRevealUsedWeekKey String?  @map("free_reveal_used_week_key") @db.Text
+  freeRewindUsedWeekKey String?  @map("free_rewind_used_week_key") @db.Text
+  isFoundingMember      Boolean  @default(false) @map("is_founding_member")
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("consumable_wallets")
+  @@schema("billing")
+}
+
+model BillingWebhookEvent {
+  id              String    @id @default(uuid()) @db.Uuid
+  provider        String    @default("RAZORPAY") @db.Text
+  providerEventId String    @unique @map("provider_event_id") @db.Text
+  eventType       String    @map("event_type") @db.Text
+  payloadHash     String    @map("payload_hash") @db.Text
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("billing_webhook_events")
+  @@schema("billing")
 }

@@ -13,6 +13,7 @@ import { CallingModule } from './modules/calling/calling.module';
 import { TogetherModule } from './modules/together/together.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RetentionModule } from './modules/retention/retention.module';
+import { BillingModule } from './modules/billing/billing.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { RetentionModule } from './modules/retention/retention.module';
     CallingModule,
     TogetherModule,
     RetentionModule,
+    BillingModule,
   ],
 })
 export class AppModule {}
