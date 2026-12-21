@@ -33,20 +33,14 @@ export default async function MemberAppLayout({
   let meRes = accessToken ? await fetchMe(accessToken).catch(() => null) : null;
 
   if ((!meRes || meRes.status === 401) && refreshToken) {
-    const refRes = await fetch(`${backend}/identity/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-      cache: 'no-store',
-    }).catch(() => null);
-
-    if (refRes && refRes.ok) {
-      const refData = await refRes.json().catch(() => null);
-      if (refData?.accessToken) {
-        accessToken = refData.accessToken;
-        meRes = await fetchMe(accessToken).catch(() => null);
-      }
+    // Server Components cannot set Set-Cookie headers. Rotating a refresh token here
+    // would revoke the browser's cookie and cause replay-detection logout on the next request.
+    // Redirect through the Route Handler so the browser persists the rotated cookies cleanly.
+    if (!meRes) {
+      // Transient backend reachability issue (e.g. cold start) — do not destroy session
+      redirect('/login');
     }
+    redirect('/api/auth/refresh-session?returnUrl=/discover');
   }
 
   if (!meRes || !meRes.ok) {

@@ -213,26 +213,52 @@ export function stripSensitiveTokens<T extends Record<string, any>>(payload: T):
   return clone;
 }
 
-async function refreshSessionTokens(refreshToken: string): Promise<{
+type RotatedTokenPair = {
   accessToken: string;
   refreshToken: string;
-} | null> {
-  try {
-    const res = await fetch(`${getBackendBaseUrl()}/identity/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data?.accessToken && data?.refreshToken) {
-      return { accessToken: data.accessToken, refreshToken: data.refreshToken };
-    }
-    return null;
-  } catch {
-    return null;
+  rejected?: boolean;
+};
+
+const inFlightRefreshes = new Map<string, Promise<RotatedTokenPair | null>>();
+
+async function refreshSessionTokens(refreshToken: string): Promise<RotatedTokenPair | null> {
+  const existing = inFlightRefreshes.get(refreshToken);
+  if (existing) {
+    return existing;
   }
+
+  const promise = (async (): Promise<RotatedTokenPair | null> => {
+    try {
+      const res = await fetch(`${getBackendBaseUrl()}/identity/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        cache: 'no-store',
+      });
+      if (res.status === 401 || res.status === 403) {
+        return { accessToken: '', refreshToken: '', rejected: true };
+      }
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data?.accessToken) {
+        return {
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken || refreshToken,
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      // Keep result briefly so simultaneous parallel BFF requests share the same rotated pair
+      setTimeout(() => {
+        inFlightRefreshes.delete(refreshToken);
+      }, 5000);
+    }
+  })();
+
+  inFlightRefreshes.set(refreshToken, promise);
+  return promise;
 }
 
 export async function forwardAuthenticatedRequest(
@@ -244,11 +270,15 @@ export async function forwardAuthenticatedRequest(
   let accessToken = request.cookies.get(ACCESS_COOKIE)?.value || '';
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value || '';
 
-  let rotatedTokens: { accessToken: string; refreshToken: string } | null = null;
+  let rotatedTokens: RotatedTokenPair | null = null;
+  let refreshExplicitlyRejected = false;
 
   if (!accessToken && refreshToken) {
-    rotatedTokens = await refreshSessionTokens(refreshToken);
-    if (rotatedTokens) {
+    const refreshResult = await refreshSessionTokens(refreshToken);
+    if (refreshResult?.rejected) {
+      refreshExplicitlyRejected = true;
+    } else if (refreshResult?.accessToken) {
+      rotatedTokens = refreshResult;
       accessToken = rotatedTokens.accessToken;
     }
   }
@@ -292,9 +322,12 @@ export async function forwardAuthenticatedRequest(
     );
   }
 
-  if (backendRes.status === 401 && refreshToken && !rotatedTokens) {
-    rotatedTokens = await refreshSessionTokens(refreshToken);
-    if (rotatedTokens) {
+  if (backendRes.status === 401 && refreshToken && !rotatedTokens && !refreshExplicitlyRejected) {
+    const refreshResult = await refreshSessionTokens(refreshToken);
+    if (refreshResult?.rejected) {
+      refreshExplicitlyRejected = true;
+    } else if (refreshResult?.accessToken) {
+      rotatedTokens = refreshResult;
       accessToken = rotatedTokens.accessToken;
       backendRes = await doFetch(accessToken);
     }
@@ -373,9 +406,9 @@ export async function forwardAuthenticatedRequest(
     response.headers.set('Vary', 'Cookie');
   }
 
-  if (backendRes.status === 401) {
+  if (backendRes.status === 401 && (refreshExplicitlyRejected || !refreshToken)) {
     clearAuthCookies(request, response);
-  } else if (rotatedTokens) {
+  } else if (rotatedTokens?.accessToken) {
     setAuthCookies(request, response, rotatedTokens.accessToken, rotatedTokens.refreshToken);
   }
 

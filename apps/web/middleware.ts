@@ -138,8 +138,13 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Expired access cookie with active refresh cookie passes to SSR layout guard for authoritative refresh & check
-  return ensureCsrfCookie(request, NextResponse.next());
+  // Missing or expired access cookie with active refresh cookie:
+  // rotate through the Route Handler so the browser persists the new HttpOnly cookies.
+  const refreshUrl = new URL('/api/auth/refresh-session', request.url);
+  if (isSafeReturnPath(pathname)) {
+    refreshUrl.searchParams.set('returnUrl', pathname);
+  }
+  return NextResponse.redirect(refreshUrl);
 }
 
 export const config = {

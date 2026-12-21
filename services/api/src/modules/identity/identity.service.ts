@@ -740,6 +740,46 @@ export class IdentityService {
     }
 
     if (session.revokedAt) {
+      // Allow a short 20s grace window for immediately-rotated tokens so parallel
+      // browser requests firing at the exact same moment do not nuke the token family.
+      const ROTATION_GRACE_MS = 20_000;
+      const msSinceRevoked = Date.now() - new Date(session.revokedAt).getTime();
+      if (msSinceRevoked >= 0 && msSinceRevoked <= ROTATION_GRACE_MS && session.tokenFamilyId) {
+        const activeChild = await this.prisma.appSession
+          .findFirst?.({
+            where: {
+              rotatedFromSessionId: session.id,
+              revokedAt: null,
+              expiresAt: { gt: new Date() },
+            },
+          })
+          .catch(() => null);
+        if (activeChild) {
+          if (session.account.deletedAt || session.account.accountStatus === 'suspended') {
+            throw new ForbiddenException('Account suspended or closed.');
+          }
+          const discoveryEligible =
+            Boolean(session.account?.eligibility?.discoveryEligible) &&
+            session.account?.eligibility?.ageStatus === 'approved' &&
+            session.account?.eligibility?.studentStatus === 'approved' &&
+            session.account.accountStatus === 'active';
+          const accessToken = this.crypto.generateJwt(
+            {
+              sub: session.accountId,
+              email: session.account.email,
+              discoveryEligible,
+            },
+            900,
+          );
+          // Do not rotate again or expose the child's raw token — just serve a short-lived access JWT
+          return {
+            accessToken,
+            tokenType: 'Bearer',
+            expiresIn: 900,
+          };
+        }
+      }
+
       // Refresh token replay detected: revoke the entire token family immediately
       if (session.tokenFamilyId) {
         await this.prisma.appSession
