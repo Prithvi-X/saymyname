@@ -503,6 +503,31 @@ export class DatingService {
         count: 0,
         pageSize: limit,
         viewerState: viewerCheck.reason === 'paused' ? 'paused' : 'profile_incomplete',
+        discoveryProfileComplete: this.eligibility.hasMatchingSetup(viewerProfile),
+        preferencesApplied: {
+          minAge: normalizedViewerPrefs.minAge,
+          maxAge: normalizedViewerPrefs.maxAge,
+          allowedProgrammes: normalizedViewerPrefs.allowedProgrammes,
+          dormantDistanceIgnored: true,
+        },
+      };
+    }
+
+    // Explicit DB-backed gate: real rows with gender === null (Prisma returns null, not undefined)
+    // receive DISCOVERY_PROFILE_INCOMPLETE and an empty deck — never fall back to unfiltered profiles.
+    if (
+      viewerProfile?.gender === null ||
+      (viewerProfile?.gender !== undefined && normalizedViewerPrefs.interestedIn.length === 0)
+    ) {
+      return {
+        candidates: [],
+        nextCursor: null,
+        hasMore: false,
+        count: 0,
+        pageSize: limit,
+        viewerState: 'profile_incomplete' as const,
+        reason: 'DISCOVERY_PROFILE_INCOMPLETE' as const,
+        discoveryProfileComplete: false,
         preferencesApplied: {
           minAge: normalizedViewerPrefs.minAge,
           maxAge: normalizedViewerPrefs.maxAge,
@@ -591,6 +616,7 @@ export class DatingService {
           promptAnswers: { include: { prompt: true } },
         },
         take: 500,
+        orderBy: [{ lastActiveAt: 'desc' }],
       });
     } catch (err) {
       this.wrapStorageFailure(err);

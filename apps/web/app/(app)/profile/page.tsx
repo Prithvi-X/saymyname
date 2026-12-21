@@ -1046,6 +1046,19 @@ export default function ProfilePage() {
                     interestedIn: ['WOMAN', 'MAN', 'NON_BINARY'],
                   }))
                 }
+                onToggleStrictIntention={(checked) =>
+                  setPreferences((prev) => ({ ...prev, strictIntentionFilter: checked }))
+                }
+                onToggleAllowedIntention={(intentionKey) =>
+                  setPreferences((prev) => {
+                    const current = prev.allowedIntentions || [];
+                    const exists = current.includes(intentionKey);
+                    const next = exists
+                      ? current.filter((i) => i !== intentionKey)
+                      : [...current, intentionKey];
+                    return { ...prev, allowedIntentions: next };
+                  })
+                }
                 onToggleShowInDiscovery={(checked) => {
                   if (isTogglingDiscovery) return;
                   setPreferences((prev) => ({ ...prev, showInDiscovery: checked }));

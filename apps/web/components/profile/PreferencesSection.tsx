@@ -10,6 +10,14 @@ const SHOW_ME_OPTIONS: readonly { value: GenderIdentity; label: string }[] = [
   { value: 'NON_BINARY', label: 'Non-binary' },
 ];
 
+const STRICT_INTENTION_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'LONG_TERM', label: 'Long-term relationship' },
+  { value: 'OPEN_TO_LONG_TERM', label: 'Open to long-term' },
+  { value: 'SHORT_TERM', label: 'Short-term dating' },
+  { value: 'FIGURING_IT_OUT', label: 'Still figuring it out' },
+  { value: 'FRIENDS_FIRST', label: 'Friends first' },
+];
+
 export interface PreferencesSectionProps {
   preferences: DatingPreferencesState;
   isSaving: boolean;
@@ -18,6 +26,8 @@ export interface PreferencesSectionProps {
   onToggleProgramme: (code: string) => void;
   onToggleInterestedIn?: (gender: GenderIdentity) => void;
   onSelectEveryone?: () => void;
+  onToggleStrictIntention?: (checked: boolean) => void;
+  onToggleAllowedIntention?: (intention: string) => void;
   onToggleShowInDiscovery?: (checked: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -36,6 +46,8 @@ export const PreferencesSection: React.FC<PreferencesSectionProps> = ({
   onToggleProgramme,
   onToggleInterestedIn,
   onSelectEveryone,
+  onToggleStrictIntention,
+  onToggleAllowedIntention,
   onToggleShowInDiscovery,
   onSubmit,
 }) => {
@@ -165,6 +177,58 @@ export const PreferencesSection: React.FC<PreferencesSectionProps> = ({
           })}
         </div>
       </div>
+
+      {/* Optional Strict Intention Filter */}
+      {onToggleStrictIntention && (
+        <div className="p-5 sm:p-6 flex flex-col gap-3.5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold text-[#F0F1EE]">Strict intention filter</h2>
+              <p className="text-[12.5px] text-[#6F7A87] mt-0.5">
+                Only show people looking for the exact intentions you pick below.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(preferences.strictIntentionFilter)}
+              aria-label="Strict intention filter"
+              onClick={() => onToggleStrictIntention(!preferences.strictIntentionFilter)}
+              className={`relative w-11 h-6 rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2F7CF6] ${
+                preferences.strictIntentionFilter ? 'bg-[#2F7CF6]' : 'bg-white/15'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-[#F0F1EE] transition-transform ${
+                  preferences.strictIntentionFilter ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {preferences.strictIntentionFilter && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {STRICT_INTENTION_OPTIONS.map((opt) => {
+                const active = (preferences.allowedIntentions || []).includes(opt.value);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onToggleAllowedIntention?.(opt.value)}
+                    className={`min-h-[38px] px-3 rounded-[8px] text-[12.5px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2F7CF6] ${
+                      active
+                        ? 'bg-[#181C24] text-[#F0F1EE] border border-white/[0.22]'
+                        : 'bg-[#0E1116] text-[#6F7A87] border border-white/[0.07] hover:text-[#F0F1EE]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="px-5 sm:px-6 py-4 bg-[#0E1116]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-[12px] text-[#6F7A87]">
