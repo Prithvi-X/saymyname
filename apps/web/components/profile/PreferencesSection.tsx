@@ -99,8 +99,8 @@ export const PreferencesSection: React.FC<PreferencesSectionProps> = ({
                 disabled={!onToggleInterestedIn}
                 className={`min-h-[42px] px-3 rounded-[10px] text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2F7CF6] ${
                   isChecked
-                    ? 'bg-[#2F7CF6]/18 text-[#F0F1EE] border border-[#2F7CF6]/55'
-                    : 'bg-[#0E1116] text-[#A6B0BC] border border-white/[0.07] hover:text-[#F0F1EE]'
+                    ? 'bg-[#181C24] text-[#F0F1EE] border border-white/[0.22]'
+                    : 'bg-[#0E1116] text-[#6F7A87] border border-white/[0.07] hover:text-[#F0F1EE]'
                 } disabled:opacity-60`}
               >
                 {opt.label}
@@ -113,8 +113,8 @@ export const PreferencesSection: React.FC<PreferencesSectionProps> = ({
             disabled={!onSelectEveryone}
             className={`min-h-[42px] px-3 rounded-[10px] text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2F7CF6] ${
               isEveryone
-                ? 'bg-[#2F7CF6]/22 text-[#F0F1EE] border border-[#2F7CF6]/70'
-                : 'bg-[#0E1116] text-[#A6B0BC] border border-white/[0.07] hover:text-[#F0F1EE]'
+                ? 'bg-[#181C24] text-[#F0F1EE] border border-white/[0.22]'
+                : 'bg-[#0E1116] text-[#6F7A87] border border-white/[0.07] hover:text-[#F0F1EE]'
             } disabled:opacity-60`}
           >
             Everyone

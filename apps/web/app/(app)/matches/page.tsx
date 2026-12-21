@@ -342,102 +342,62 @@ export default function MatchesPage() {
     const coarseLocation = formatCoarseLocation(c.locationCity, c.locationState);
     const intentionLabel = formatIntentionLabel(c.intention);
 
+    const metaLine = [
+      formatProgrammeLabel(c.programmeFamily),
+      c.currentTerm || null,
+      coarseLocation || null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     return (
-      <div className={inModal ? 'flex flex-col gap-5' : 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'}>
-        {/* Strict 4:5 PortraitFrame — zero landscape cropping, zero Photo 1/Photo 2 buttons */}
-        <div className={inModal ? 'w-full max-w-[340px] mx-auto rounded-[12px] overflow-hidden' : 'lg:col-span-5 w-full max-w-[340px] lg:max-w-none rounded-[12px] overflow-hidden'}>
-          <PortraitFrame
-            photos={photos}
-            altBase={c.displayName}
-            activeIndex={photoIndex}
-            onChangeIndex={setPhotoIndex}
-            brokenPhotoIds={brokenPhotoIds}
-            onPhotoError={(id) =>
-              setBrokenPhotoIds((prev) => ({ ...prev, [id]: true }))
-            }
-            fallbackInitials={getInitials(c.displayName)}
-            showCounter
-          />
-        </div>
-
-        {/* Right Column: Identity, Actions, About, Prompts, Interests */}
-        <div className={`${inModal ? '' : 'lg:col-span-7'} flex flex-col gap-5 min-w-0`}>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge theme="pixel-signal" variant="verified" size="sm">
-              Verified
-            </Badge>
-            <Badge theme="pixel-signal" variant="programme" size="sm">
-              {formatProgrammeLabel(c.programmeFamily)}
-            </Badge>
-            {c.currentTerm && (
-              <Badge theme="pixel-signal" variant="neutral" size="sm">
-                {c.currentTerm}
-              </Badge>
-            )}
-            {coarseLocation && (
-              <Badge theme="pixel-signal" variant="neutral" size="sm">
-                {coarseLocation}
-              </Badge>
-            )}
+      <div className={inModal ? 'flex flex-col gap-5' : 'flex flex-col lg:flex-row gap-6 items-start'}>
+        {/* Left Column: 4:5 PortraitFrame + Stacked Actions ONLY (zero collision with details) */}
+        <div className={inModal ? 'w-full max-w-[300px] mx-auto flex flex-col gap-3' : 'w-full lg:w-[280px] shrink-0 flex flex-col gap-3'}>
+          <div className="w-full rounded-[12px] overflow-hidden">
+            <PortraitFrame
+              photos={photos}
+              altBase={c.displayName}
+              activeIndex={photoIndex}
+              onChangeIndex={setPhotoIndex}
+              brokenPhotoIds={brokenPhotoIds}
+              onPhotoError={(id) =>
+                setBrokenPhotoIds((prev) => ({ ...prev, [id]: true }))
+              }
+              fallbackInitials={getInitials(c.displayName)}
+              showCounter
+            />
           </div>
 
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-            <h2
-              data-testid={inModal ? 'modal-match-heading' : 'workbench-match-heading'}
-              className="text-2xl font-semibold text-[#F1F5FB] tracking-tight"
-            >
-              {formatCandidateHeading(c.displayName, c.age)}
-            </h2>
-            <span className="text-xs text-[#8797B0] tabular-nums">
-              Matched {formatMatchDate(match.matchedAtIso)}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#B6C3D6]">
-            {c.ageVisible === false && (
-              <span className="text-[#8797B0]">Age set to private</span>
-            )}
-            {intentionLabel && (
-              <span>
-                Looking for: <strong className="text-[#F1F5FB] font-medium">{intentionLabel}</strong>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Primary & Deliberate Connection Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-y border-[#2B4266]">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link href={buildChatHrefForMatch(match)}>
-              <Button
-                theme="pixel-signal"
-                variant="primary"
-                size="md"
-                leftIcon={<ChatIcon size={16} />}
-                data-testid={inModal ? 'modal-open-conversation-btn' : 'workbench-open-conversation-btn'}
-              >
-                Open Conversation
-              </Button>
-            </Link>
-
+          <Link href={buildChatHrefForMatch(match)} className="w-full">
             <Button
               theme="pixel-signal"
-              variant="secondary"
+              variant="primary"
               size="md"
-              onClick={() => {
-                setUnmatchReason('');
-                setUnmatchTarget(match);
-              }}
-              leftIcon={<XIcon size={15} />}
-              data-testid={inModal ? 'modal-unmatch-btn' : 'workbench-unmatch-btn'}
+              leftIcon={<ChatIcon size={16} />}
+              data-testid={inModal ? 'modal-open-conversation-btn' : 'workbench-open-conversation-btn'}
+              className="w-full"
             >
-              Unmatch
+              Open Conversation
             </Button>
-          </div>
+          </Link>
 
-          {/* Separated Safety Actions */}
-          <div className="flex items-center gap-2 text-xs">
+          <Button
+            theme="pixel-signal"
+            variant="secondary"
+            size="md"
+            onClick={() => {
+              setUnmatchReason('');
+              setUnmatchTarget(match);
+            }}
+            leftIcon={<XIcon size={15} />}
+            data-testid={inModal ? 'modal-unmatch-btn' : 'workbench-unmatch-btn'}
+            className="w-full"
+          >
+            Unmatch
+          </Button>
+
+          <div className="flex items-center justify-center gap-3 pt-1 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -448,9 +408,9 @@ export default function MatchesPage() {
                 setReportTarget(match);
               }}
               data-testid={inModal ? 'modal-report-btn' : 'workbench-report-btn'}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[8px] text-[#B6C3D6] hover:text-[#E6BC69] hover:bg-[#14213A] transition-colors ps-focus-ring"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-[8px] text-[#6F7A87] hover:text-[#DFB360] hover:bg-white/[0.04] transition-colors ps-focus-ring"
             >
-              <FlagIcon size={14} aria-hidden="true" />
+              <FlagIcon size={13} aria-hidden="true" />
               <span>Report</span>
             </button>
             <button
@@ -460,77 +420,101 @@ export default function MatchesPage() {
                 setBlockTarget(match);
               }}
               data-testid={inModal ? 'modal-block-btn' : 'workbench-block-btn'}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[8px] text-[#B6C3D6] hover:text-[#F07878] hover:bg-[#34161D] transition-colors ps-focus-ring"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-[8px] text-[#6F7A87] hover:text-[#E87171] hover:bg-white/[0.04] transition-colors ps-focus-ring"
             >
-              <ShieldIcon size={14} aria-hidden="true" />
+              <ShieldIcon size={13} aria-hidden="true" />
               <span>Block</span>
             </button>
           </div>
         </div>
 
-        {/* Biography */}
-        <div>
-          <h3 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8797B0] mb-1.5">
-            About
-          </h3>
-          <p className="text-[15px] text-[#F1F5FB] leading-relaxed whitespace-pre-line">
-            {c.bio?.trim() || 'No written biography shared yet.'}
-          </p>
-        </div>
-
-        {/* Prompts */}
-        {c.promptAnswers && c.promptAnswers.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h3 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8797B0]">
-              Conversation prompts
-            </h3>
-            {c.promptAnswers.map((pa, idx) => (
-              <div
-                key={pa.id || `${c.profileId}-prompt-${idx}`}
-                className="p-4 rounded-[8px] bg-[#14213A] border border-[#2B4266] flex flex-col gap-1"
-              >
-                <p className="text-xs font-medium text-[#6BB5FF]">{pa.promptText}</p>
-                <p className="text-[15px] text-[#F1F5FB] leading-relaxed">&ldquo;{pa.answerText}&rdquo;</p>
+        {/* Right Column: Clean Vertical Stack (full readable width) */}
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-5">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h2
+                  data-testid={inModal ? 'modal-match-heading' : 'workbench-match-heading'}
+                  className="text-2xl font-semibold text-[#F0F1EE] tracking-tight"
+                >
+                  {formatCandidateHeading(c.displayName, c.age)}
+                </h2>
+                <Badge theme="pixel-signal" variant="verified" size="sm">
+                  Verified
+                </Badge>
               </div>
-            ))}
-          </div>
-        )}
+              <span className="text-xs text-[#6F7A87] tabular-nums shrink-0">
+                Matched {formatMatchDate(match.matchedAtIso)}
+              </span>
+            </div>
 
-        {/* Interests */}
-        {c.interests && c.interests.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <h3 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8797B0]">
-                Interests
-              </h3>
-              {c.sharedInterests && c.sharedInterests.length > 0 && (
-                <span className="text-xs text-[#6BB5FF] font-medium">
-                  {c.sharedInterests.length} shared with you
+            {metaLine && (
+              <p className="text-[13px] text-[#A6B0BC] leading-relaxed">
+                {metaLine}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-[#6F7A87]">
+              {c.ageVisible === false && <span>Age set to private</span>}
+              {intentionLabel && (
+                <span>
+                  Looking for: <strong className="text-[#F0F1EE] font-medium">{intentionLabel}</strong>
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {c.interests.map((tag) => {
-                const isShared = c.sharedInterests?.includes(tag);
-                return (
-                  <span
-                    key={tag}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs border ${
-                      isShared
-                        ? 'bg-[#0A1430] border-[#6489C4] text-[#F1F5FB] font-medium'
-                        : 'bg-[#14213A] border-[#2B4266] text-[#B6C3D6]'
-                    }`}
-                  >
-                    {isShared && (
-                      <span className="w-1.5 h-1.5 bg-[#6BB5FF] shrink-0" aria-hidden="true" />
-                    )}
-                    {tag}
-                  </span>
-                );
-              })}
-            </div>
           </div>
-        )}
+
+          <div className="border-t border-white/[0.07] pt-4">
+            <h3 className="text-xs font-medium text-[#6F7A87] mb-1.5">About</h3>
+            <p className="text-[14.5px] text-[#F0F1EE]/90 leading-relaxed whitespace-pre-line break-words">
+              {c.bio?.trim() || 'No written biography shared yet.'}
+            </p>
+          </div>
+
+          {c.promptAnswers && c.promptAnswers.length > 0 && (
+            <div className="flex flex-col gap-2.5 border-t border-white/[0.07] pt-4">
+              <h3 className="text-xs font-medium text-[#6F7A87]">Conversation prompts</h3>
+              {c.promptAnswers.map((pa, idx) => (
+                <div
+                  key={pa.id || `${c.profileId}-prompt-${idx}`}
+                  className="p-4 rounded-[12px] bg-[#181C24] flex flex-col gap-1"
+                >
+                  <p className="text-xs font-medium text-[#A6B0BC]">{pa.promptText}</p>
+                  <p className="text-[14.5px] text-[#F0F1EE] leading-relaxed">&ldquo;{pa.answerText}&rdquo;</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {c.interests && c.interests.length > 0 && (
+            <div className="border-t border-white/[0.07] pt-4">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <h3 className="text-xs font-medium text-[#6F7A87]">Interests</h3>
+                {c.sharedInterests && c.sharedInterests.length > 0 && (
+                  <span className="text-xs text-[#A6B0BC] font-medium">
+                    {c.sharedInterests.length} shared
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {c.interests.map((tag) => {
+                  const isShared = c.sharedInterests?.includes(tag);
+                  return (
+                    <span
+                      key={tag}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[8px] text-xs ${
+                        isShared
+                          ? 'bg-[#2F7CF6]/15 border border-[#2F7CF6]/45 text-[#F0F1EE] font-medium'
+                          : 'bg-[#181C24] border border-white/[0.07] text-[#A6B0BC]'
+                      }`}
+                    >
+                      {tag}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );

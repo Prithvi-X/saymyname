@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Badge, Button } from '../ui';
-import { CheckIcon, LockIcon } from '../icons';
+import { CheckIcon } from '../icons';
 import { PROGRAMME_LABELS } from './types';
 
 export interface AccountSecuritySectionProps {
@@ -53,83 +53,67 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
   return (
     <div
       data-testid="account-security-section"
-      className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] divide-y divide-[#2B4266] overflow-hidden"
+      className="rounded-[16px] border border-white/[0.07] bg-[#12151B] divide-y divide-white/[0.07] overflow-hidden"
     >
-      {/* Verified Student Enrolment */}
-      <div className="p-5 sm:p-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-[#F1F5FB]">
-            Verified Student Enrolment
-          </h2>
-          <Badge theme="pixel-signal" variant="accent" size="sm">
-            Confidential
-          </Badge>
-        </div>
+      {/* Verified Student Enrolment — clean hairline-divided rows (zero nested boxes) */}
+      <div className="p-5 sm:p-6 flex flex-col">
+        <h2 className="text-[16px] font-semibold text-[#F0F1EE] mb-3">
+          Verification
+        </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="p-4 rounded-[8px] bg-[#070B16] border border-[#2B4266]">
-            <span className="text-xs font-mono uppercase tracking-[0.08em] text-[#8797B0]">
-              Age Gate Status
-            </span>
-            <div className="text-sm font-semibold text-[#F1F5FB] mt-1.5 flex items-center gap-1.5">
-              <CheckIcon size={15} color="#77C5A1" aria-hidden="true" />
-              <span>18+ Adult Verified</span>
-            </div>
-            <p className="text-xs text-[#8797B0] mt-1">
-              {dobSource === 'GOOGLE_PROFILE_BIRTHDAY'
-                ? 'Source: Google Profile Birthday (exact DOB stays private)'
-                : dobSource === 'USER_DECLARED_DOB'
-                  ? 'Source: User-Declared DOB (exact DOB stays private)'
-                  : 'Exact birth date stays private'}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-[8px] bg-[#070B16] border border-[#2B4266]">
-            <span className="text-xs font-mono uppercase tracking-[0.08em] text-[#8797B0]">
-              Academic Enrolment Status
-            </span>
-            <div className="text-sm font-semibold text-[#F1F5FB] mt-1.5 flex items-center gap-1.5">
-              <CheckIcon size={15} color="#77C5A1" aria-hidden="true" />
-              <span>
-                {credentialSource === 'IITM_ISSUED_STUDENT_EMAIL'
-                  ? 'IITM-Issued BS Google Account'
-                  : 'IITM Non-Campus BS Enrolled'}
-              </span>
-            </div>
-            <p className="text-xs text-[#8797B0] mt-1">
-              {PROGRAMME_LABELS[programmeFamily] || programmeFamily}
-              {admissionYear && entryTerm
-                ? ` · Entry cohort: ${entryTerm} ${admissionYear}`
-                : ''}
-            </p>
-          </div>
-        </div>
-
-        {accountEmail && (
-          <div className="p-4 rounded-[8px] bg-[#070B16] border border-[#2B4266] flex flex-wrap items-center justify-between gap-2">
+        <div className="divide-y divide-white/[0.07]">
+          <div className="py-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-mono uppercase tracking-[0.08em] text-[#8797B0] block">
-                Registered Institutional Email (Private)
-              </span>
-              <span
-                data-testid="confidential-account-email"
-                className="text-sm font-medium text-[#F1F5FB] mt-0.5 block break-all"
-              >
-                {accountEmail}
-              </span>
+              <p className="text-[13.5px] font-medium text-[#F0F1EE]">Age verification</p>
+              <p className="text-[12px] text-[#6F7A87] mt-0.5">
+                {dobSource === 'GOOGLE_PROFILE_BIRTHDAY'
+                  ? 'Verified via Google · Exact date of birth stays private'
+                  : 'Exact date of birth stays private'}
+              </p>
             </div>
-            <Badge theme="pixel-signal" variant="verified" size="sm">
-              Verified
-            </Badge>
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#6DBE98]">
+              <CheckIcon size={14} color="#6DBE98" aria-hidden="true" />
+              18+ Verified
+            </span>
           </div>
-        )}
 
-        <div className="p-4 rounded-[8px] bg-[#14213A] border border-[#2B4266] text-[13px] text-[#B6C3D6] flex items-start gap-2.5 leading-relaxed">
-          <LockIcon size={15} color="#6BB5FF" className="shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            <strong className="text-[#F1F5FB]">Institutional privacy rule:</strong> Student roll numbers, verification evidence, email addresses, and exact date of birth are never exposed on public APIs or rendered on peer profile cards.
-          </span>
+          <div className="py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[13.5px] font-medium text-[#F0F1EE]">IITM BS enrolment</p>
+              <p className="text-[12px] text-[#6F7A87] mt-0.5">
+                {PROGRAMME_LABELS[programmeFamily] || programmeFamily}
+                {admissionYear && entryTerm
+                  ? ` · ${entryTerm} ${admissionYear}`
+                  : ''}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#6DBE98]">
+              <CheckIcon size={14} color="#6DBE98" aria-hidden="true" />
+              {credentialSource === 'IITM_ISSUED_STUDENT_EMAIL' ? 'Verified' : 'Enrolled'}
+            </span>
+          </div>
+
+          {accountEmail && (
+            <div className="py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-medium text-[#F0F1EE]">Institutional email</p>
+                <p
+                  data-testid="confidential-account-email"
+                  className="text-[12.5px] text-[#A6B0BC] mt-0.5 break-all"
+                >
+                  {accountEmail}
+                </p>
+              </div>
+              <Badge theme="pixel-signal" variant="verified" size="sm">
+                Verified
+              </Badge>
+            </div>
+          )}
         </div>
+
+        <p className="text-[12px] text-[#6F7A87] pt-3 border-t border-white/[0.07]">
+          Your email, roll number, and date of birth never appear on your public profile.
+        </p>
       </div>
 
       {/* Session & Device Security */}
