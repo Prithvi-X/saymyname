@@ -4,6 +4,7 @@ import { Slot, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { ToastProvider } from '@/components/ui';
 import { colors } from '@/theme/tokens';
 
 function AuthGate({ children }: { children: React.ReactNode }) {
@@ -63,14 +64,16 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style="light" />
-        <View style={styles.root}>
-          <AuthGate>
-            <Slot />
-          </AuthGate>
-        </View>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <StatusBar style="light" />
+          <View style={styles.root}>
+            <AuthGate>
+              <Slot />
+            </AuthGate>
+          </View>
+        </AuthProvider>
+      </ToastProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,8 +9,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ShieldCheck } from 'lucide-react-native';
+import { ShieldCheck, Star, Trash2 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
+import { formatProgramme } from '@/lib/formatters';
 import {
   deleteMyAccount,
   fetchMyPreferences,
@@ -27,11 +27,14 @@ import {
   setPrimaryProfilePhoto,
 } from '@/lib/photo-upload';
 import {
+  ActionSheet,
+  AgeRangeSlider,
   FormField,
   PortraitFrame,
   PrimaryButton,
   SegmentedControl,
   SurfaceCard,
+  useToast,
   type PortraitPhoto,
 } from '@/components/ui';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
@@ -42,17 +45,19 @@ const INTENTION_OPTIONS: { value: DatingIntention; label: string }[] = [
   { value: 'LONG_TERM', label: 'Long-term' },
   { value: 'OPEN_TO_LONG_TERM', label: 'Open to long' },
   { value: 'SHORT_TERM', label: 'Short-term' },
-  { value: 'FIGURING_IT_OUT', label: 'Figuring out' },
+  { value: 'FIGURING_IT_OUT', label: 'Figuring it out' },
   { value: 'FRIENDS_FIRST', label: 'Friends first' },
 ];
 
 export default function ProfileTab() {
   const { account, signOut, isBusy } = useAuth();
+  const { showToast } = useToast();
+
   const [tab, setTab] = useState<ProfileTabKey>('profile');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
-  // Profile fields
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [city, setCity] = useState('');
@@ -61,13 +66,26 @@ export default function ProfileTab() {
   const [intention, setIntention] = useState<DatingIntention>('FIGURING_IT_OUT');
   const [photos, setPhotos] = useState<PortraitPhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [activePhoto, setActivePhoto] = useState<{ photo: PortraitPhoto; index: number } | null>(
+    null,
+  );
 
-  // Preference fields
+  // Auto-saved preferences
   const [isPaused, setIsPaused] = useState(false);
   const [interestedIn, setInterestedIn] = useState<GenderIdentity[]>([]);
   const [minAge, setMinAge] = useState(18);
   const [maxAge, setMaxAge] = useState(35);
   const [strictIntention, setStrictIntention] = useState(false);
+
+  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
+  const latestPrefsRef = useRef({
+    isPaused: false,
+    interestedIn: [] as GenderIdentity[],
+    minAge: 18,
+    maxAge: 35,
+    strictIntention: false,
+  });
+  latestPrefsRef.current = { isPaused, interestedIn, minAge, maxAge, strictIntention };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -80,22 +98,45 @@ export default function ProfileTab() {
       setPronouns(profile.pronouns);
       if (profile.intention) setIntention(profile.intention);
       setPhotos(profile.photos);
-      setIsPaused(profile.isPaused);
-
+      setIsPaused(!prefs.showInDiscovery || profile.isPaused);
       setInterestedIn(prefs.interestedIn);
       setMinAge(prefs.minAge);
       setMaxAge(prefs.maxAge);
       setStrictIntention(prefs.strictIntentionFilter);
+      setDirty(false);
     } catch {
-      // Keep current values on transient error
+      showToast({ message: 'Could not load profile', tone: 'error' });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const persistPrefs = useCallback(
+    async (patch: Partial<typeof latestPrefsRef.current>) => {
+      const merged = { ...latestPrefsRef.current, ...patch };
+      if (merged.interestedIn.length === 0) {
+        showToast({ message: 'Keep at least one group selected', tone: 'error' });
+        return;
+      }
+      try {
+        await updateMyPreferences({
+          interestedIn: merged.interestedIn,
+          minAge: merged.minAge,
+          maxAge: merged.maxAge,
+          showInDiscovery: !merged.isPaused,
+          strictIntentionFilter: merged.strictIntention,
+        });
+        showToast({ message: 'Saved', tone: 'success', durationMs: 1300 });
+      } catch {
+        showToast({ message: 'Could not save', tone: 'error' });
+      }
+    },
+    [showToast],
+  );
 
   const handleAddPhoto = async () => {
     if (uploadingPhoto || photos.length >= 6) return;
@@ -107,42 +148,16 @@ export default function ProfileTab() {
       });
       if (uploaded) {
         setPhotos((prev) => [...prev, { id: uploaded.id, url: uploaded.photoUrl }]);
-        Alert.alert('Uploaded', 'Your 4:5 portrait photo has been added.');
+        showToast({ message: 'Photo added', tone: 'success' });
       }
     } catch (err) {
-      Alert.alert('Upload failed', err instanceof Error ? err.message : 'Please try again.');
+      showToast({
+        message: err instanceof Error ? err.message : 'Upload failed',
+        tone: 'error',
+      });
     } finally {
       setUploadingPhoto(false);
     }
-  };
-
-  const handlePhotoTap = (photo: PortraitPhoto, index: number) => {
-    Alert.alert(index === 0 ? 'Primary Photo' : 'Photo Options', undefined, [
-      ...(index !== 0
-        ? [
-            {
-              text: 'Set as Primary',
-              onPress: () => {
-                void setPrimaryProfilePhoto(photo.id).then(
-                  () => void loadData(),
-                  () => Alert.alert('Error', 'Could not update primary photo.'),
-                );
-              },
-            },
-          ]
-        : []),
-      {
-        text: 'Remove Photo',
-        style: 'destructive' as const,
-        onPress: () => {
-          void deleteProfilePhoto(photo.id).then(
-            () => setPhotos((prev) => prev.filter((p) => p.id !== photo.id)),
-            () => Alert.alert('Error', 'Could not remove photo.'),
-          );
-        },
-      },
-      { text: 'Cancel', style: 'cancel' as const },
-    ]);
   };
 
   const handleSaveProfile = async () => {
@@ -156,77 +171,35 @@ export default function ProfileTab() {
         pronouns: pronouns.trim(),
         intention,
       });
-      Alert.alert('Saved', 'Your profile changes are live.');
+      setDirty(false);
+      showToast({ message: 'Profile saved', tone: 'success' });
     } catch (err) {
-      Alert.alert('Save failed', err instanceof Error ? err.message : 'Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSavePreferences = async () => {
-    if (interestedIn.length === 0) {
-      Alert.alert('Choose at least one', 'Select who you want to see in Discover.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await Promise.all([
-        updateMyPreferences({
-          interestedIn,
-          minAge,
-          maxAge,
-          showInDiscovery: !isPaused,
-          strictIntentionFilter: strictIntention,
-        }),
-      ]);
-      Alert.alert('Saved', 'Your matching preferences have been updated.');
-    } catch (err) {
-      Alert.alert('Save failed', err instanceof Error ? err.message : 'Please try again.');
+      showToast({
+        message: err instanceof Error ? err.message : 'Save failed',
+        tone: 'error',
+      });
     } finally {
       setSaving(false);
     }
   };
 
   const toggleInterested = (g: GenderIdentity) => {
-    setInterestedIn((prev) =>
-      prev.includes(g) ? prev.filter((item) => item !== g) : [...prev, g],
-    );
-  };
-
-  const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete Account',
-      'This permanently removes your profile, matches, and sessions. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Account',
-          style: 'destructive',
-          onPress: () => {
-            void deleteMyAccount('DELETE MY ACCOUNT').then(
-              () => void signOut(),
-              (err: unknown) => {
-                Alert.alert(
-                  'Could not delete account',
-                  err instanceof Error ? err.message : 'Please try again or contact support@saymyname.in.',
-                );
-              },
-            );
-          },
-        },
-      ],
-    );
+    const next = interestedIn.includes(g)
+      ? interestedIn.filter((item) => item !== g)
+      : [...interestedIn, g];
+    if (next.length === 0) {
+      showToast({ message: 'Keep at least one selected', tone: 'error' });
+      return;
+    }
+    setInterestedIn(next);
+    void persistPrefs({ interestedIn: next });
   };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.topBar}>
         <Text style={styles.heading}>{displayName || account?.displayName || 'Profile'}</Text>
-        <View style={styles.verifiedRow}>
-          <ShieldCheck size={14} color={colors.success} />
-          <Text style={styles.verifiedText}>Verified</Text>
-        </View>
+        <ShieldCheck size={17} color={colors.success} />
       </View>
 
       <View style={styles.tabWrap}>
@@ -243,14 +216,19 @@ export default function ProfileTab() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} />
+          <ActivityIndicator size="large" color={colors.textSecondary} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {tab === 'profile' && (
             <View style={styles.stack}>
               <SurfaceCard padding="md" style={styles.stack}>
-                <Text style={styles.sectionTitle}>Photos (4:5)</Text>
+                <View style={styles.photoHeader}>
+                  <Text style={styles.sectionTitle}>Photos</Text>
+                  <Text style={styles.photoHint}>
+                    {uploadingPhoto ? 'Uploading…' : 'Tap a slot'}
+                  </Text>
+                </View>
                 <View style={styles.photoGrid}>
                   {[0, 1, 2, 3, 4, 5].map((slot) => {
                     const photo = photos[slot];
@@ -260,7 +238,9 @@ export default function ProfileTab() {
                         style={styles.photoSlot}
                         disabled={uploadingPhoto}
                         onPress={() =>
-                          photo ? handlePhotoTap(photo, slot) : void handleAddPhoto()
+                          photo
+                            ? setActivePhoto({ photo, index: slot })
+                            : void handleAddPhoto()
                         }
                       >
                         <PortraitFrame
@@ -272,29 +252,54 @@ export default function ProfileTab() {
                     );
                   })}
                 </View>
-                <PrimaryButton
-                  label={uploadingPhoto ? 'Uploading…' : photos.length >= 6 ? 'All 6 Slots Used' : 'Add Portrait Photo (4:5)'}
-                  variant="secondary"
-                  disabled={photos.length >= 6}
-                  loading={uploadingPhoto}
-                  onPress={() => void handleAddPhoto()}
-                />
               </SurfaceCard>
 
               <SurfaceCard padding="lg" style={styles.stack}>
-                <FormField label="Display Name" value={displayName} onChangeText={setDisplayName} />
+                <FormField
+                  label="Display Name"
+                  value={displayName}
+                  onChangeText={(t) => {
+                    setDisplayName(t);
+                    setDirty(true);
+                  }}
+                />
                 <FormField
                   label="Bio"
                   value={bio}
-                  onChangeText={setBio}
+                  onChangeText={(t) => {
+                    setBio(t);
+                    setDirty(true);
+                  }}
                   multiline
                   maxLength={400}
                   counter={`${bio.length}/400`}
-                  placeholder="Share a little about what you're studying or enjoying..."
+                  placeholder="A line about you…"
                 />
-                <FormField label="Pronouns (optional)" value={pronouns} onChangeText={setPronouns} placeholder="she/her, he/him, they/them" />
-                <FormField label="City" value={city} onChangeText={setCity} />
-                <FormField label="State" value={stateName} onChangeText={setStateName} />
+                <FormField
+                  label="Pronouns"
+                  value={pronouns}
+                  onChangeText={(t) => {
+                    setPronouns(t);
+                    setDirty(true);
+                  }}
+                  placeholder="she/her · he/him · they/them"
+                />
+                <FormField
+                  label="City"
+                  value={city}
+                  onChangeText={(t) => {
+                    setCity(t);
+                    setDirty(true);
+                  }}
+                />
+                <FormField
+                  label="State"
+                  value={stateName}
+                  onChangeText={(t) => {
+                    setStateName(t);
+                    setDirty(true);
+                  }}
+                />
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>Looking for</Text>
                   <View style={styles.chipRow}>
@@ -303,7 +308,10 @@ export default function ProfileTab() {
                       return (
                         <Pressable
                           key={opt.value}
-                          onPress={() => setIntention(opt.value)}
+                          onPress={() => {
+                            setIntention(opt.value);
+                            setDirty(true);
+                          }}
                           style={[styles.chip, active && styles.chipActive]}
                         >
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>
@@ -314,7 +322,14 @@ export default function ProfileTab() {
                     })}
                   </View>
                 </View>
-                <PrimaryButton label="Save Changes" onPress={() => void handleSaveProfile()} loading={saving} />
+
+                {dirty ? (
+                  <PrimaryButton
+                    label="Save Changes"
+                    onPress={() => void handleSaveProfile()}
+                    loading={saving}
+                  />
+                ) : null}
               </SurfaceCard>
             </View>
           )}
@@ -324,11 +339,14 @@ export default function ProfileTab() {
               <View style={styles.switchRow}>
                 <View style={styles.switchCopy}>
                   <Text style={styles.rowTitle}>Pause Discovery</Text>
-                  <Text style={styles.rowSub}>Hide your profile temporarily without losing matches.</Text>
+                  <Text style={styles.rowSub}>Hide temporarily without losing matches.</Text>
                 </View>
                 <Switch
                   value={isPaused}
-                  onValueChange={setIsPaused}
+                  onValueChange={(next) => {
+                    setIsPaused(next);
+                    void persistPrefs({ isPaused: next });
+                  }}
                   trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
                   thumbColor={colors.white}
                 />
@@ -357,32 +375,42 @@ export default function ProfileTab() {
                 </View>
               </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Age range: {minAge} – {maxAge}</Text>
-                <View style={styles.stepperRow}>
-                  <PrimaryButton label="Min −" variant="secondary" onPress={() => setMinAge((a) => Math.max(18, a - 1))} style={styles.flex} />
-                  <PrimaryButton label="Min +" variant="secondary" onPress={() => setMinAge((a) => Math.min(maxAge, a + 1))} style={styles.flex} />
-                  <PrimaryButton label="Max −" variant="secondary" onPress={() => setMaxAge((a) => Math.max(minAge, a - 1))} style={styles.flex} />
-                  <PrimaryButton label="Max +" variant="secondary" onPress={() => setMaxAge((a) => Math.min(60, a + 1))} style={styles.flex} />
-                </View>
-              </View>
+              <View style={styles.divider} />
+
+              <AgeRangeSlider
+                min={18}
+                max={60}
+                minValue={minAge}
+                maxValue={maxAge}
+                onChange={(lo, hi) => {
+                  setMinAge(lo);
+                  setMaxAge(hi);
+                }}
+                onChangeEnd={(lo, hi) => {
+                  void persistPrefs({ minAge: lo, maxAge: hi });
+                }}
+              />
+
+              <View style={styles.divider} />
 
               <View style={styles.switchRow}>
                 <View style={styles.switchCopy}>
-                  <Text style={styles.rowTitle}>Strict Intention Filter</Text>
-                  <Text style={styles.rowSub}>Only show members matching your selected intentions.</Text>
+                  <Text style={styles.rowTitle}>Strict Intention</Text>
+                  <Text style={styles.rowSub}>Only show matching dating intentions.</Text>
                 </View>
                 <Switch
                   value={strictIntention}
-                  onValueChange={setStrictIntention}
+                  onValueChange={(next) => {
+                    setStrictIntention(next);
+                    void persistPrefs({ strictIntention: next });
+                  }}
                   trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
                   thumbColor={colors.white}
                 />
               </View>
 
-              <PrimaryButton label="Save Preferences" onPress={() => void handleSavePreferences()} loading={saving} />
               <Text style={styles.footnote}>
-                Your preferences stay private and never appear on your profile.
+                Changes save automatically and never appear on your profile.
               </Text>
             </SurfaceCard>
           )}
@@ -391,23 +419,25 @@ export default function ProfileTab() {
             <View style={styles.stack}>
               <SurfaceCard padding="lg" style={styles.accountCard}>
                 <View style={styles.accountRow}>
-                  <Text style={styles.rowTitle}>Age verification</Text>
+                  <Text style={styles.rowTitle}>Age</Text>
                   <Text style={styles.rowValue}>18+ Verified</Text>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.accountRow}>
-                  <Text style={styles.rowTitle}>IITM BS enrolment</Text>
-                  <Text style={styles.rowValue}>{account?.programmeFamily || 'Verified'}</Text>
+                  <Text style={styles.rowTitle}>Programme</Text>
+                  <Text style={styles.rowValue}>
+                    {formatProgramme(account?.programmeFamily) || 'Verified'}
+                  </Text>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.accountRow}>
-                  <Text style={styles.rowTitle}>Institutional email</Text>
+                  <Text style={styles.rowTitle}>Email</Text>
                   <Text style={styles.rowValue} numberOfLines={1}>
                     {account?.email || '—'}
                   </Text>
                 </View>
                 <Text style={styles.footnote}>
-                  Your email, roll number, and date of birth never appear on your public profile.
+                  Your email, roll number, and birth date stay strictly private.
                 </Text>
               </SurfaceCard>
 
@@ -420,7 +450,7 @@ export default function ProfileTab() {
                 />
                 <PrimaryButton
                   label="Delete Account"
-                  onPress={handleDeleteAccount}
+                  onPress={() => setDeleteSheetOpen(true)}
                   variant="danger"
                 />
               </SurfaceCard>
@@ -428,6 +458,72 @@ export default function ProfileTab() {
           )}
         </ScrollView>
       )}
+
+      <ActionSheet
+        visible={Boolean(activePhoto)}
+        onClose={() => setActivePhoto(null)}
+        title={activePhoto?.index === 0 ? 'Primary Photo' : 'Photo'}
+        actions={[
+          ...(activePhoto && activePhoto.index !== 0
+            ? [
+                {
+                  label: 'Set as Primary',
+                  icon: <Star size={18} color={colors.textSecondary} />,
+                  onPress: () => {
+                    if (!activePhoto) return;
+                    void setPrimaryProfilePhoto(activePhoto.photo.id).then(
+                      () => {
+                        showToast({ message: 'Primary photo updated', tone: 'success' });
+                        void loadData();
+                      },
+                      () => showToast({ message: 'Could not update photo', tone: 'error' }),
+                    );
+                  },
+                },
+              ]
+            : []),
+          {
+            label: 'Remove Photo',
+            destructive: true,
+            icon: <Trash2 size={18} color={colors.danger} />,
+            onPress: () => {
+              if (!activePhoto) return;
+              const removeId = activePhoto.photo.id;
+              void deleteProfilePhoto(removeId).then(
+                () => {
+                  setPhotos((prev) => prev.filter((p) => p.id !== removeId));
+                  showToast({ message: 'Photo removed', tone: 'default' });
+                },
+                () => showToast({ message: 'Could not remove photo', tone: 'error' }),
+              );
+            },
+          },
+        ]}
+      />
+
+      <ActionSheet
+        visible={deleteSheetOpen}
+        onClose={() => setDeleteSheetOpen(false)}
+        title="Delete account?"
+        subtitle="This permanently removes your profile, matches, and active sessions."
+        actions={[
+          {
+            label: 'Delete permanently',
+            destructive: true,
+            icon: <Trash2 size={18} color={colors.danger} />,
+            onPress: () => {
+              void deleteMyAccount('DELETE MY ACCOUNT').then(
+                () => void signOut(),
+                (err: unknown) =>
+                  showToast({
+                    message: err instanceof Error ? err.message : 'Could not delete account',
+                    tone: 'error',
+                  }),
+              );
+            },
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -437,18 +533,18 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
   },
-  heading: { fontSize: typography.sizeXl, fontWeight: '700', color: colors.textPrimary },
-  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontSize: typography.sizeXs, color: colors.success, fontWeight: '600' },
+  heading: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.4 },
   tabWrap: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
   center: { flex: 1, justifyContent: 'center' },
   scroll: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
   stack: { gap: spacing.lg },
+  photoHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { fontSize: typography.sizeSm, fontWeight: '600', color: colors.textSecondary },
+  photoHint: { fontSize: typography.sizeXs, color: colors.textMuted },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   photoSlot: { width: '31.5%' },
   fieldGroup: { gap: spacing.sm },
@@ -469,10 +565,8 @@ const styles = StyleSheet.create({
   switchCopy: { flex: 1, gap: 2 },
   rowTitle: { fontSize: typography.sizeBase, fontWeight: '500', color: colors.textPrimary },
   rowSub: { fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17 },
-  rowValue: { fontSize: typography.sizeSm, color: colors.textSecondary, maxWidth: '58%' },
+  rowValue: { fontSize: typography.sizeSm, color: colors.textSecondary, maxWidth: '62%' },
   divider: { height: 1, backgroundColor: colors.borderSubtle },
-  stepperRow: { flexDirection: 'row', gap: spacing.xs },
-  flex: { flex: 1, paddingHorizontal: spacing.xs },
   accountCard: { gap: spacing.md },
   accountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   footnote: { fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17, marginTop: spacing.xs },

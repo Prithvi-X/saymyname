@@ -11,28 +11,63 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, Send } from 'lucide-react-native';
+import { ArrowLeft, Flag, MoreHorizontal, Send, ShieldAlert, UserX } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
 import {
+  blockProfile,
   fetchConversationMessages,
+  fetchConversations,
+  reportProfile,
   sendChatMessage,
+  unmatchPeer,
   type ChatMessage,
 } from '@/lib/dating-api';
 import { RealtimeClient } from '@/lib/realtime-client';
+import { ActionSheet, useToast } from '@/components/ui';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export default function ConversationScreen() {
-  const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
+  const params = useLocalSearchParams<{
+    conversationId: string;
+    peerName?: string;
+    peerPhoto?: string;
+    matchId?: string;
+    profileId?: string;
+  }>();
+  const { conversationId } = params;
   const router = useRouter();
   const { account } = useAuth();
+  const { showToast } = useToast();
+
+  const [peerName, setPeerName] = useState(params.peerName || '');
+  const [peerPhoto, setPeerPhoto] = useState(params.peerPhoto || '');
+  const [matchId, setMatchId] = useState(params.matchId || '');
+  const [profileId, setProfileId] = useState(params.profileId || '');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const wsRef = useRef<RealtimeClient | null>(null);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+
+  useEffect(() => {
+    if (peerName && peerPhoto) return;
+    void fetchConversations()
+      .then((list) => {
+        const hit = list.find((c) => c.conversationId === conversationId);
+        if (hit) {
+          if (!peerName) setPeerName(hit.peerDisplayName);
+          if (!peerPhoto && hit.peerPrimaryPhotoUrl) setPeerPhoto(hit.peerPrimaryPhotoUrl);
+          if (!matchId && hit.matchId) setMatchId(hit.matchId);
+        }
+      })
+      .catch(() => undefined);
+  }, [conversationId, matchId, peerName, peerPhoto]);
 
   const loadMessages = useCallback(async () => {
     if (!conversationId) return;
@@ -82,27 +117,31 @@ export default function ConversationScreen() {
       client.stop();
       wsRef.current = null;
     };
-  }, [conversationId]);
+  }, [account?.id, conversationId]);
 
-  const handleSend = async () => {
-    const text = draft.trim();
-    if (!text || !conversationId || sending) return;
-    const tempId = `temp-${Date.now()}`;
-    const optimistic: ChatMessage = {
-      id: tempId,
-      conversationId,
-      senderAccountId: account?.id || '',
-      isOwn: true,
-      bodyText: text,
-      createdAt: new Date().toISOString(),
-      pending: true,
-    };
+  const sendText = async (text: string, existingTempId?: string) => {
+    if (!text || !conversationId) return;
+    const tempId = existingTempId || `temp-${Date.now()}`;
+    if (!existingTempId) {
+      const optimistic: ChatMessage = {
+        id: tempId,
+        conversationId,
+        senderAccountId: account?.id || '',
+        isOwn: true,
+        bodyText: text,
+        createdAt: new Date().toISOString(),
+        pending: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      setDraft('');
+    } else {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, pending: true, failed: false } : m)),
+      );
+    }
 
-    setDraft('');
-    setMessages((prev) => [...prev, optimistic]);
     setSending(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
     try {
       const saved = await sendChatMessage(conversationId, text);
       setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
@@ -120,42 +159,79 @@ export default function ConversationScreen() {
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back to chats"
+          style={styles.iconBtn}
+          accessibilityLabel="Back"
         >
-          <ArrowLeft size={20} color={colors.textPrimary} />
+          <ArrowLeft size={22} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle}>Chat</Text>
-      </View>
 
-      <View style={styles.privacyBar}>
-        <Text style={styles.privacyText}>
-          Private chat · No call recording or read receipts
-        </Text>
+        <View style={styles.peerRow}>
+          <View style={styles.peerAvatar}>
+            {peerPhoto ? (
+              <Image
+                source={{ uri: peerPhoto }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                contentPosition="top"
+              />
+            ) : (
+              <Text style={styles.peerInitials}>
+                {(peerName || 'M').slice(0, 2).toUpperCase()}
+              </Text>
+            )}
+          </View>
+          <Text style={styles.peerName} numberOfLines={1}>
+            {peerName || 'Match'}
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={() => setMenuOpen(true)}
+          style={styles.iconBtn}
+          accessibilityLabel="Chat options"
+        >
+          <MoreHorizontal size={22} color={colors.textSecondary} />
+        </Pressable>
       </View>
 
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.accentPrimary} />
+            <ActivityIndicator size="large" color={colors.textSecondary} />
           </View>
         ) : (
           <FlatList
+            ref={listRef}
             data={messages}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.messageList}
+            contentContainerStyle={
+              messages.length === 0 ? styles.emptyStream : styles.messageList
+            }
+            onContentSizeChange={() => {
+              if (messages.length > 0) {
+                listRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            ListEmptyComponent={
+              <View style={styles.quietIntro}>
+                <Text style={styles.quietTitle}>Private chat</Text>
+                <Text style={styles.quietSub}>No read receipts or call recording.</Text>
+              </View>
+            }
             renderItem={({ item }) => {
               const isMine =
                 typeof item.isOwn === 'boolean'
                   ? item.isOwn
                   : item.senderAccountId === account?.id;
               return (
-                <View style={[styles.bubbleWrap, isMine ? styles.bubbleRight : styles.bubbleLeft]}>
+                <Pressable
+                  disabled={!item.failed}
+                  onPress={() => void sendText(item.bodyText, item.id)}
+                  style={[styles.bubbleWrap, isMine ? styles.bubbleRight : styles.bubbleLeft]}
+                >
                   <View
                     style={[
                       styles.bubble,
@@ -166,11 +242,11 @@ export default function ConversationScreen() {
                     <Text style={styles.bubbleText}>{item.bodyText}</Text>
                   </View>
                   {item.failed ? (
-                    <Text style={styles.statusText}>Failed to send</Text>
+                    <Text style={styles.retryText}>Tap to retry</Text>
                   ) : item.pending ? (
                     <Text style={styles.statusText}>Sending…</Text>
                   ) : null}
-                </View>
+                </Pressable>
               );
             }}
           />
@@ -180,23 +256,79 @@ export default function ConversationScreen() {
           <TextInput
             value={draft}
             onChangeText={setDraft}
-            placeholder="Write a message..."
+            placeholder="Message…"
             placeholderTextColor={colors.textMuted}
             style={styles.input}
             multiline
             maxLength={1000}
           />
           <Pressable
-            onPress={() => void handleSend()}
+            onPress={() => void sendText(draft.trim())}
             disabled={!draft.trim() || sending}
             style={[styles.sendBtn, (!draft.trim() || sending) && styles.sendBtnDisabled]}
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
+            accessibilityLabel="Send"
           >
-            <Send size={18} color={colors.white} />
+            <Send size={17} color={colors.white} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={peerName || 'Chat options'}
+        actions={[
+          ...(matchId
+            ? [
+                {
+                  label: 'Unmatch',
+                  icon: <UserX size={18} color={colors.textSecondary} />,
+                  onPress: () => {
+                    void unmatchPeer(matchId).then(
+                      () => {
+                        showToast({ message: 'Unmatched', tone: 'default' });
+                        router.replace('/(tabs)/chats');
+                      },
+                      () => showToast({ message: 'Could not unmatch', tone: 'error' }),
+                    );
+                  },
+                },
+              ]
+            : []),
+          ...(profileId
+            ? [
+                {
+                  label: 'Report',
+                  icon: <Flag size={18} color={colors.textSecondary} />,
+                  onPress: () => {
+                    void reportProfile(
+                      profileId,
+                      'inappropriate_content',
+                      'Reported from Chat',
+                    ).then(
+                      () => showToast({ message: 'Report sent', tone: 'success' }),
+                      () => showToast({ message: 'Could not report', tone: 'error' }),
+                    );
+                  },
+                },
+                {
+                  label: 'Block',
+                  destructive: true,
+                  icon: <ShieldAlert size={18} color={colors.danger} />,
+                  onPress: () => {
+                    void blockProfile(profileId).then(
+                      () => {
+                        showToast({ message: 'Blocked', tone: 'default' });
+                        router.replace('/(tabs)/chats');
+                      },
+                      () => showToast({ message: 'Could not block', tone: 'error' }),
+                    );
+                  },
+                },
+              ]
+            : []),
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -207,38 +339,51 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: typography.sizeLg, fontWeight: '600', color: colors.textPrimary },
-  privacyBar: {
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSubtle,
-    alignItems: 'center',
   },
-  privacyText: { fontSize: typography.sizeXs, color: colors.textMuted },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  peerRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    paddingHorizontal: spacing.xs,
+  },
+  peerAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceElevated,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  peerInitials: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
+  peerName: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textPrimary, flex: 1 },
   center: { flex: 1, justifyContent: 'center' },
-  messageList: { padding: spacing.lg, paddingTop: spacing.lg, gap: spacing.sm },
-  bubbleWrap: { maxWidth: '80%' },
+  emptyStream: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
+  quietIntro: { alignItems: 'center', gap: 4 },
+  quietTitle: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textSecondary },
+  quietSub: { fontSize: typography.sizeXs, color: colors.textMuted },
+  messageList: { padding: spacing.lg, gap: spacing.sm },
+  bubbleWrap: { maxWidth: '78%' },
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },
   bubble: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
     paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
   },
-  bubbleMine: { backgroundColor: colors.accentPrimary },
+  bubbleMine: { backgroundColor: '#21417A' },
   bubbleTheirs: { backgroundColor: colors.surfaceElevated },
-  bubbleFailed: { opacity: 0.6, borderWidth: 1, borderColor: colors.danger },
+  bubbleFailed: { opacity: 0.65, borderWidth: 1, borderColor: colors.danger },
   bubbleText: { fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 21 },
   statusText: { fontSize: 11, color: colors.textMuted, marginTop: 2, textAlign: 'right' },
+  retryText: { fontSize: 11, color: colors.danger, marginTop: 2, textAlign: 'right' },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -247,28 +392,26 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.canvas,
   },
   input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 42,
     maxHeight: 120,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceInput,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingHorizontal: spacing.md,
+    borderRadius: 21,
+    backgroundColor: colors.surfaceElevated,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
     color: colors.textPrimary,
     fontSize: typography.sizeBase,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
+    width: 42,
+    height: 42,
+    borderRadius: radius.full,
     backgroundColor: colors.accentPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendBtnDisabled: { opacity: 0.4 },
+  sendBtnDisabled: { opacity: 0.35 },
 });

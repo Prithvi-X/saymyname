@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, CheckSquare, Lock, Square } from 'lucide-react-native';
+import { ArrowLeft, CheckSquare, Lock, LogOut, Square } from 'lucide-react-native';
 import {
   addTogetherBucketItem,
   fetchTogetherSpace,
@@ -19,25 +18,26 @@ import {
   toggleTogetherBucketItem,
   type TogetherSpaceOverview,
 } from '@/lib/member-api';
-import { EmptyState, FormField, PrimaryButton, SurfaceCard } from '@/components/ui';
+import { ActionSheet, EmptyState, FormField, PrimaryButton, SurfaceCard, useToast } from '@/components/ui';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export default function TogetherSpaceScreen() {
   const { relationshipId } = useLocalSearchParams<{ relationshipId: string }>();
   const router = useRouter();
+  const { showToast } = useToast();
 
   const [space, setSpace] = useState<TogetherSpaceOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [promptDraft, setPromptDraft] = useState('');
   const [bucketDraft, setBucketDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
   const loadSpace = useCallback(async () => {
     if (!relationshipId) return;
     setLoading(true);
     try {
-      const data = await fetchTogetherSpace(relationshipId);
-      setSpace(data);
+      setSpace(await fetchTogetherSpace(relationshipId));
     } catch {
       setSpace(null);
     } finally {
@@ -55,9 +55,13 @@ export default function TogetherSpaceScreen() {
     try {
       await submitDailyPromptAnswer(relationshipId, promptDraft.trim());
       setPromptDraft('');
+      showToast({ message: 'Answer shared', tone: 'success' });
       await loadSpace();
     } catch (err) {
-      Alert.alert('Could not submit', err instanceof Error ? err.message : 'Try again.');
+      showToast({
+        message: err instanceof Error ? err.message : 'Could not submit',
+        tone: 'error',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -69,9 +73,13 @@ export default function TogetherSpaceScreen() {
     try {
       await addTogetherBucketItem(relationshipId, bucketDraft.trim());
       setBucketDraft('');
+      showToast({ message: 'Added', tone: 'success' });
       await loadSpace();
     } catch (err) {
-      Alert.alert('Could not add item', err instanceof Error ? err.message : 'Try again.');
+      showToast({
+        message: err instanceof Error ? err.message : 'Could not add',
+        tone: 'error',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -96,47 +104,24 @@ export default function TogetherSpaceScreen() {
     }
   };
 
-  const handleLeave = () => {
-    if (!relationshipId) return;
-    Alert.alert(
-      'Leave Relationship Mode',
-      'Either partner can exit independently at any time. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Leave Space',
-          style: 'destructive',
-          onPress: () => {
-            void leaveTogetherRelationship(relationshipId).then(
-              () => router.replace('/(tabs)/matches'),
-              (err: unknown) => {
-                Alert.alert('Error', err instanceof Error ? err.message : 'Could not leave right now.');
-              },
-            );
-          },
-        },
-      ],
-    );
-  };
-
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
           <ArrowLeft size={20} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle}>{space?.partnerDisplayName || 'Together Space'}</Text>
+        <Text style={styles.headerTitle}>{space?.partnerDisplayName || 'Together'}</Text>
       </View>
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.accentPrimary} />
+          <ActivityIndicator size="large" color={colors.textSecondary} />
         </View>
       ) : !space ? (
         <View style={styles.center}>
           <EmptyState
             title="Space unavailable"
-            description="This Relationship Mode space is not active or you do not have access."
+            description="This space is no longer active."
             actionLabel="Go Back"
             onAction={() => router.back()}
           />
@@ -157,11 +142,11 @@ export default function TogetherSpaceScreen() {
               <Text style={styles.promptText}>{space.dailyPrompt.promptText}</Text>
               {space.dailyPrompt.myAnswer ? (
                 <View style={styles.answerBox}>
-                  <Text style={styles.sub}>Your answer: {space.dailyPrompt.myAnswer}</Text>
+                  <Text style={styles.sub}>You: {space.dailyPrompt.myAnswer}</Text>
                   <Text style={styles.answerPartner}>
                     {space.dailyPrompt.partnerAnswer
                       ? `Partner: ${space.dailyPrompt.partnerAnswer}`
-                      : 'Partner answer unlocks once both of you reply.'}
+                      : 'Unlocks once both reply.'}
                   </Text>
                 </View>
               ) : (
@@ -170,11 +155,11 @@ export default function TogetherSpaceScreen() {
                     label="Your answer"
                     value={promptDraft}
                     onChangeText={setPromptDraft}
-                    placeholder="Write your reply..."
+                    placeholder="Write your reply…"
                     multiline
                   />
                   <PrimaryButton
-                    label="Submit Answer"
+                    label="Submit"
                     onPress={() => void handleSubmitPrompt()}
                     loading={submitting}
                   />
@@ -184,7 +169,7 @@ export default function TogetherSpaceScreen() {
           ) : null}
 
           <SurfaceCard padding="lg" style={styles.card}>
-            <Text style={styles.label}>Shared Bucket List</Text>
+            <Text style={styles.label}>Bucket List</Text>
             {space.bucketList.map((item) => (
               <Pressable
                 key={item.id}
@@ -196,9 +181,7 @@ export default function TogetherSpaceScreen() {
                 ) : (
                   <Square size={18} color={colors.textMuted} />
                 )}
-                <Text
-                  style={[styles.bucketText, item.isCompleted && styles.bucketDone]}
-                >
+                <Text style={[styles.bucketText, item.isCompleted && styles.bucketDone]}>
                   {item.title}
                 </Text>
               </Pressable>
@@ -210,7 +193,7 @@ export default function TogetherSpaceScreen() {
               placeholder="e.g., Paradox coffee meetup"
             />
             <PrimaryButton
-              label="Add to List"
+              label="Add"
               variant="secondary"
               onPress={() => void handleAddBucket()}
               loading={submitting}
@@ -227,9 +210,7 @@ export default function TogetherSpaceScreen() {
                     {note.isLocked ? <Lock size={14} color={colors.textMuted} /> : null}
                   </View>
                   <Text style={styles.sub}>
-                    {note.isLocked
-                      ? `Unlocks on ${note.unlockAt.slice(0, 10)}`
-                      : note.body || ''}
+                    {note.isLocked ? `Unlocks ${note.unlockAt.slice(0, 10)}` : note.body || ''}
                   </Text>
                 </View>
               ))}
@@ -239,10 +220,35 @@ export default function TogetherSpaceScreen() {
           <PrimaryButton
             label="Leave Relationship Mode"
             variant="danger"
-            onPress={handleLeave}
+            onPress={() => setLeaveOpen(true)}
           />
         </ScrollView>
       )}
+
+      <ActionSheet
+        visible={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        title="Leave Relationship Mode?"
+        subtitle="Either partner can leave independently at any time."
+        actions={[
+          {
+            label: 'Leave Space',
+            destructive: true,
+            icon: <LogOut size={18} color={colors.danger} />,
+            onPress: () => {
+              if (!relationshipId) return;
+              void leaveTogetherRelationship(relationshipId).then(
+                () => router.replace('/(tabs)/chats'),
+                (err: unknown) =>
+                  showToast({
+                    message: err instanceof Error ? err.message : 'Could not leave',
+                    tone: 'error',
+                  }),
+              );
+            },
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }
