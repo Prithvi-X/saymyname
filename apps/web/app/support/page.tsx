@@ -59,7 +59,7 @@ const SUPPORT_FAQ_ITEMS = [
 ] as const;
 
 export default function SupportPage() {
-  const supportEmail = getConfiguredSupportEmail();
+  const supportEmail = getConfiguredSupportEmail() ?? 'support@saymyname.in';
 
   return (
     <div className="flex-1 bg-[#070B16] text-[#F1F5FB] font-ui overflow-x-clip">

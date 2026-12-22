@@ -55,9 +55,10 @@ describe('TogetherService (Mini-Games, Virtual Dates & Relationship Mode)', () =
   });
 
   it('proposes virtual date and accepts invitation', async () => {
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     const dateDto = await togetherService.proposeVirtualDate(userA, {
       conversationId,
-      scheduledFor: '2026-12-05T19:00:00.000Z',
+      scheduledFor: futureDate,
       timezone: 'Asia/Kolkata',
       activityType: 'study_session',
       proposalNotes: 'Let us prepare for algorithms midterm!',
@@ -140,9 +141,10 @@ describe('TogetherService (Mini-Games, Virtual Dates & Relationship Mode)', () =
       { name: 'ForbiddenException' },
     );
 
+    const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
     const vDate = await togetherService.proposeVirtualDate(userA, {
       conversationId,
-      scheduledFor: '2026-12-20T18:30:00.000Z',
+      scheduledFor: futureDate,
       timezone: 'Asia/Kolkata',
       activityType: 'coffee_chat',
     });

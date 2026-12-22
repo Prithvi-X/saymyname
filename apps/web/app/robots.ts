@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/discover', '/likes', '/matches', '/chats', '/profile'],
+        disallow: ['/api/', '/discover', '/likes', '/matches', '/chats', '/profile', '/together'],
       },
     ],
     sitemap: 'https://saymyname.in/sitemap.xml',

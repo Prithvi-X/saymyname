@@ -704,7 +704,7 @@ describe('Phase 3.2 Final Must-Requirement Closure (MATCH-11, MATCH-22, HEIC/FFm
     });
     const vDate = await h.together.proposeVirtualDate(uA.accountId, {
       conversationId,
-      scheduledFor: '2026-12-05T19:00:00.000Z',
+      scheduledFor: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       timezone: 'Asia/Kolkata',
       activityType: 'coffee_chat',
     });
@@ -939,7 +939,7 @@ describe('Phase 3.2 Final Must-Requirement Closure (MATCH-11, MATCH-22, HEIC/FFm
       await h.together.respondGame(uPeer.accountId, game.id, { action: 'accept' });
       const vDate = await h.together.proposeVirtualDate(uOwner.accountId, {
         conversationId,
-        scheduledFor: '2026-12-15T18:30:00.000Z',
+        scheduledFor: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
         timezone: 'Asia/Kolkata',
         activityType: 'coffee_chat',
       });

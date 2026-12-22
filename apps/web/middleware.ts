@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isSafeInternalReturnPath } from './lib/return-path';
 
-const PROTECTED_PREFIXES = ['/discover', '/likes', '/matches', '/chats', '/profile'];
+const PROTECTED_PREFIXES = ['/discover', '/likes', '/matches', '/chats', '/profile', '/together'];
 const DEV_SYNTHETIC_JWT_SECRET = 'dev-synthetic-access-secret-do-not-use-in-prod';
 
 function getJwtSecret(): string {
@@ -156,5 +156,6 @@ export const config = {
     '/matches/:path*',
     '/chats/:path*',
     '/profile/:path*',
+    '/together/:path*',
   ],
 };

@@ -21,7 +21,7 @@ const PRIVACY_SECTIONS = [
 ] as const;
 
 export default function PrivacyPage() {
-  const supportEmail = getConfiguredSupportEmail();
+  const supportEmail = getConfiguredSupportEmail() ?? 'support@saymyname.in';
 
   return (
     <LegalDocumentLayout
@@ -92,33 +92,36 @@ export default function PrivacyPage() {
         <div className="space-y-3 text-sm sm:text-[15px] text-[#B6C3D6] leading-relaxed">
           <p>
             You can pause Discover visibility, withdraw likes, unmatch, exit Relationship Mode, or
-            revoke active sessions directly from account settings. Formal operating entity and
-            statutory grievance officer publication details are being finalised alongside pre-launch
-            legal review.
+            revoke active sessions directly from account settings, or initiate account deletion from
+            Account Security in Profile settings.
           </p>
-          {supportEmail ? (
-            <p className="text-[#F1F5FB] pt-1">
-              Configured privacy contact:{' '}
-              <a
-                href={`mailto:${supportEmail}`}
-                className="text-[#6BB5FF] underline hover:text-[#F1F5FB] ps-focus-ring rounded-[4px]"
-              >
-                {supportEmail}
-              </a>
-            </p>
-          ) : (
-            <p className="text-[#8797B0] pt-1">
-              Direct email intake will appear here once the monitored support mailbox is configured.
-              See{' '}
-              <Link
-                href="/support"
-                className="text-[#6BB5FF] underline hover:text-[#F1F5FB] ps-focus-ring rounded-[4px]"
-              >
-                Member Support
-              </Link>{' '}
-              for account assistance.
-            </p>
-          )}
+          <p className="text-[#F1F5FB] pt-1">
+            Grievance &amp; Privacy Contact:{' '}
+            <a
+              href={`mailto:${supportEmail}`}
+              className="text-[#6BB5FF] underline hover:text-[#F1F5FB] ps-focus-ring rounded-[4px]"
+            >
+              {supportEmail}
+            </a>
+          </p>
+          <p className="text-[#8797B0] text-sm">
+            Grievance, safety, and data-deletion requests sent to{' '}
+            <a
+              href={`mailto:${supportEmail}`}
+              className="text-[#6BB5FF] underline hover:text-[#F1F5FB] ps-focus-ring rounded-[4px]"
+            >
+              {supportEmail}
+            </a>{' '}
+            are acknowledged within 24–48 hours and addressed as promptly as possible in accordance
+            with applicable Indian IT and data-protection rules. For account recovery and FAQs, see{' '}
+            <Link
+              href="/support"
+              className="text-[#6BB5FF] underline hover:text-[#F1F5FB] ps-focus-ring rounded-[4px]"
+            >
+              Member Support
+            </Link>
+            .
+          </p>
         </div>
       </section>
     </LegalDocumentLayout>

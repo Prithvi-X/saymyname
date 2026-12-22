@@ -43,3 +43,8 @@ Thumbs.db
 # Docker volumes & local data
 postgres_data/
 redis_data/
+
+# Local reference & design scratch files
+design/
+new-design insp/
+docs/design/pixel-signal/prototypes/final-review/img.zip
