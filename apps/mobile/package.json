@@ -9,7 +9,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eas-build-post-install": "npm --prefix ../.. run --workspace=@saymyname/design-tokens build && npm --prefix ../.. run --workspace=@saymyname/contracts build && npm --prefix ../.. run --workspace=@saymyname/validation build"
   },
   "dependencies": {
     "@saymyname/contracts": "*",
