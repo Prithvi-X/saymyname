@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { apiRequest, ApiError } from '@/lib/api-client';
@@ -20,7 +21,6 @@ WebBrowser.maybeCompleteAuthSession();
 type AuthMode = 'login' | 'register';
 
 const MOBILE_GOOGLE_START = 'https://saymyname.in/api/auth/google/mobile-start';
-const MOBILE_REDIRECT_URI = 'saymyname://auth/callback';
 
 function parseCallbackUrl(url: string): {
   accessToken?: string;
@@ -76,8 +76,9 @@ export default function LoginScreen() {
     setError(null);
     setGoogleLoading(true);
     try {
-      const startUrl = `${MOBILE_GOOGLE_START}?intent=${mode === 'register' ? 'signup' : 'signin'}`;
-      const result = await WebBrowser.openAuthSessionAsync(startUrl, MOBILE_REDIRECT_URI);
+      const redirectUri = Linking.createURL('auth/callback');
+      const startUrl = `${MOBILE_GOOGLE_START}?intent=${mode === 'register' ? 'signup' : 'signin'}&redirect=${encodeURIComponent(redirectUri)}`;
+      const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUri);
 
       if (result.type !== 'success' || !result.url) {
         return;

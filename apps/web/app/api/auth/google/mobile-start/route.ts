@@ -6,11 +6,27 @@ import {
 } from '../../../../../lib/server-bff';
 
 const MOBILE_FLAG_COOKIE = 'smn_oauth_mobile';
+const MOBILE_REDIRECT_COOKIE = 'smn_oauth_mobile_redirect';
+const DEFAULT_MOBILE_REDIRECT = 'saymyname://auth/callback';
+
+function sanitizeMobileRedirect(raw: string | null): string {
+  if (!raw) return DEFAULT_MOBILE_REDIRECT;
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith('saymyname://') ||
+    trimmed.startsWith('exp://') ||
+    trimmed.startsWith('exps://')
+  ) {
+    return trimmed;
+  }
+  return DEFAULT_MOBILE_REDIRECT;
+}
 
 export async function GET(request: NextRequest) {
   const origin = resolveRequestOrigin(request);
   const rawIntent = request.nextUrl.searchParams.get('intent');
   const intent = rawIntent === 'signup' ? 'signup' : 'signin';
+  const mobileRedirect = sanitizeMobileRedirect(request.nextUrl.searchParams.get('redirect'));
 
   try {
     const backendRes = await fetch(`${getBackendBaseUrl()}/identity/google/start`, {
@@ -25,8 +41,7 @@ export async function GET(request: NextRequest) {
 
     const data = await backendRes.json().catch(() => ({}));
     if (!backendRes.ok || !data?.authorizationUrl || !data?.txBindingToken) {
-      const errUrl = new URL('saymyname://auth/callback');
-      errUrl.searchParams.set('error', data?.code || 'unavailable');
+      const errUrl = `${mobileRedirect}?error=${encodeURIComponent(data?.code || 'unavailable')}`;
       return NextResponse.redirect(errUrl);
     }
 
@@ -42,10 +57,15 @@ export async function GET(request: NextRequest) {
       secure: isSecure,
       maxAge: 10 * 60,
     });
+    res.cookies.set(MOBILE_REDIRECT_COOKIE, mobileRedirect, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      secure: isSecure,
+      maxAge: 10 * 60,
+    });
     return res;
   } catch {
-    const errUrl = new URL('saymyname://auth/callback');
-    errUrl.searchParams.set('error', 'unavailable');
-    return NextResponse.redirect(errUrl);
+    return NextResponse.redirect(`${mobileRedirect}?error=unavailable`);
   }
 }

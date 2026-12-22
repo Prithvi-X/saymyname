@@ -67,10 +67,23 @@ export async function GET(request: NextRequest) {
   const txBindingToken = request.cookies.get(OAUTH_TX_COOKIE)?.value || '';
   const intentCookie = request.cookies.get(OAUTH_INTENT_COOKIE)?.value;
   const isMobileFlow = request.cookies.get('smn_oauth_mobile')?.value === '1';
+  const rawMobileRedirect = request.cookies.get('smn_oauth_mobile_redirect')?.value || '';
+  const mobileRedirectBase =
+    rawMobileRedirect.startsWith('saymyname://') ||
+    rawMobileRedirect.startsWith('exp://') ||
+    rawMobileRedirect.startsWith('exps://')
+      ? rawMobileRedirect
+      : 'saymyname://auth/callback';
 
   const clearMobileFlag = (res: NextResponse) => {
     if (isMobileFlow) {
       res.cookies.set('smn_oauth_mobile', '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 0,
+      });
+      res.cookies.set('smn_oauth_mobile_redirect', '', {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
@@ -81,7 +94,7 @@ export async function GET(request: NextRequest) {
 
   const redirectWithError = (errorKey: string) => {
     if (isMobileFlow) {
-      const mobileErr = `saymyname://auth/callback?error=${encodeURIComponent(errorKey)}`;
+      const mobileErr = `${mobileRedirectBase}?error=${encodeURIComponent(errorKey)}`;
       const res = NextResponse.redirect(mobileErr);
       clearOAuthTransactionCookies(request, res);
       clearMobileFlag(res);
@@ -152,7 +165,7 @@ export async function GET(request: NextRequest) {
           at: String(data.accessToken),
           rt: String(data.refreshToken || ''),
         }).toString();
-        const res = NextResponse.redirect(`saymyname://auth/callback#${hash}`);
+        const res = NextResponse.redirect(`${mobileRedirectBase}#${hash}`);
         clearOAuthTransactionCookies(request, res);
         clearGoogleSignupCookie(request, res);
         clearMobileFlag(res);
@@ -171,7 +184,7 @@ export async function GET(request: NextRequest) {
     if (data.outcome === 'resume_otp' && data.email) {
       if (isMobileFlow) {
         const res = NextResponse.redirect(
-          `saymyname://auth/callback?status=otp_required&email=${encodeURIComponent(String(data.email))}`,
+          `${mobileRedirectBase}?status=otp_required&email=${encodeURIComponent(String(data.email))}`,
         );
         clearOAuthTransactionCookies(request, res);
         clearGoogleSignupCookie(request, res);
@@ -193,7 +206,7 @@ export async function GET(request: NextRequest) {
     if (data.outcome === 'needs_onboarding' && data.signupReservationToken) {
       if (isMobileFlow) {
         const res = NextResponse.redirect(
-          'saymyname://auth/callback?error=complete_signup_on_web',
+          `${mobileRedirectBase}?error=complete_signup_on_web`,
         );
         clearOAuthTransactionCookies(request, res);
         clearMobileFlag(res);
