@@ -8,13 +8,57 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { FormField, PrimaryButton, SegmentedControl, SurfaceCard } from '@/components/ui';
 import { colors, spacing, typography } from '@/theme/tokens';
 
+WebBrowser.maybeCompleteAuthSession();
+
 type AuthMode = 'login' | 'register';
+
+const MOBILE_GOOGLE_START = 'https://saymyname.in/api/auth/google/mobile-start';
+const MOBILE_REDIRECT_URI = 'saymyname://auth/callback';
+
+function parseCallbackUrl(url: string): {
+  accessToken?: string;
+  refreshToken?: string;
+  error?: string;
+  status?: string;
+  email?: string;
+} {
+  const [baseAndQuery, hash = ''] = url.split('#');
+  const query = baseAndQuery.includes('?') ? baseAndQuery.split('?')[1] : '';
+  const queryParams = new URLSearchParams(query);
+  const hashParams = new URLSearchParams(hash);
+
+  return {
+    accessToken: hashParams.get('at') || undefined,
+    refreshToken: hashParams.get('rt') || undefined,
+    error: queryParams.get('error') || undefined,
+    status: queryParams.get('status') || undefined,
+    email: queryParams.get('email') || undefined,
+  };
+}
+
+function formatOAuthError(code?: string): string {
+  switch (code) {
+    case 'cancelled':
+      return 'Google sign-in was cancelled.';
+    case 'institutional_required':
+      return 'Use your official IIT Madras BS Google Workspace account.';
+    case 'suspended':
+      return 'This account is suspended or closed.';
+    case 'complete_signup_on_web':
+      return 'Finish creating your account on saymyname.in/onboarding or with email below.';
+    case 'rate_limited':
+      return 'Too many attempts. Please wait a minute and try again.';
+    default:
+      return 'Google sign-in could not be completed. Please try again.';
+  }
+}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -25,7 +69,49 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      const startUrl = `${MOBILE_GOOGLE_START}?intent=${mode === 'register' ? 'signup' : 'signin'}`;
+      const result = await WebBrowser.openAuthSessionAsync(startUrl, MOBILE_REDIRECT_URI);
+
+      if (result.type !== 'success' || !result.url) {
+        return;
+      }
+
+      const parsed = parseCallbackUrl(result.url);
+      if (parsed.status === 'otp_required' && parsed.email) {
+        router.push({
+          pathname: '/(auth)/verify-otp',
+          params: { email: parsed.email },
+        });
+        return;
+      }
+
+      if (parsed.error) {
+        setError(formatOAuthError(parsed.error));
+        return;
+      }
+
+      if (parsed.accessToken) {
+        await completeSignIn({
+          accessToken: parsed.accessToken,
+          refreshToken: parsed.refreshToken || '',
+        });
+        return;
+      }
+
+      setError('Google sign-in returned an incomplete session. Please try again.');
+    } catch {
+      setError('Unable to open Google sign-in right now.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async () => {
     const cleanEmail = email.trim().toLowerCase();
@@ -101,6 +187,19 @@ export default function LoginScreen() {
           </View>
 
           <SurfaceCard padding="lg" style={styles.card}>
+            <PrimaryButton
+              label="Continue with IITM Google"
+              onPress={() => void handleGoogleSignIn()}
+              loading={googleLoading}
+              disabled={loading}
+            />
+
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <Text style={styles.orText}>or use email</Text>
+              <View style={styles.orLine} />
+            </View>
+
             <SegmentedControl<AuthMode>
               options={[
                 { value: 'login', label: 'Sign In' },
@@ -146,8 +245,10 @@ export default function LoginScreen() {
 
             <PrimaryButton
               label={mode === 'login' ? 'Sign In' : 'Continue with Email'}
+              variant="secondary"
               onPress={handleSubmit}
               loading={loading}
+              disabled={googleLoading}
             />
           </SurfaceCard>
 
@@ -191,6 +292,20 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: spacing.lg,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.borderSubtle,
+  },
+  orText: {
+    fontSize: typography.sizeXs,
+    color: colors.textMuted,
   },
   disclaimer: {
     fontSize: typography.sizeXs,

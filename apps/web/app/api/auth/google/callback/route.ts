@@ -66,8 +66,27 @@ export async function GET(request: NextRequest) {
 
   const txBindingToken = request.cookies.get(OAUTH_TX_COOKIE)?.value || '';
   const intentCookie = request.cookies.get(OAUTH_INTENT_COOKIE)?.value;
+  const isMobileFlow = request.cookies.get('smn_oauth_mobile')?.value === '1';
+
+  const clearMobileFlag = (res: NextResponse) => {
+    if (isMobileFlow) {
+      res.cookies.set('smn_oauth_mobile', '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 0,
+      });
+    }
+  };
 
   const redirectWithError = (errorKey: string) => {
+    if (isMobileFlow) {
+      const mobileErr = `saymyname://auth/callback?error=${encodeURIComponent(errorKey)}`;
+      const res = NextResponse.redirect(mobileErr);
+      clearOAuthTransactionCookies(request, res);
+      clearMobileFlag(res);
+      return res;
+    }
     const basePath = resolveErrorRedirectBase(intentCookie);
     const target = new URL(basePath, origin);
     target.searchParams.set('oauth_error', errorKey);
@@ -127,6 +146,18 @@ export async function GET(request: NextRequest) {
     }
 
     if (data.outcome === 'authenticated' && data.accessToken) {
+      if (isMobileFlow) {
+        // Use URL fragment (#) so tokens are never transmitted in HTTP requests or logged by proxies
+        const hash = new URLSearchParams({
+          at: String(data.accessToken),
+          rt: String(data.refreshToken || ''),
+        }).toString();
+        const res = NextResponse.redirect(`saymyname://auth/callback#${hash}`);
+        clearOAuthTransactionCookies(request, res);
+        clearGoogleSignupCookie(request, res);
+        clearMobileFlag(res);
+        return res;
+      }
       const safeReturn = isSafeInternalReturnPath(data.returnPath) ? data.returnPath : '/discover';
       const destination =
         data.lifecycleState === AccountLifecycleState.ACTIVE_MEMBER ? safeReturn : '/onboarding';
@@ -138,6 +169,15 @@ export async function GET(request: NextRequest) {
     }
 
     if (data.outcome === 'resume_otp' && data.email) {
+      if (isMobileFlow) {
+        const res = NextResponse.redirect(
+          `saymyname://auth/callback?status=otp_required&email=${encodeURIComponent(String(data.email))}`,
+        );
+        clearOAuthTransactionCookies(request, res);
+        clearGoogleSignupCookie(request, res);
+        clearMobileFlag(res);
+        return res;
+      }
       const target = new URL('/onboarding', origin);
       target.searchParams.set('stage', 'otp');
       target.searchParams.set('email', String(data.email));
@@ -151,6 +191,14 @@ export async function GET(request: NextRequest) {
     }
 
     if (data.outcome === 'needs_onboarding' && data.signupReservationToken) {
+      if (isMobileFlow) {
+        const res = NextResponse.redirect(
+          'saymyname://auth/callback?error=complete_signup_on_web',
+        );
+        clearOAuthTransactionCookies(request, res);
+        clearMobileFlag(res);
+        return res;
+      }
       const target = new URL('/onboarding', origin);
       target.searchParams.set('google', '1');
       if (data.initiatedIntent === 'signin') {
