@@ -336,14 +336,6 @@ export async function forwardAuthenticatedRequest(
     );
   }
 
-<<<<<<< HEAD
-  if (backendRes.status === 401 && refreshToken && !rotatedTokens && !refreshExplicitlyRejected) {
-    const refreshResult = await refreshSessionTokens(refreshToken);
-    if (refreshResult?.rejected) {
-      refreshExplicitlyRejected = true;
-    } else if (refreshResult?.accessToken) {
-      rotatedTokens = refreshResult;
-=======
   if (backendRes.status === 401 && refreshToken && !rotatedTokens && !refreshExplicitlyRejected) {
     const refreshResult = await refreshSessionTokens(request, refreshToken);
     if (refreshResult?.rejected) {
