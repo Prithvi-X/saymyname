@@ -57,17 +57,20 @@ export interface MatchSummary {
 export interface ConversationSummary {
   conversationId: string;
   matchId: string;
+  peerProfileId?: string | null;
   peerDisplayName: string;
   peerPrimaryPhotoUrl?: string | null;
   lastMessagePreview?: string | null;
   lastMessageAt?: string | null;
   unreadCount: number;
+  latestSequenceNo?: number;
 }
 
 export interface ChatMessage {
   id: string;
   conversationId: string;
   senderAccountId: string;
+  sequenceNo?: number;
   isOwn?: boolean;
   bodyText: string;
   createdAt: string;
@@ -265,6 +268,9 @@ export async function fetchConversations(): Promise<ConversationSummary[]> {
     return {
       conversationId: String(c.conversationId || c.id || ''),
       matchId: String(c.matchId || ''),
+      peerProfileId:
+        (typeof peer.profileId === 'string' ? peer.profileId : null) ||
+        (typeof peer.id === 'string' ? peer.id : null),
       peerDisplayName: String(c.peerDisplayName || peer.displayName || 'Match'),
       peerPrimaryPhotoUrl:
         (typeof c.peerPrimaryPhotoUrl === 'string' ? c.peerPrimaryPhotoUrl : null) ||
@@ -275,9 +281,10 @@ export async function fetchConversations(): Promise<ConversationSummary[]> {
         (typeof lastMsg?.previewText === 'string' ? lastMsg.previewText : null) ||
         (typeof lastMsg?.bodyText === 'string' ? lastMsg.bodyText : null) ||
         (typeof c.lastMessagePreview === 'string' ? c.lastMessagePreview : null) ||
-        null,
+        (lastMsg?.messageType === 'voice_note' ? 'Voice note' : null),
       lastMessageAt: typeof c.lastMessageAt === 'string' ? c.lastMessageAt : null,
       unreadCount: typeof c.unreadCount === 'number' ? c.unreadCount : 0,
+      latestSequenceNo: typeof c.latestSequenceNo === 'number' ? c.latestSequenceNo : undefined,
     };
   });
 }
@@ -297,12 +304,26 @@ export async function fetchConversationMessages(conversationId: string): Promise
       id: String(rec.id || rec.messageId || ''),
       conversationId: String(rec.conversationId || conversationId),
       senderAccountId: String(rec.senderAccountId || rec.senderId || ''),
+      sequenceNo: typeof rec.sequenceNo === 'number' ? rec.sequenceNo : undefined,
       isOwn: typeof rec.isOwn === 'boolean' ? rec.isOwn : undefined,
       bodyText: String(rec.bodyText || rec.body || ''),
       createdAt: String(rec.createdAt || new Date().toISOString()),
       messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
     };
   });
+}
+
+export function markConversationSeen(
+  conversationId: string,
+  upToSequenceNo: number,
+): Promise<unknown> {
+  return apiRequest(
+    `/messaging/conversations/${encodeURIComponent(conversationId)}/inbox-seen`,
+    {
+      method: 'POST',
+      body: { upToSequenceNo: Math.max(0, upToSequenceNo) },
+    },
+  );
 }
 
 export async function sendChatMessage(conversationId: string, bodyText: string): Promise<ChatMessage> {

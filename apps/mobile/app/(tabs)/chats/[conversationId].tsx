@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,16 +11,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, Flag, MoreHorizontal, Send, ShieldAlert, UserX } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Flag,
+  Mic,
+  MoreHorizontal,
+  Send,
+  ShieldAlert,
+  UserX,
+} from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
 import {
   blockProfile,
   fetchConversationMessages,
   fetchConversations,
+  markConversationSeen,
   reportProfile,
   sendChatMessage,
   unmatchPeer,
@@ -39,6 +49,7 @@ export default function ConversationScreen() {
   }>();
   const { conversationId } = params;
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { account } = useAuth();
   const { showToast } = useToast();
 
@@ -52,11 +63,28 @@ export default function ConversationScreen() {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
   const wsRef = useRef<RealtimeClient | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
+  // Explicit Android keyboard height tracking so the composer ALWAYS stays above the keyboard
   useEffect(() => {
-    if (peerName && peerPhoto) return;
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setAndroidKeyboardHeight(e.endCoordinates.height);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (peerName && peerPhoto && profileId) return;
     void fetchConversations()
       .then((list) => {
         const hit = list.find((c) => c.conversationId === conversationId);
@@ -64,10 +92,22 @@ export default function ConversationScreen() {
           if (!peerName) setPeerName(hit.peerDisplayName);
           if (!peerPhoto && hit.peerPrimaryPhotoUrl) setPeerPhoto(hit.peerPrimaryPhotoUrl);
           if (!matchId && hit.matchId) setMatchId(hit.matchId);
+          if (!profileId && hit.peerProfileId) setProfileId(hit.peerProfileId);
         }
       })
       .catch(() => undefined);
-  }, [conversationId, matchId, peerName, peerPhoto]);
+  }, [conversationId, matchId, peerName, peerPhoto, profileId]);
+
+  const acknowledgeSeen = useCallback(
+    (list: ChatMessage[]) => {
+      if (!conversationId || list.length === 0) return;
+      const maxSeq = list.reduce((max, m) => Math.max(max, m.sequenceNo ?? 0), 0);
+      if (maxSeq > 0) {
+        void markConversationSeen(conversationId, maxSeq).catch(() => undefined);
+      }
+    },
+    [conversationId],
+  );
 
   const loadMessages = useCallback(async () => {
     if (!conversationId) return;
@@ -75,12 +115,13 @@ export default function ConversationScreen() {
     try {
       const list = await fetchConversationMessages(conversationId);
       setMessages(list);
+      acknowledgeSeen(list);
     } catch {
       setMessages([]);
     } finally {
       setLoading(false);
     }
-  }, [conversationId]);
+  }, [acknowledgeSeen, conversationId]);
 
   useEffect(() => {
     void loadMessages();
@@ -95,20 +136,26 @@ export default function ConversationScreen() {
       const eventName = msg.event || msg.eventType || '';
       const payload = (msg.data || msg.payload || {}) as Record<string, unknown>;
       if (eventName === 'message.created' && payload.conversationId === conversationId) {
+        const seq = typeof payload.sequenceNo === 'number' ? payload.sequenceNo : undefined;
         const incoming: ChatMessage = {
           id: String(payload.id || payload.messageId || Date.now()),
           conversationId,
           senderAccountId: String(payload.senderAccountId || payload.senderId || ''),
+          sequenceNo: seq,
           isOwn:
             typeof payload.isOwn === 'boolean'
               ? payload.isOwn
               : (payload.senderAccountId || payload.senderId) === account?.id,
           bodyText: String(payload.bodyText || payload.body || ''),
+          messageType: typeof payload.messageType === 'string' ? payload.messageType : 'text',
           createdAt: String(payload.createdAt || new Date().toISOString()),
         };
-        setMessages((prev) =>
-          prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
-        );
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === incoming.id)) return prev;
+          const next = [...prev, incoming];
+          if (seq) void markConversationSeen(conversationId, seq).catch(() => undefined);
+          return next;
+        });
       }
     });
     client.start();
@@ -129,6 +176,7 @@ export default function ConversationScreen() {
         senderAccountId: account?.id || '',
         isOwn: true,
         bodyText: text,
+        messageType: 'text',
         createdAt: new Date().toISOString(),
         pending: true,
       };
@@ -145,6 +193,9 @@ export default function ConversationScreen() {
     try {
       const saved = await sendChatMessage(conversationId, text);
       setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+      if (saved.sequenceNo) {
+        void markConversationSeen(conversationId, saved.sequenceNo).catch(() => undefined);
+      }
     } catch {
       setMessages((prev) =>
         prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)),
@@ -155,7 +206,7 @@ export default function ConversationScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
@@ -195,7 +246,12 @@ export default function ConversationScreen() {
       </View>
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[
+          styles.flex,
+          Platform.OS === 'android' && androidKeyboardHeight > 0
+            ? { paddingBottom: androidKeyboardHeight }
+            : null,
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {loading ? (
@@ -207,6 +263,7 @@ export default function ConversationScreen() {
             ref={listRef}
             data={messages}
             keyExtractor={(item) => item.id}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={
               messages.length === 0 ? styles.emptyStream : styles.messageList
             }
@@ -222,6 +279,16 @@ export default function ConversationScreen() {
               </View>
             }
             renderItem={({ item }) => {
+              const isVoiceNote = item.messageType === 'voice_note';
+              const trimmedText = (item.bodyText || '').trim();
+              if (!isVoiceNote && !trimmedText) {
+                return null;
+              }
+              if (item.messageType === 'system') {
+                return (
+                  <Text style={styles.systemNote}>{trimmedText}</Text>
+                );
+              }
               const isMine =
                 typeof item.isOwn === 'boolean'
                   ? item.isOwn
@@ -239,7 +306,16 @@ export default function ConversationScreen() {
                       item.failed && styles.bubbleFailed,
                     ]}
                   >
-                    <Text style={styles.bubbleText}>{item.bodyText}</Text>
+                    {isVoiceNote ? (
+                      <View style={styles.voiceRow}>
+                        <Mic size={16} color={colors.textPrimary} />
+                        <Text style={styles.bubbleText}>
+                          {trimmedText || 'Voice note'}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.bubbleText}>{trimmedText}</Text>
+                    )}
                   </View>
                   {item.failed ? (
                     <Text style={styles.retryText}>Tap to retry</Text>
@@ -252,7 +328,17 @@ export default function ConversationScreen() {
           />
         )}
 
-        <View style={styles.composer}>
+        <View
+          style={[
+            styles.composer,
+            {
+              paddingBottom:
+                androidKeyboardHeight > 0
+                  ? spacing.sm
+                  : Math.max(insets.bottom, spacing.sm),
+            },
+          ]}
+        >
           <TextInput
             value={draft}
             onChangeText={setDraft}
@@ -261,6 +347,7 @@ export default function ConversationScreen() {
             style={styles.input}
             multiline
             maxLength={1000}
+            onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120)}
           />
           <Pressable
             onPress={() => void sendText(draft.trim())}
@@ -370,6 +457,13 @@ const styles = StyleSheet.create({
   quietTitle: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textSecondary },
   quietSub: { fontSize: typography.sizeXs, color: colors.textMuted },
   messageList: { padding: spacing.lg, gap: spacing.sm },
+  systemNote: {
+    alignSelf: 'center',
+    fontSize: typography.sizeXs,
+    color: colors.textMuted,
+    paddingVertical: spacing.xs,
+    textAlign: 'center',
+  },
   bubbleWrap: { maxWidth: '78%' },
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },
@@ -382,6 +476,7 @@ const styles = StyleSheet.create({
   bubbleTheirs: { backgroundColor: colors.surfaceElevated },
   bubbleFailed: { opacity: 0.65, borderWidth: 1, borderColor: colors.danger },
   bubbleText: { fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 21 },
+  voiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
   statusText: { fontSize: 11, color: colors.textMuted, marginTop: 2, textAlign: 'right' },
   retryText: { fontSize: 11, color: colors.danger, marginTop: 2, textAlign: 'right' },
   composer: {
@@ -389,7 +484,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
     backgroundColor: colors.canvas,

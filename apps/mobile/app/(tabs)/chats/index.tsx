@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Flag, MessageCircle, ShieldAlert, UserX } from 'lucide-react-native';
 import {
   blockProfile,
@@ -52,9 +52,11 @@ export default function ChatsListScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadAll(false);
+    }, [loadAll]),
+  );
 
   const openChat = (params: {
     conversationId: string;
@@ -174,6 +176,7 @@ export default function ChatsListScreen() {
                   peerName: item.peerDisplayName,
                   peerPhoto: item.peerPrimaryPhotoUrl,
                   matchId: item.matchId,
+                  profileId: item.peerProfileId || undefined,
                 })
               }
             >
