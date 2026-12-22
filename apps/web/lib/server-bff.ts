@@ -158,8 +158,8 @@ export function clearGoogleSignupCookie(request: NextRequest, response: NextResp
   });
 }
 
-export async function refreshBffSessionTokens(refreshToken: string) {
-  return refreshSessionTokens(refreshToken);
+export async function refreshBffSessionTokens(refreshToken: string, request: NextRequest | null = null) {
+  return refreshSessionTokens(request, refreshToken);
 }
 
 export function resolveRequestOrigin(request: NextRequest): string {
@@ -235,7 +235,7 @@ type RotatedTokenPair = {
 const inFlightRefreshes = new Map<string, Promise<RotatedTokenPair | null>>();
 
 async function refreshSessionTokens(
-  request: NextRequest,
+  request: NextRequest | null,
   refreshToken: string,
 ): Promise<RotatedTokenPair | null> {
   const existing = inFlightRefreshes.get(refreshToken);
@@ -247,7 +247,9 @@ async function refreshSessionTokens(
     try {
       const res = await fetch(`${getBackendBaseUrl()}/identity/refresh`, {
         method: 'POST',
-        headers: buildBffForwardHeaders(request, { 'Content-Type': 'application/json' }),
+        headers: request
+          ? buildBffForwardHeaders(request, { 'Content-Type': 'application/json' })
+          : { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
         cache: 'no-store',
       });
