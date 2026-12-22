@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "SayMyName.in React Native / Expo Mobile Application",
-  "main": "node_modules/expo/AppEntry.js",
+  "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
@@ -12,15 +12,29 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@saymyname/contracts": "*",
     "@saymyname/design-tokens": "*",
     "@saymyname/validation": "*",
-    "expo": "~52.0.0",
-    "expo-status-bar": "~2.0.0",
-    "react": "18.3.1",
-    "react-native": "0.76.6"
+    "expo": "^58.1.4",
+    "expo-asset": "~58.0.21",
+    "expo-constants": "~58.0.16",
+    "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.19",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.1.1",
+    "expo-secure-store": "~58.0.4",
+    "expo-status-bar": "~58.0.6",
+    "lucide-react-native": "^1.95.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
-    "@types/react": "~18.3.12",
+    "@types/react": "~19.3.0",
     "typescript": "^5.8.0"
   }
 }

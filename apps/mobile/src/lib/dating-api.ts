@@ -1,0 +1,340 @@
+import { apiRequest } from './api-client';
+import type { PortraitPhoto } from '@/components/ui';
+
+export interface ProfilePrompt {
+  id?: string;
+  question: string;
+  answer: string;
+}
+
+export interface DiscoverCandidate {
+  profileId: string;
+  displayName: string;
+  age?: number | null;
+  programmeFamily?: string | null;
+  termOrYear?: string | null;
+  locationCity?: string | null;
+  locationState?: string | null;
+  intention?: string | null;
+  bio?: string | null;
+  gender?: string | null;
+  pronouns?: string | null;
+  interests: string[];
+  sharedInterestsCount?: number;
+  prompts: ProfilePrompt[];
+  photos: PortraitPhoto[];
+}
+
+export interface CandidatesFeedResponse {
+  candidates: DiscoverCandidate[];
+  nextCursor?: string | null;
+  state?: string | null;
+}
+
+export interface LikeResponse {
+  isMutualMatch?: boolean;
+  matchId?: string | null;
+  conversationId?: string | null;
+}
+
+export interface ReceivedLikeItem {
+  likeId: string;
+  profileId: string;
+  displayName: string;
+  age?: number | null;
+  programmeFamily?: string | null;
+  primaryPhotoUrl?: string | null;
+  createdAt?: string;
+}
+
+export interface MatchSummary {
+  matchId: string;
+  conversationId?: string | null;
+  matchedAt?: string;
+  peer: DiscoverCandidate;
+}
+
+export interface ConversationSummary {
+  conversationId: string;
+  matchId: string;
+  peerDisplayName: string;
+  peerPrimaryPhotoUrl?: string | null;
+  lastMessagePreview?: string | null;
+  lastMessageAt?: string | null;
+  unreadCount: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderAccountId: string;
+  isOwn?: boolean;
+  bodyText: string;
+  createdAt: string;
+  messageType?: string;
+  pending?: boolean;
+  failed?: boolean;
+}
+
+function normalizePhotos(raw: Record<string, unknown>): PortraitPhoto[] {
+  const photos = raw.photos;
+  if (Array.isArray(photos)) {
+    return photos
+      .map((p, idx) => {
+        if (typeof p === 'string') return { id: String(idx), url: p };
+        const rec = (p ?? {}) as Record<string, unknown>;
+        const url = String(rec.photoUrl || rec.signedUrl || rec.url || rec.previewUrl || '');
+        if (!url) return null;
+        return { id: String(rec.id || idx), url };
+      })
+      .filter((x): x is PortraitPhoto => Boolean(x));
+  }
+  const fallback = String(raw.primaryPhotoUrl || '');
+  return fallback ? [{ id: 'primary', url: fallback }] : [];
+}
+
+function normalizePrompts(raw: Record<string, unknown>): ProfilePrompt[] {
+  const list = raw.prompts ?? raw.promptAnswers;
+  if (!Array.isArray(list)) return [];
+  const results: ProfilePrompt[] = [];
+  for (const item of list) {
+    const rec = (item ?? {}) as Record<string, unknown>;
+    const question = String(rec.question || rec.promptText || rec.promptKey || '');
+    const answer = String(rec.answer || rec.answerText || '');
+    if (!answer) continue;
+    results.push({ id: rec.id ? String(rec.id) : undefined, question, answer });
+  }
+  return results;
+}
+
+function normalizeCandidate(raw: Record<string, unknown>): DiscoverCandidate {
+  const interestsRaw = raw.interests;
+  const interests = Array.isArray(interestsRaw)
+    ? interestsRaw
+        .map((i) => {
+          if (typeof i === 'string') return i;
+          const rec = (i ?? {}) as Record<string, unknown>;
+          return String(rec.label || rec.name || rec.interest || '');
+        })
+        .filter(Boolean)
+    : [];
+
+  return {
+    profileId: String(raw.profileId || raw.id || ''),
+    displayName: String(raw.displayName || 'Student'),
+    age: typeof raw.age === 'number' ? raw.age : typeof raw.calculatedAge === 'number' ? raw.calculatedAge : null,
+    programmeFamily: typeof raw.programmeFamily === 'string' ? raw.programmeFamily : null,
+    termOrYear: typeof raw.termOrYear === 'string' ? raw.termOrYear : null,
+    locationCity: typeof raw.locationCity === 'string' ? raw.locationCity : null,
+    locationState: typeof raw.locationState === 'string' ? raw.locationState : null,
+    intention: typeof raw.intention === 'string' ? raw.intention : null,
+    bio: typeof raw.bio === 'string' ? raw.bio : null,
+    gender: typeof raw.gender === 'string' ? raw.gender : null,
+    pronouns: typeof raw.pronouns === 'string' ? raw.pronouns : null,
+    interests,
+    sharedInterestsCount: typeof raw.sharedInterestsCount === 'number' ? raw.sharedInterestsCount : undefined,
+    prompts: normalizePrompts(raw),
+    photos: normalizePhotos(raw),
+  };
+}
+
+export async function fetchDiscoverCandidates(cursor?: string | null): Promise<CandidatesFeedResponse> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  const res = await apiRequest<Record<string, unknown>>(`/dating/candidates${query}`);
+  const rawList = Array.isArray(res)
+    ? res
+    : Array.isArray(res?.candidates)
+      ? res.candidates
+      : [];
+  const viewerState = typeof res?.viewerState === 'string' ? res.viewerState : null;
+  const reason = typeof res?.reason === 'string' ? res.reason : null;
+  return {
+    candidates: rawList.map((item) => normalizeCandidate((item ?? {}) as Record<string, unknown>)),
+    nextCursor: typeof res?.nextCursor === 'string' ? res.nextCursor : null,
+    state:
+      reason === 'DISCOVERY_PROFILE_INCOMPLETE' || viewerState === 'profile_incomplete'
+        ? 'DISCOVERY_PROFILE_INCOMPLETE'
+        : viewerState,
+  };
+}
+
+export function sendLike(targetProfileId: string): Promise<LikeResponse> {
+  return apiRequest<LikeResponse>('/dating/likes', {
+    method: 'POST',
+    body: { targetProfileId },
+  });
+}
+
+export function sendPass(targetProfileId: string): Promise<{ success: boolean }> {
+  return apiRequest<{ success: boolean }>('/dating/passes', {
+    method: 'POST',
+    body: { targetProfileId },
+  });
+}
+
+export async function fetchReceivedLikes(): Promise<ReceivedLikeItem[]> {
+  const res = await apiRequest<Record<string, unknown> | Record<string, unknown>[]>(
+    '/dating/likes/received',
+  );
+  const items = Array.isArray(res)
+    ? res
+    : Array.isArray(res?.items)
+      ? (res.items as Record<string, unknown>[])
+      : [];
+  return items.map((item) => {
+    const profile = (item.profile ?? item.senderProfile ?? item) as Record<string, unknown>;
+    const photos = normalizePhotos(profile);
+    return {
+      likeId: String(item.likeId || item.id || ''),
+      profileId: String(profile.profileId || profile.id || item.fromProfileId || ''),
+      displayName: String(profile.displayName || 'Verified Student'),
+      age: typeof profile.age === 'number' ? profile.age : null,
+      programmeFamily: typeof profile.programmeFamily === 'string' ? profile.programmeFamily : null,
+      primaryPhotoUrl: photos[0]?.url || (typeof profile.primaryPhotoUrl === 'string' ? profile.primaryPhotoUrl : null),
+      createdAt: typeof item.createdAt === 'string' ? item.createdAt : undefined,
+    };
+  });
+}
+
+export function likeBackReceived(likeId: string): Promise<LikeResponse> {
+  return apiRequest<LikeResponse>(`/dating/likes/received/${encodeURIComponent(likeId)}/like-back`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export function passReceived(likeId: string): Promise<void> {
+  return apiRequest<void>(`/dating/likes/received/${encodeURIComponent(likeId)}/pass`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export async function fetchMatches(): Promise<MatchSummary[]> {
+  const res = await apiRequest<Record<string, unknown>[]>('/dating/matches');
+  if (!Array.isArray(res)) return [];
+  return res.map((m) => {
+    const peerRaw = (m.peer ?? m.otherProfile ?? m.profile ?? m) as Record<string, unknown>;
+    return {
+      matchId: String(m.matchId || m.id || ''),
+      conversationId: typeof m.conversationId === 'string' ? m.conversationId : null,
+      matchedAt: typeof m.matchedAt === 'string' ? m.matchedAt : typeof m.createdAt === 'string' ? m.createdAt : undefined,
+      peer: normalizeCandidate(peerRaw),
+    };
+  });
+}
+
+export function unmatchPeer(matchId: string): Promise<void> {
+  return apiRequest<void>(`/dating/matches/${encodeURIComponent(matchId)}/unmatch`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export function blockProfile(targetProfileId: string, reason = 'Member safety action'): Promise<void> {
+  return apiRequest<void>('/safety/block', {
+    method: 'POST',
+    body: { targetProfileId, reason },
+  });
+}
+
+export function reportProfile(
+  targetProfileId: string,
+  reportCategory:
+    | 'harassment'
+    | 'inappropriate_content'
+    | 'underage_suspected'
+    | 'fake_profile'
+    | 'spam'
+    | 'offline_safety',
+  description?: string,
+): Promise<void> {
+  return apiRequest<void>('/safety/report', {
+    method: 'POST',
+    body: { targetProfileId, reportCategory, description },
+  });
+}
+
+export async function fetchConversations(): Promise<ConversationSummary[]> {
+  const res = await apiRequest<Record<string, unknown>[]>('/messaging/conversations');
+  if (!Array.isArray(res)) return [];
+  return res.map((c) => {
+    const peer = (c.profile ?? c.peer ?? c.otherProfile ?? {}) as Record<string, unknown>;
+    const lastMsg = (c.lastMessage ?? null) as Record<string, unknown> | null;
+    const photos = normalizePhotos(peer);
+    return {
+      conversationId: String(c.conversationId || c.id || ''),
+      matchId: String(c.matchId || ''),
+      peerDisplayName: String(c.peerDisplayName || peer.displayName || 'Match'),
+      peerPrimaryPhotoUrl:
+        (typeof c.peerPrimaryPhotoUrl === 'string' ? c.peerPrimaryPhotoUrl : null) ||
+        (typeof peer.photoUrl === 'string' ? peer.photoUrl : null) ||
+        photos[0]?.url ||
+        null,
+      lastMessagePreview:
+        (typeof lastMsg?.previewText === 'string' ? lastMsg.previewText : null) ||
+        (typeof lastMsg?.bodyText === 'string' ? lastMsg.bodyText : null) ||
+        (typeof c.lastMessagePreview === 'string' ? c.lastMessagePreview : null) ||
+        null,
+      lastMessageAt: typeof c.lastMessageAt === 'string' ? c.lastMessageAt : null,
+      unreadCount: typeof c.unreadCount === 'number' ? c.unreadCount : 0,
+    };
+  });
+}
+
+export async function fetchConversationMessages(conversationId: string): Promise<ChatMessage[]> {
+  const res = await apiRequest<Record<string, unknown>>(
+    `/messaging/conversations/${encodeURIComponent(conversationId)}/history`,
+  );
+  const rawList = Array.isArray(res)
+    ? res
+    : Array.isArray(res?.messages)
+      ? res.messages
+      : [];
+  return rawList.map((m) => {
+    const rec = (m ?? {}) as Record<string, unknown>;
+    return {
+      id: String(rec.id || rec.messageId || ''),
+      conversationId: String(rec.conversationId || conversationId),
+      senderAccountId: String(rec.senderAccountId || rec.senderId || ''),
+      isOwn: typeof rec.isOwn === 'boolean' ? rec.isOwn : undefined,
+      bodyText: String(rec.bodyText || rec.body || ''),
+      createdAt: String(rec.createdAt || new Date().toISOString()),
+      messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
+    };
+  });
+}
+
+export async function sendChatMessage(conversationId: string, bodyText: string): Promise<ChatMessage> {
+  const rec = await apiRequest<Record<string, unknown>>(
+    `/messaging/conversations/${encodeURIComponent(conversationId)}/messages`,
+    {
+      method: 'POST',
+      body: { bodyText },
+    },
+  );
+  return {
+    id: String(rec.id || rec.messageId || ''),
+    conversationId: String(rec.conversationId || conversationId),
+    senderAccountId: String(rec.senderAccountId || rec.senderId || ''),
+    bodyText: String(rec.bodyText || bodyText),
+    createdAt: String(rec.createdAt || new Date().toISOString()),
+    messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
+  };
+}
+
+export function saveDiscoverySetup(payload: {
+  gender: 'WOMAN' | 'MAN' | 'NON_BINARY';
+  interestedIn: ('WOMAN' | 'MAN' | 'NON_BINARY')[];
+}): Promise<unknown> {
+  return Promise.all([
+    apiRequest('/profiles/me', {
+      method: 'PUT',
+      body: { gender: payload.gender },
+    }),
+    apiRequest('/profiles/me/preferences', {
+      method: 'PUT',
+      body: { interestedIn: payload.interestedIn },
+    }),
+  ]);
+}
