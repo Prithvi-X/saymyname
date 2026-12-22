@@ -15,6 +15,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RateLimitingModule } from './modules/rate-limiting/rate-limiting.module';
 import { RetentionModule } from './modules/retention/retention.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { BillingModule } from './modules/billing/billing.module';
     TogetherModule,
     RetentionModule,
     BillingModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}
