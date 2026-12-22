@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -36,8 +35,9 @@ import {
   type ChatMessage,
 } from '@/lib/dating-api';
 import { RealtimeClient } from '@/lib/realtime-client';
+import { PixelLoadingIdentity } from '@/components/brand';
 import { ActionSheet, useToast } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { chatColors, colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
 export default function ConversationScreen() {
   const params = useLocalSearchParams<{
@@ -256,7 +256,7 @@ export default function ConversationScreen() {
       >
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.textSecondary} />
+            <PixelLoadingIdentity size="md" label="Loading messages" />
           </View>
         ) : (
           <FlatList
@@ -449,16 +449,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  peerInitials: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
-  peerName: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textPrimary, flex: 1 },
-  center: { flex: 1, justifyContent: 'center' },
+  peerInitials: { fontFamily: fonts.bold, fontSize: 11, color: colors.textMuted },
+  peerName: { fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: colors.textPrimary, flex: 1 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyStream: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
   quietIntro: { alignItems: 'center', gap: 4 },
-  quietTitle: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textSecondary },
-  quietSub: { fontSize: typography.sizeXs, color: colors.textMuted },
+  quietTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: colors.textSecondary },
+  quietSub: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted },
   messageList: { padding: spacing.lg, gap: spacing.sm },
   systemNote: {
     alignSelf: 'center',
+    fontFamily: fonts.regular,
     fontSize: typography.sizeXs,
     color: colors.textMuted,
     paddingVertical: spacing.xs,
@@ -470,15 +471,22 @@ const styles = StyleSheet.create({
   bubble: {
     paddingHorizontal: spacing.md + 2,
     paddingVertical: spacing.sm + 2,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
-  bubbleMine: { backgroundColor: '#21417A' },
-  bubbleTheirs: { backgroundColor: colors.surfaceElevated },
+  bubbleMine: {
+    backgroundColor: chatColors.bubbleMineBg,
+    borderColor: chatColors.bubbleMineBorder,
+  },
+  bubbleTheirs: {
+    backgroundColor: chatColors.bubbleTheirsBg,
+    borderColor: chatColors.bubbleTheirsBorder,
+  },
   bubbleFailed: { opacity: 0.65, borderWidth: 1, borderColor: colors.danger },
-  bubbleText: { fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 21 },
+  bubbleText: { fontFamily: fonts.regular, fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 21 },
   voiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
-  statusText: { fontSize: 11, color: colors.textMuted, marginTop: 2, textAlign: 'right' },
-  retryText: { fontSize: 11, color: colors.danger, marginTop: 2, textAlign: 'right' },
+  statusText: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted, marginTop: 2, textAlign: 'right' },
+  retryText: { fontFamily: fonts.medium, fontSize: 11, color: colors.danger, marginTop: 2, textAlign: 'right' },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -493,18 +501,21 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 42,
     maxHeight: 120,
-    borderRadius: 21,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
     backgroundColor: colors.surfaceElevated,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md + 2,
     paddingVertical: spacing.sm + 2,
     color: colors.textPrimary,
+    fontFamily: fonts.regular,
     fontSize: typography.sizeBase,
   },
   sendBtn: {
     width: 42,
     height: 42,
-    borderRadius: radius.full,
-    backgroundColor: colors.accentPrimary,
+    borderRadius: radius.md,
+    backgroundColor: signalColors.interactiveBlue,
     alignItems: 'center',
     justifyContent: 'center',
   },

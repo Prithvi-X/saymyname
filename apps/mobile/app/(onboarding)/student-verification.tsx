@@ -3,8 +3,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { OnboardingStepBar, PixelSignalBackdrop } from '@/components/brand';
 import { PrimaryButton, SegmentedControl, SurfaceCard } from '@/components/ui';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
 type PathwayCode = 'foundation' | 'diploma' | 'degree';
 
@@ -56,54 +57,68 @@ export default function StudentVerificationScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.title}>Confirm your BS level</Text>
-          <Text style={styles.subtitle}>
-            Your programme is matched directly from your verified IIT Madras student email.
-          </Text>
-        </View>
+    <View style={styles.root}>
+      <PixelSignalBackdrop variant="onboarding" />
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <OnboardingStepBar currentStep={1} />
 
-        <SurfaceCard padding="lg" style={styles.card}>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Programme</Text>
-            <Text style={styles.value}>{inferred.label}</Text>
+          <View style={styles.header}>
+            <Text style={styles.title}>Confirm your BS level</Text>
+            <Text style={styles.subtitle}>
+              Your programme is matched directly from your verified IIT Madras student email.
+            </Text>
           </View>
 
-          <View style={styles.group}>
-            <Text style={styles.label}>Current Level</Text>
-            <SegmentedControl<PathwayCode>
-              options={[
-                { value: 'foundation', label: 'Foundation' },
-                { value: 'diploma', label: 'Diploma' },
-                { value: 'degree', label: 'Degree' },
-              ]}
-              value={pathwayCode}
-              onChange={setPathwayCode}
-            />
-          </View>
+          <SurfaceCard surface="signal" padding="lg" style={styles.card}>
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>Programme</Text>
+              <Text style={styles.value}>{inferred.label}</Text>
+            </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+            <View style={styles.group}>
+              <Text style={styles.label}>Current Level</Text>
+              <SegmentedControl<PathwayCode>
+                surface="signal"
+                options={[
+                  { value: 'foundation', label: 'Foundation' },
+                  { value: 'diploma', label: 'Diploma' },
+                  { value: 'degree', label: 'Degree' },
+                ]}
+                value={pathwayCode}
+                onChange={setPathwayCode}
+              />
+            </View>
 
-          <PrimaryButton label="Confirm & Continue" onPress={() => void handleSubmit()} loading={loading} />
-          <PrimaryButton label="Sign Out" onPress={() => void signOut()} variant="ghost" />
-        </SurfaceCard>
-      </ScrollView>
-    </SafeAreaView>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <PrimaryButton surface="signal" label="Confirm & Continue" onPress={() => void handleSubmit()} loading={loading} />
+            <PrimaryButton surface="signal" label="Sign Out" onPress={() => void signOut()} variant="ghost" />
+          </SurfaceCard>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.canvas },
+  root: { flex: 1, backgroundColor: signalColors.void },
+  safe: { flex: 1, backgroundColor: 'transparent' },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.xl },
   header: { gap: spacing.sm },
-  title: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: typography.sizeSm, color: colors.textSecondary, lineHeight: typography.lineHeightSm },
+  title: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: signalColors.chalk, letterSpacing: -0.4 },
+  subtitle: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: signalColors.silver, lineHeight: typography.lineHeightSm },
   card: { gap: spacing.lg },
-  infoRow: { gap: 4 },
+  infoRow: {
+    gap: 4,
+    backgroundColor: signalColors.iron,
+    borderWidth: 1,
+    borderColor: signalColors.edge,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+  },
   group: { gap: spacing.sm },
-  label: { fontSize: typography.sizeSm, fontWeight: '500', color: colors.textSecondary },
-  value: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textPrimary },
-  error: { fontSize: typography.sizeXs, color: colors.danger },
+  label: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: signalColors.silver },
+  value: { fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: signalColors.chalk },
+  error: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: signalColors.danger },
 });

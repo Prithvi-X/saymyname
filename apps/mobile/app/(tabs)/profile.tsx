@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +25,7 @@ import {
   pickCropAndUploadPhoto,
   setPrimaryProfilePhoto,
 } from '@/lib/photo-upload';
+import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
 import {
   ActionSheet,
   AgeRangeSlider,
@@ -37,7 +37,7 @@ import {
   useToast,
   type PortraitPhoto,
 } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 type ProfileTabKey = 'profile' | 'preferences' | 'account';
 
@@ -216,7 +216,7 @@ export default function ProfileTab() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
+          <PixelLoadingIdentity size="md" label="Loading profile" />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -418,9 +418,14 @@ export default function ProfileTab() {
           {tab === 'account' && (
             <View style={styles.stack}>
               <SurfaceCard padding="lg" style={styles.accountCard}>
+                <View style={styles.verifiedBrandRow}>
+                  <PixelSignalMark variant="compact" size={18} centerTone="cyan" />
+                  <Text style={styles.verifiedBrandText}>Verified IITM BS Cohort</Text>
+                </View>
+                <View style={styles.divider} />
                 <View style={styles.accountRow}>
                   <Text style={styles.rowTitle}>Age</Text>
-                  <Text style={styles.rowValue}>18+ Verified</Text>
+                  <Text style={styles.rowValue}>18+ Confirmed</Text>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.accountRow}>
@@ -537,18 +542,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
   },
-  heading: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.4 },
+  heading: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: colors.textPrimary, letterSpacing: -0.4 },
   tabWrap: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
-  center: { flex: 1, justifyContent: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
   stack: { gap: spacing.lg },
   photoHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: typography.sizeSm, fontWeight: '600', color: colors.textSecondary },
-  photoHint: { fontSize: typography.sizeXs, color: colors.textMuted },
+  sectionTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeSm, color: colors.textSecondary },
+  photoHint: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   photoSlot: { width: '31.5%' },
   fieldGroup: { gap: spacing.sm },
-  fieldLabel: { fontSize: typography.sizeSm, fontWeight: '500', color: colors.textSecondary },
+  fieldLabel: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     paddingHorizontal: spacing.md,
@@ -559,15 +564,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceInput,
   },
   chipActive: { borderColor: colors.borderStrong, backgroundColor: colors.surfaceElevated },
-  chipText: { fontSize: typography.sizeXs, color: colors.textSecondary },
-  chipTextActive: { color: colors.textPrimary, fontWeight: '600' },
+  chipText: { fontFamily: fonts.medium, fontSize: typography.sizeXs, color: colors.textSecondary },
+  chipTextActive: { fontFamily: fonts.semiBold, color: colors.textPrimary },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   switchCopy: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: typography.sizeBase, fontWeight: '500', color: colors.textPrimary },
-  rowSub: { fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17 },
-  rowValue: { fontSize: typography.sizeSm, color: colors.textSecondary, maxWidth: '62%' },
+  rowTitle: { fontFamily: fonts.medium, fontSize: typography.sizeBase, color: colors.textPrimary },
+  rowSub: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17 },
+  rowValue: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: colors.textSecondary, maxWidth: '62%' },
   divider: { height: 1, backgroundColor: colors.borderSubtle },
   accountCard: { gap: spacing.md },
+  verifiedBrandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  verifiedBrandText: { fontFamily: fonts.semiBold, fontSize: typography.sizeSm, color: colors.textPrimary },
   accountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  footnote: { fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17, marginTop: spacing.xs },
+  footnote: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17, marginTop: spacing.xs },
 });

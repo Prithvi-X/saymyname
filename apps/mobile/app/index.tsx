@@ -1,6 +1,7 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { colors } from '@/theme/tokens';
+import { StyleSheet, View } from 'react-native';
+import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
+import { signalColors, spacing } from '@/theme/tokens';
 
 /**
  * Root entry route (saymyname:///).
@@ -9,7 +10,8 @@ import { colors } from '@/theme/tokens';
 export default function RootIndex() {
   return (
     <View style={styles.screen}>
-      <ActivityIndicator size="large" color={colors.textSecondary} />
+      <PixelSignalMark variant="compact" size={40} centerTone="rose" />
+      <PixelLoadingIdentity size="sm" />
     </View>
   );
 }
@@ -17,8 +19,9 @@ export default function RootIndex() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: signalColors.void,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.lg,
   },
 });

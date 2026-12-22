@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { PixelSignalBackdrop, PixelSignalMark } from '@/components/brand';
 import { FormField, PrimaryButton, SurfaceCard } from '@/components/ui';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
 
 export default function VerifyOtpScreen() {
   const { email } = useLocalSearchParams<{ email?: string }>();
@@ -65,57 +66,73 @@ export default function VerifyOtpScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <Text style={styles.title}>Check your IITM inbox</Text>
-            <Text style={styles.subtitle}>
-              Enter the verification code sent to {email || 'your student email'}.
-            </Text>
-          </View>
+    <View style={styles.root}>
+      <PixelSignalBackdrop variant="auth" />
+      <SafeAreaView style={styles.safe}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            <View style={styles.header}>
+              <PixelSignalMark variant="compact" size={34} centerTone="rose" />
+              <Text style={styles.title}>Check your IITM inbox</Text>
+              <Text style={styles.subtitle}>
+                Enter the verification code sent to {email || 'your student email'}.
+              </Text>
+            </View>
 
-          <SurfaceCard padding="lg" style={styles.card}>
-            <FormField
-              label="Verification Code"
-              placeholder="123456"
-              value={otp}
-              onChangeText={(text) => setOtp(text.replace(/\D/g, '').slice(0, 6))}
-              keyboardType="number-pad"
-              textContentType="oneTimeCode"
-              maxLength={6}
-              error={error}
-              helperText={notice ?? undefined}
-            />
+            <SurfaceCard surface="signal" padding="lg" style={styles.card}>
+              <FormField
+                surface="signal"
+                label="Verification Code"
+                placeholder="123456"
+                value={otp}
+                onChangeText={(text) => setOtp(text.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                maxLength={6}
+                error={error}
+                helperText={notice ?? undefined}
+                style={styles.otpInput}
+              />
 
-            <PrimaryButton label="Verify Email" onPress={handleVerify} loading={loading} />
-            <PrimaryButton
-              label="Resend Code"
-              onPress={handleResend}
-              variant="secondary"
-              loading={resending}
-            />
-            <PrimaryButton
-              label="Back to Sign In"
-              onPress={() => router.back()}
-              variant="ghost"
-            />
-          </SurfaceCard>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              <PrimaryButton surface="signal" label="Verify Email" onPress={handleVerify} loading={loading} />
+              <PrimaryButton
+                surface="signal"
+                label="Resend Code"
+                onPress={handleResend}
+                variant="secondary"
+                loading={resending}
+              />
+              <PrimaryButton
+                surface="signal"
+                label="Back to Sign In"
+                onPress={() => router.back()}
+                variant="ghost"
+              />
+            </SurfaceCard>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.canvas },
+  root: { flex: 1, backgroundColor: signalColors.void },
+  safe: { flex: 1, backgroundColor: 'transparent' },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.xl },
   header: { gap: spacing.sm },
-  title: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: typography.sizeSm, color: colors.textSecondary, lineHeight: typography.lineHeightSm },
+  title: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: signalColors.chalk, letterSpacing: -0.4 },
+  subtitle: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: signalColors.silver, lineHeight: typography.lineHeightSm },
   card: { gap: spacing.md },
+  otpInput: {
+    fontFamily: fonts.semiBold,
+    fontSize: 22,
+    letterSpacing: 6,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
 });

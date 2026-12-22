@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -163,12 +163,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.sizeBase,
-    fontWeight: '600',
+    fontFamily: fonts.semiBold,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: typography.sizeXs,
+    fontFamily: fonts.regular,
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 17,
@@ -198,7 +199,7 @@ const styles = StyleSheet.create({
   },
   itemLabel: {
     fontSize: typography.sizeBase,
-    fontWeight: '500',
+    fontFamily: fonts.medium,
     color: colors.textPrimary,
   },
   itemDestructive: {
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
   },
   cancelLabel: {
     fontSize: typography.sizeBase,
-    fontWeight: '600',
+    fontFamily: fonts.semiBold,
     color: colors.textSecondary,
   },
 });

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Compass, Heart, MessageCircle, User } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { colors } from '@/theme/tokens';
+import { colors, signalColors } from '@/theme/tokens';
 
 function TabIcon({
   Icon,
@@ -94,6 +94,6 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   iconWrap: { alignItems: 'center', justifyContent: 'center', gap: 4 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.textPrimary },
-  dotSpacer: { width: 4, height: 4 },
+  dot: { width: 5, height: 5, borderRadius: 1, backgroundColor: signalColors.signalBlue },
+  dotSpacer: { width: 5, height: 5 },
 });

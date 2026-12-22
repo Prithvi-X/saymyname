@@ -1,11 +1,24 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { Slot, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import {
+  InstrumentSans_400Regular,
+  InstrumentSans_500Medium,
+  InstrumentSans_600SemiBold,
+  InstrumentSans_700Bold,
+} from '@expo-google-fonts/instrument-sans';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { ToastProvider } from '@/components/ui';
-import { colors } from '@/theme/tokens';
+import { signalColors, spacing } from '@/theme/tokens';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+const FONT_LOAD_TIMEOUT_MS = 2500;
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { stage } = useAuth();
@@ -53,7 +66,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   if (stage === 'loading') {
     return (
       <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color={colors.accentPrimary} />
+        <PixelSignalMark variant="compact" size={44} centerTone="rose" />
+        <PixelLoadingIdentity size="md" label="Loading SayMyName" />
       </View>
     );
   }
@@ -62,15 +76,42 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    InstrumentSans_400Regular,
+    InstrumentSans_500Medium,
+    InstrumentSans_600SemiBold,
+    InstrumentSans_700Bold,
+  });
+  const [fontTimedOut, setFontTimedOut] = useState(false);
+
+  const fontsReady = Boolean(fontsLoaded || fontError || fontTimedOut);
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) return;
+    const timer = setTimeout(() => {
+      setFontTimedOut(true);
+    }, FONT_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [fontsLoaded, fontError]);
+
+  useEffect(() => {
+    if (!fontsReady) return;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, [fontsReady]);
+
   return (
     <SafeAreaProvider>
       <ToastProvider>
         <AuthProvider>
           <StatusBar style="light" />
           <View style={styles.root}>
-            <AuthGate>
-              <Slot />
-            </AuthGate>
+            {fontsReady ? (
+              <AuthGate>
+                <Slot />
+              </AuthGate>
+            ) : (
+              <View style={styles.loadingScreen} />
+            )}
           </View>
         </AuthProvider>
       </ToastProvider>
@@ -81,12 +122,13 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: signalColors.void,
   },
   loadingScreen: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: signalColors.void,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.xl,
   },
 });

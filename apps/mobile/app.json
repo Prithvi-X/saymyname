@@ -7,10 +7,12 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "backgroundColor": "#0B0D10",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#070B16",
     "splash": {
+      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0B0D10"
+      "backgroundColor": "#070B16"
     },
     "ios": {
       "supportsTablet": false,
@@ -25,7 +27,8 @@
       "package": "in.saymyname.mobile",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0D10"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#070B16"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -37,7 +40,16 @@
       "expo-router",
       "expo-secure-store",
       "expo-asset",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#070B16",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,8 +17,9 @@ import {
   toggleTogetherBucketItem,
   type TogetherSpaceOverview,
 } from '@/lib/member-api';
+import { PixelEmptyStateArt, PixelLoadingIdentity, ThresholdMark } from '@/components/brand';
 import { ActionSheet, EmptyState, FormField, PrimaryButton, SurfaceCard, useToast } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 export default function TogetherSpaceScreen() {
   const { relationshipId } = useLocalSearchParams<{ relationshipId: string }>();
@@ -115,11 +115,12 @@ export default function TogetherSpaceScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
+          <PixelLoadingIdentity size="md" label="Loading space" />
         </View>
       ) : !space ? (
         <View style={styles.center}>
           <EmptyState
+            art={<PixelEmptyStateArt preset="no-matches" />}
             title="Space unavailable"
             description="This space is no longer active."
             actionLabel="Go Back"
@@ -128,6 +129,10 @@ export default function TogetherSpaceScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.thresholdBanner}>
+            <ThresholdMark variant="aligned" size="sm" />
+            <Text style={styles.thresholdCaption}>Private shared space · zero tracking</Text>
+          </View>
           {space.countdown ? (
             <SurfaceCard padding="lg" style={styles.card}>
               <Text style={styles.label}>Next milestone</Text>
@@ -265,20 +270,31 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderSubtle,
   },
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: typography.sizeLg, fontWeight: '600', color: colors.textPrimary },
-  center: { flex: 1, justifyContent: 'center' },
+  headerTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeLg, color: colors.textPrimary },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing['3xl'] },
+  thresholdBanner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+  },
+  thresholdCaption: {
+    fontFamily: fonts.medium,
+    fontSize: typography.sizeXs,
+    color: colors.textMuted,
+  },
   card: { gap: spacing.md },
-  label: { fontSize: typography.sizeXs, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  title: { fontSize: typography.sizeLg, fontWeight: '700', color: colors.textPrimary },
-  promptText: { fontSize: typography.sizeBase, fontWeight: '500', color: colors.textPrimary, lineHeight: 22 },
-  sub: { fontSize: typography.sizeSm, color: colors.textSecondary, lineHeight: 20 },
+  label: { fontFamily: fonts.semiBold, fontSize: typography.sizeXs, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  title: { fontFamily: fonts.bold, fontSize: typography.sizeLg, color: colors.textPrimary },
+  promptText: { fontFamily: fonts.medium, fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 22 },
+  sub: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: colors.textSecondary, lineHeight: 20 },
   answerBox: { gap: spacing.xs, backgroundColor: colors.surfaceElevated, borderRadius: radius.sm, padding: spacing.md },
-  answerPartner: { fontSize: typography.sizeSm, color: colors.textPrimary },
+  answerPartner: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textPrimary },
   bucketRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
-  bucketText: { fontSize: typography.sizeBase, color: colors.textPrimary, flex: 1 },
+  bucketText: { fontFamily: fonts.regular, fontSize: typography.sizeBase, color: colors.textPrimary, flex: 1 },
   bucketDone: { textDecorationLine: 'line-through', color: colors.textMuted },
   noteBox: { backgroundColor: colors.surfaceElevated, borderRadius: radius.sm, padding: spacing.md, gap: spacing.xs },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  noteTitle: { fontSize: typography.sizeSm, fontWeight: '600', color: colors.textPrimary },
+  noteTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeSm, color: colors.textPrimary },
 });

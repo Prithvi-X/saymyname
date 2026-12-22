@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export interface PortraitPhoto {
   id: string;
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   initials: {
     fontSize: 36,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
     letterSpacing: 1,
   },

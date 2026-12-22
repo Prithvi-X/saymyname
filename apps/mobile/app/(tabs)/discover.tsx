@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Dimensions,
   PanResponder,
@@ -16,7 +15,6 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
   ChevronUp,
-  Compass,
   Flag,
   Heart,
   MoreHorizontal,
@@ -42,6 +40,13 @@ import {
   formatShortLocation,
 } from '@/lib/formatters';
 import {
+  ConnectionSignalArt,
+  PixelEmptyStateArt,
+  PixelLoadingIdentity,
+  PixelSignalLockup,
+  PixelSignalMark,
+} from '@/components/brand';
+import {
   ActionSheet,
   BottomSheetModal,
   EmptyState,
@@ -52,7 +57,7 @@ import {
   SurfaceCard,
   useToast,
 } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
 type Gender = 'WOMAN' | 'MAN' | 'NON_BINARY';
 
@@ -326,7 +331,12 @@ export default function DiscoverTab() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.topBar}>
-        <Text style={styles.wordmark}>SayMyName</Text>
+        <PixelSignalLockup
+          size="sm"
+          markVariant="compact"
+          centerTone="rose"
+          dotColor={signalColors.signalBlue}
+        />
         {current ? (
           <Pressable
             onPress={() => setSafetyOpen(true)}
@@ -340,11 +350,12 @@ export default function DiscoverTab() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
+          <PixelLoadingIdentity size="md" label="Finding students" />
         </View>
       ) : needsSetup ? (
         <ScrollView contentContainerStyle={styles.setupWrap}>
           <SurfaceCard padding="lg" style={styles.setupCard}>
+            <PixelSignalMark variant="compact" size={28} centerTone="rose" />
             <Text style={styles.setupTitle}>Quick setup</Text>
             <View style={styles.group}>
               <Text style={styles.groupLabel}>I am</Text>
@@ -388,7 +399,7 @@ export default function DiscoverTab() {
       ) : error ? (
         <View style={styles.center}>
           <EmptyState
-            icon={<Compass size={32} color={colors.textMuted} />}
+            art={<PixelEmptyStateArt preset="no-discover-profiles" />}
             title="Could not load Discover"
             description={error}
             actionLabel="Retry"
@@ -398,7 +409,7 @@ export default function DiscoverTab() {
       ) : !current ? (
         <View style={styles.center}>
           <EmptyState
-            icon={<Compass size={32} color={colors.textMuted} />}
+            art={<PixelEmptyStateArt preset="no-discover-profiles" />}
             title="All caught up"
             description="New verified profiles will appear here soon."
             actionLabel="Refresh"
@@ -604,9 +615,15 @@ export default function DiscoverTab() {
       <BottomSheetModal
         visible={Boolean(matchBanner)}
         onClose={() => setMatchBanner(null)}
-        title="It's a match"
-        subtitle={`You and ${matchBanner?.name ?? ''} liked each other.`}
+        title="It's a mutual match"
+        subtitle={`You and ${matchBanner?.name ?? ''} liked each other independently.`}
       >
+        <View style={styles.matchStage}>
+          <ConnectionSignalArt state="aligned" animate />
+          <Text style={styles.matchStageCaption}>
+            Interval aligned · Mutual interest confirmed
+          </Text>
+        </View>
         <View style={styles.matchButtons}>
           {matchBanner?.conversationId ? (
             <PrimaryButton
@@ -681,14 +698,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xs + 2,
   },
-  wordmark: {
-    fontSize: typography.sizeXl,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    letterSpacing: -0.4,
-  },
   topIconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  center: { flex: 1, justifyContent: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   deckArea: {
     flex: 1,
@@ -731,9 +742,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(11, 13, 16, 0.3)',
   },
   stampLike: { left: 20, borderColor: colors.accentRose, transform: [{ rotate: '-14deg' }] },
-  stampLikeText: { fontSize: 26, fontWeight: '800', color: colors.accentRose, letterSpacing: 2 },
+  stampLikeText: { fontFamily: fonts.bold, fontSize: 26, color: colors.accentRose, letterSpacing: 2 },
   stampPass: { right: 20, borderColor: colors.textPrimary, transform: [{ rotate: '14deg' }] },
-  stampPassText: { fontSize: 26, fontWeight: '800', color: colors.textPrimary, letterSpacing: 2 },
+  stampPassText: { fontFamily: fonts.bold, fontSize: 26, color: colors.textPrimary, letterSpacing: 2 },
   stampInfo: {
     alignSelf: 'center',
     top: undefined,
@@ -741,7 +752,7 @@ const styles = StyleSheet.create({
     borderColor: colors.textPrimary,
     backgroundColor: 'rgba(11, 13, 16, 0.45)',
   },
-  stampInfoText: { fontSize: 16, fontWeight: '700', color: colors.white, letterSpacing: 1.4 },
+  stampInfoText: { fontFamily: fonts.bold, fontSize: 16, color: colors.white, letterSpacing: 1.4 },
   overlayContent: {
     position: 'absolute',
     left: 0,
@@ -758,12 +769,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs + 2,
   },
   overlayName: {
+    fontFamily: fonts.bold,
     fontSize: 28,
-    fontWeight: '700',
     color: colors.white,
     letterSpacing: -0.4,
   },
   overlayMeta: {
+    fontFamily: fonts.regular,
     fontSize: typography.sizeSm,
     color: 'rgba(240, 241, 238, 0.85)',
   },
@@ -802,32 +814,49 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.92 }], opacity: 0.82 },
 
   section: { gap: spacing.sm },
-  sectionTitle: { fontSize: typography.sizeXs, fontWeight: '600', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  intentionLine: { fontSize: typography.sizeSm, color: colors.textSecondary },
-  bio: { fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: typography.lineHeightBase },
+  sectionTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeXs, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  intentionLine: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
+  bio: { fontFamily: fonts.regular, fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: typography.lineHeightBase },
   promptBlock: {
     backgroundColor: colors.surfaceElevated,
     borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.xs,
   },
-  promptQuestion: { fontSize: typography.sizeXs, color: colors.textMuted },
-  promptAnswer: { fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 22 },
+  promptQuestion: { fontFamily: fonts.medium, fontSize: typography.sizeXs, color: colors.textMuted },
+  promptAnswer: { fontFamily: fonts.regular, fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: 22 },
   modalFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   footerMuted: { paddingVertical: spacing.sm },
-  footerMutedText: { fontSize: typography.sizeXs, color: colors.textMuted },
+  footerMutedText: { fontFamily: fonts.medium, fontSize: typography.sizeXs, color: colors.textMuted },
   footerActions: { flexDirection: 'row', gap: spacing.sm },
+  matchStage: {
+    backgroundColor: signalColors.void,
+    borderWidth: 1,
+    borderColor: signalColors.edge,
+    borderRadius: radius.md,
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  matchStageCaption: {
+    fontFamily: fonts.medium,
+    fontSize: typography.sizeXs,
+    color: signalColors.signalRoseText,
+    textAlign: 'center',
+  },
   matchButtons: { gap: spacing.md },
   setupWrap: { padding: spacing.xl, flexGrow: 1, justifyContent: 'center' },
   setupCard: { gap: spacing.lg },
-  setupTitle: { fontSize: typography.sizeXl, fontWeight: '700', color: colors.textPrimary },
+  setupTitle: { fontFamily: fonts.bold, fontSize: typography.sizeXl, color: colors.textPrimary },
   group: { gap: spacing.sm },
-  groupLabel: { fontSize: typography.sizeSm, fontWeight: '500', color: colors.textSecondary },
+  groupLabel: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tag: { backgroundColor: colors.surfaceElevated, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
-  tagText: { fontSize: typography.sizeXs, color: colors.textSecondary },
+  tagText: { fontFamily: fonts.medium, fontSize: typography.sizeXs, color: colors.textSecondary },
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceInput },
   chipSelected: { borderColor: colors.borderStrong, backgroundColor: colors.surfaceElevated },
-  chipText: { fontSize: typography.sizeSm, color: colors.textSecondary },
-  chipTextSelected: { color: colors.textPrimary, fontWeight: '600' },
+  chipText: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
+  chipTextSelected: { fontFamily: fonts.semiBold, color: colors.textPrimary },
 });

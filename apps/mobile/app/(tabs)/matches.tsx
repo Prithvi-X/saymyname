@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -10,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Flag, ShieldAlert, ShieldCheck, Sparkles, UserX } from 'lucide-react-native';
+import { Flag, ShieldAlert, ShieldCheck, UserX } from 'lucide-react-native';
 import {
   blockProfile,
   fetchMatches,
@@ -19,6 +18,7 @@ import {
   type MatchSummary,
 } from '@/lib/dating-api';
 import { formatProgramme } from '@/lib/formatters';
+import { PixelEmptyStateArt, PixelLoadingIdentity } from '@/components/brand';
 import {
   ActionSheet,
   BottomSheetModal,
@@ -28,7 +28,7 @@ import {
   PrimaryButton,
   useToast,
 } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 /**
  * Hidden deep-link route (matches live inside the Chats horizontal rail now).
@@ -68,7 +68,7 @@ export default function MatchesTab() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
+          <PixelLoadingIdentity size="md" label="Loading matches" />
         </View>
       ) : (
         <FlatList
@@ -86,7 +86,7 @@ export default function MatchesTab() {
           }
           ListEmptyComponent={
             <EmptyState
-              icon={<Sparkles size={32} color={colors.textMuted} />}
+              art={<PixelEmptyStateArt preset="no-matches" />}
               title="No matches yet"
               description="Mutual matches appear inside your Chats rail."
             />
@@ -216,16 +216,16 @@ export default function MatchesTab() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   topBar: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
-  heading: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary },
-  center: { flex: 1, justifyContent: 'center' },
+  heading: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: colors.textPrimary, letterSpacing: -0.4 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   list: { paddingHorizontal: spacing.md, gap: spacing.sm + 2 },
   row: { gap: spacing.sm + 2 },
   tile: { flex: 1, maxWidth: '48.8%' },
   tileFrame: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface, position: 'relative' },
-  tileName: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontSize: typography.sizeBase, fontWeight: '600', color: colors.white },
+  tileName: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: colors.white },
   modalFooter: { gap: spacing.xs },
   verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
-  verifiedText: { fontSize: typography.sizeSm, color: colors.textSecondary },
-  bio: { fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: typography.lineHeightBase },
+  verifiedText: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: colors.textSecondary },
+  bio: { fontFamily: fonts.regular, fontSize: typography.sizeBase, color: colors.textPrimary, lineHeight: typography.lineHeightBase },
 });

@@ -3,8 +3,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { OnboardingStepBar, PixelSignalBackdrop } from '@/components/brand';
 import { FormField, PrimaryButton, SurfaceCard } from '@/components/ui';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
 
 /**
  * Normalizes user input into strict YYYY-MM-DD:
@@ -67,42 +68,49 @@ export default function AgeGateScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.title}>Confirm your age</Text>
-          <Text style={styles.subtitle}>
-            SayMyName is strictly for verified adults (18+). Your exact birth date stays private
-            and is never shown on your profile.
-          </Text>
-        </View>
+    <View style={styles.root}>
+      <PixelSignalBackdrop variant="onboarding" />
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <OnboardingStepBar currentStep={0} />
 
-        <SurfaceCard padding="lg" style={styles.card}>
-          <FormField
-            label="Date of Birth"
-            placeholder="DD/MM/YYYY or YYYY-MM-DD"
-            value={dob}
-            onChangeText={(text) => {
-              setDob(text);
-              if (error) setError(null);
-            }}
-            keyboardType="numbers-and-punctuation"
-            helperText="Example: 15/05/2004"
-            error={error}
-          />
-          <PrimaryButton label="Continue" onPress={() => void handleSubmit()} loading={loading} />
-          <PrimaryButton label="Sign Out" onPress={() => void signOut()} variant="ghost" />
-        </SurfaceCard>
-      </ScrollView>
-    </SafeAreaView>
+          <View style={styles.header}>
+            <Text style={styles.title}>Confirm your age</Text>
+            <Text style={styles.subtitle}>
+              SayMyName is strictly for verified adults (18+). Your exact birth date stays private
+              and is never shown on your profile.
+            </Text>
+          </View>
+
+          <SurfaceCard surface="signal" padding="lg" style={styles.card}>
+            <FormField
+              surface="signal"
+              label="Date of Birth"
+              placeholder="DD/MM/YYYY or YYYY-MM-DD"
+              value={dob}
+              onChangeText={(text) => {
+                setDob(text);
+                if (error) setError(null);
+              }}
+              keyboardType="numbers-and-punctuation"
+              helperText="Example: 15/05/2004"
+              error={error}
+            />
+            <PrimaryButton surface="signal" label="Continue" onPress={() => void handleSubmit()} loading={loading} />
+            <PrimaryButton surface="signal" label="Sign Out" onPress={() => void signOut()} variant="ghost" />
+          </SurfaceCard>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.canvas },
+  root: { flex: 1, backgroundColor: signalColors.void },
+  safe: { flex: 1, backgroundColor: 'transparent' },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.xl },
   header: { gap: spacing.sm },
-  title: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: typography.sizeSm, color: colors.textSecondary, lineHeight: typography.lineHeightSm },
+  title: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: signalColors.chalk, letterSpacing: -0.4 },
+  subtitle: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: signalColors.silver, lineHeight: typography.lineHeightSm },
   card: { gap: spacing.lg },
 });

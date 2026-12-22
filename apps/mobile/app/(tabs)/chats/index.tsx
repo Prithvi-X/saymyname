@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -12,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Flag, MessageCircle, ShieldAlert, UserX } from 'lucide-react-native';
+import { Flag, ShieldAlert, UserX } from 'lucide-react-native';
 import {
   blockProfile,
   fetchConversations,
@@ -23,8 +22,9 @@ import {
   type MatchSummary,
 } from '@/lib/dating-api';
 import { formatRelativeTime } from '@/lib/formatters';
+import { PixelEmptyStateArt, PixelLoadingIdentity } from '@/components/brand';
 import { ActionSheet, EmptyState, useToast } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
 export default function ChatsListScreen() {
   const router = useRouter();
@@ -85,7 +85,7 @@ export default function ChatsListScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
+          <PixelLoadingIdentity size="md" label="Loading conversations" />
         </View>
       ) : (
         <FlatList
@@ -161,7 +161,7 @@ export default function ChatsListScreen() {
           ListEmptyComponent={
             matches.length === 0 ? (
               <EmptyState
-                icon={<MessageCircle size={32} color={colors.textMuted} />}
+                art={<PixelEmptyStateArt preset="no-conversations" />}
                 title="No messages yet"
                 description="Your mutual matches appear here for 1-tap chat."
               />
@@ -283,8 +283,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
   },
-  heading: { fontSize: typography.size2xl, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.4 },
-  center: { flex: 1, justifyContent: 'center' },
+  heading: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: colors.textPrimary, letterSpacing: -0.4 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   list: { paddingBottom: spacing.xl },
 
@@ -294,16 +294,16 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sectionLabel: {
+    fontFamily: fonts.semiBold,
     fontSize: typography.sizeXs,
-    fontWeight: '600',
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.7,
     paddingHorizontal: spacing.xl,
   },
   sectionLabelMessages: {
+    fontFamily: fonts.semiBold,
     fontSize: typography.sizeXs,
-    fontWeight: '600',
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.7,
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     padding: 2,
     borderWidth: 1.5,
-    borderColor: colors.accentRose,
+    borderColor: signalColors.signalRose,
   },
   matchAvatar: {
     flex: 1,
@@ -336,9 +336,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   matchName: {
+    fontFamily: fonts.medium,
     fontSize: typography.sizeXs,
     color: colors.textPrimary,
-    fontWeight: '500',
   },
 
   row: {
@@ -360,13 +360,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: typography.sizeSm, fontWeight: '700', color: colors.textMuted },
+  avatarText: { fontFamily: fonts.bold, fontSize: typography.sizeSm, color: colors.textMuted },
   rowCopy: { flex: 1, gap: 3 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  rowName: { fontSize: typography.sizeBase, fontWeight: '600', color: colors.textPrimary, flex: 1 },
-  timeText: { fontSize: typography.sizeXs, color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  rowName: { fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: colors.textPrimary, flex: 1 },
+  timeText: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   rowBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  rowPreview: { fontSize: typography.sizeSm, color: colors.textSecondary, flex: 1 },
-  rowPreviewUnread: { color: colors.textPrimary, fontWeight: '500' },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentRose },
+  rowPreview: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: colors.textSecondary, flex: 1 },
+  rowPreviewUnread: { fontFamily: fonts.medium, color: colors.textPrimary },
+  unreadDot: { width: 7, height: 7, borderRadius: 1.5, backgroundColor: colors.accentRose },
 });

@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, signalColors, spacing, typography } from '@/theme/tokens';
 
-export type ToastTone = 'default' | 'success' | 'match' | 'error';
+export type ToastTone = 'default' | 'success' | 'match' | 'error' | 'info';
 
 export interface ToastOptions {
   message: string;
@@ -77,7 +77,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         ? colors.accentRose
         : active?.tone === 'success'
           ? colors.success
-          : colors.textSecondary;
+          : active?.tone === 'info'
+            ? signalColors.signalBlue
+            : colors.textSecondary;
+
+  const actionColor =
+    active?.tone === 'info' ? signalColors.accentBlueText : colors.accentRose;
 
   return (
     <ToastContext.Provider value={{ showToast }}>
@@ -109,7 +114,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 }}
                 style={styles.actionBtn}
               >
-                <Text style={styles.actionText}>{active.actionLabel}</Text>
+                <Text style={[styles.actionText, { color: actionColor }]}>{active.actionLabel}</Text>
               </Pressable>
             ) : null}
           </Animated.View>
@@ -142,7 +147,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    borderRadius: radius.full,
+    borderRadius: 10,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
     maxWidth: '94%',
@@ -153,14 +158,14 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 1.5,
   },
   message: {
     color: colors.textPrimary,
     fontSize: typography.sizeSm,
-    fontWeight: '500',
+    fontFamily: fonts.medium,
     flexShrink: 1,
   },
   actionBtn: {
@@ -170,6 +175,6 @@ const styles = StyleSheet.create({
   actionText: {
     color: colors.accentRose,
     fontSize: typography.sizeSm,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

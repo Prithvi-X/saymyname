@@ -13,7 +13,7 @@ import {
 import { X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -183,11 +183,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.sizeLg,
-    fontWeight: '600',
+    fontFamily: fonts.semiBold,
     color: colors.textPrimary,
   },
   subtitle: {
     fontSize: typography.sizeXs,
+    fontFamily: fonts.regular,
     color: colors.textSecondary,
     marginTop: 2,
   },

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -11,7 +10,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Heart } from 'lucide-react-native';
 import {
   fetchReceivedLikes,
   likeBackReceived,
@@ -19,6 +17,7 @@ import {
   type ReceivedLikeItem,
 } from '@/lib/dating-api';
 import { formatProgramme } from '@/lib/formatters';
+import { PixelEmptyStateArt, PixelLoadingIdentity } from '@/components/brand';
 import {
   BottomSheetModal,
   EmptyState,
@@ -27,7 +26,7 @@ import {
   PrimaryButton,
   useToast,
 } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 export default function LikesTab() {
   const router = useRouter();
@@ -113,7 +112,7 @@ export default function LikesTab() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
+          <PixelLoadingIdentity size="md" label="Loading likes" />
         </View>
       ) : (
         <FlatList
@@ -131,7 +130,7 @@ export default function LikesTab() {
           }
           ListEmptyComponent={
             <EmptyState
-              icon={<Heart size={32} color={colors.textMuted} />}
+              art={<PixelEmptyStateArt preset="no-incoming-likes" />}
               title="No likes yet"
               description="When someone likes you, they appear here."
             />
@@ -209,17 +208,18 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   heading: {
+    fontFamily: fonts.bold,
     fontSize: typography.size2xl,
-    fontWeight: '700',
     color: colors.textPrimary,
     letterSpacing: -0.4,
   },
   count: {
+    fontFamily: fonts.medium,
     fontSize: typography.sizeSm,
     color: colors.textMuted,
     fontVariant: ['tabular-nums'],
   },
-  center: { flex: 1, justifyContent: 'center' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   list: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm + 2 },
   row: { gap: spacing.sm + 2 },
@@ -238,8 +238,8 @@ const styles = StyleSheet.create({
     bottom: spacing.md,
   },
   tileName: {
+    fontFamily: fonts.semiBold,
     fontSize: typography.sizeBase,
-    fontWeight: '600',
     color: colors.white,
   },
   sheetActions: { flexDirection: 'row', gap: spacing.md },

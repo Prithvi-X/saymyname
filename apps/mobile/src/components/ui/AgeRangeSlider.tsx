@@ -7,7 +7,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 export interface AgeRangeSliderProps {
   min?: number;
@@ -157,12 +157,12 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: typography.sizeSm,
-    fontWeight: '500',
+    fontFamily: fonts.medium,
     color: colors.textSecondary,
   },
   readout: {
     fontSize: typography.sizeBase,
-    fontWeight: '600',
+    fontFamily: fonts.semiBold,
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },

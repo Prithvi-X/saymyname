@@ -13,8 +13,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { PixelSignalBackdrop, PixelSignalLockup } from '@/components/brand';
 import { FormField, PrimaryButton, SegmentedControl, SurfaceCard } from '@/components/ui';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -171,102 +172,124 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
+    <View style={styles.root}>
+      <PixelSignalBackdrop variant="auth" />
+      <SafeAreaView style={styles.safe}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.brandBlock}>
-            <Text style={styles.brand}>SayMyName</Text>
-            <Text style={styles.tagline}>
-              Private, intentional dating for verified 18+ IIT Madras non-campus BS students.
-            </Text>
-          </View>
-
-          <SurfaceCard padding="lg" style={styles.card}>
-            <PrimaryButton
-              label="Continue with IITM Google"
-              onPress={() => void handleGoogleSignIn()}
-              loading={googleLoading}
-              disabled={loading}
-            />
-
-            <View style={styles.orRow}>
-              <View style={styles.orLine} />
-              <Text style={styles.orText}>or use email</Text>
-              <View style={styles.orLine} />
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.brandBlock}>
+              <Text style={styles.eyebrow}>MEMBER ACCESS · 18+ IITM BS</Text>
+              <PixelSignalLockup
+                size="lg"
+                centerTone="rose"
+                dotColor={signalColors.signalBlue}
+              />
+              <Text style={styles.headline}>
+                {'Two identities.\nOne quiet interval.'}
+              </Text>
+              <Text style={styles.tagline}>
+                Verified 18+ adults enrolled across the four official IIT Madras non-campus BS
+                programme families.
+              </Text>
             </View>
 
-            <SegmentedControl<AuthMode>
-              options={[
-                { value: 'login', label: 'Sign In' },
-                { value: 'register', label: 'Create Account' },
-              ]}
-              value={mode}
-              onChange={(next) => {
-                setMode(next);
-                setError(null);
-              }}
-            />
-
-            <FormField
-              label="IITM BS Email"
-              placeholder="rollnumber@ds.study.iitm.ac.in"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="emailAddress"
-            />
-
-            {mode === 'register' && (
-              <FormField
-                label="Display Name (optional)"
-                placeholder="First name or pseudonym"
-                value={displayName}
-                onChangeText={setDisplayName}
-                helperText="Your roll number and email prefix never appear on your profile."
+            <SurfaceCard surface="signal" padding="lg" style={styles.card}>
+              <PrimaryButton
+                surface="signal"
+                label="Continue with IITM Google"
+                onPress={() => void handleGoogleSignIn()}
+                loading={googleLoading}
+                disabled={loading}
               />
-            )}
 
-            <FormField
-              label="Password"
-              placeholder="Minimum 8 characters"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              textContentType={mode === 'login' ? 'password' : 'newPassword'}
-              error={error}
-            />
+              <View style={styles.orRow}>
+                <View style={styles.orLine} />
+                <Text style={styles.orText}>or use email</Text>
+                <View style={styles.orLine} />
+              </View>
 
-            <PrimaryButton
-              label={mode === 'login' ? 'Sign In' : 'Continue with Email'}
-              variant="secondary"
-              onPress={handleSubmit}
-              loading={loading}
-              disabled={googleLoading}
-            />
-          </SurfaceCard>
+              <SegmentedControl<AuthMode>
+                surface="signal"
+                options={[
+                  { value: 'login', label: 'Sign In' },
+                  { value: 'register', label: 'Create Account' },
+                ]}
+                value={mode}
+                onChange={(next) => {
+                  setMode(next);
+                  setError(null);
+                }}
+              />
 
-          <Text style={styles.disclaimer}>
-            Independent platform for eligible IIT Madras non-campus BS students. Not owned,
-            endorsed, or operated by IIT Madras.
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              <FormField
+                surface="signal"
+                label="IITM BS Email"
+                placeholder="rollnumber@ds.study.iitm.ac.in"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                textContentType="emailAddress"
+              />
+
+              {mode === 'register' && (
+                <FormField
+                  surface="signal"
+                  label="Display Name (optional)"
+                  placeholder="First name or pseudonym"
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                  helperText="Your roll number and email prefix never appear on your profile."
+                />
+              )}
+
+              <FormField
+                surface="signal"
+                label="Password"
+                placeholder="Minimum 8 characters"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                textContentType={mode === 'login' ? 'password' : 'newPassword'}
+                error={error}
+              />
+
+              <PrimaryButton
+                surface="signal"
+                label={mode === 'login' ? 'Sign In' : 'Continue with Email'}
+                variant="secondary"
+                onPress={handleSubmit}
+                loading={loading}
+                disabled={googleLoading}
+              />
+            </SurfaceCard>
+
+            <Text style={styles.disclaimer}>
+              Independent platform for eligible IIT Madras non-campus BS students. Not owned,
+              endorsed, or operated by IIT Madras.
+            </Text>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: signalColors.void,
+  },
   safe: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: 'transparent',
   },
   flex: {
     flex: 1,
@@ -278,17 +301,26 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
   brandBlock: {
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
-  brand: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    letterSpacing: -0.5,
+  eyebrow: {
+    fontFamily: fonts.semiBold,
+    fontSize: 11,
+    color: signalColors.signalCyanSoft,
+    letterSpacing: 1.4,
+  },
+  headline: {
+    fontFamily: fonts.bold,
+    fontSize: 30,
+    lineHeight: 36,
+    color: signalColors.chalk,
+    letterSpacing: -0.6,
+    marginTop: spacing.xs,
   },
   tagline: {
+    fontFamily: fonts.regular,
     fontSize: typography.sizeSm,
-    color: colors.textSecondary,
+    color: signalColors.silver,
     lineHeight: typography.lineHeightSm,
   },
   card: {
@@ -302,15 +334,17 @@ const styles = StyleSheet.create({
   orLine: {
     flex: 1,
     height: 1,
-    backgroundColor: colors.borderSubtle,
+    backgroundColor: signalColors.edge,
   },
   orText: {
+    fontFamily: fonts.medium,
     fontSize: typography.sizeXs,
-    color: colors.textMuted,
+    color: signalColors.ash,
   },
   disclaimer: {
+    fontFamily: fonts.regular,
     fontSize: typography.sizeXs,
-    color: colors.textMuted,
+    color: signalColors.ash,
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: spacing.md,
