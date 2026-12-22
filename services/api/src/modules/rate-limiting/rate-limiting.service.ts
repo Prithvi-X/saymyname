@@ -5,6 +5,7 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
@@ -120,7 +121,7 @@ export class RateLimitingService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly keyService: RateLimitKeyService,
-    store?: RateLimitStore,
+    @Optional() store?: RateLimitStore,
   ) {
     this.store = store || createConfiguredRateLimitStore(process.env);
     const isProd = process.env.NODE_ENV === 'production';
