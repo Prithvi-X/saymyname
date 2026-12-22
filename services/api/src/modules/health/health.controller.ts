@@ -9,7 +9,7 @@ import { RateLimitingService } from '../rate-limiting/rate-limiting.service';
 @Controller('health')
 export class HealthController {
   constructor(
-    private readonly prisma: PrismaService,
+    @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly rateLimitingService?: RateLimitingService,
   ) {}
 
@@ -41,6 +41,16 @@ export class HealthController {
   @ApiResponse({ status: 200, description: 'Service dependencies are ready' })
   @ApiResponse({ status: 503, description: 'Required dependency unavailable' })
   async readiness() {
+    if (!this.prisma) {
+      throw new ServiceUnavailableException({
+        status: 'not_ready',
+        service: 'saymyname-api',
+        timestamp: new Date().toISOString(),
+        checks: {
+          database: 'unconfigured',
+        },
+      });
+    }
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return {
