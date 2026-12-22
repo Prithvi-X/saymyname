@@ -12,6 +12,7 @@ import type { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { getBillingRuntimeConfig } from './billing.config';
 import { BillingCheckoutService, safeHexEqual } from './billing-checkout.service';
+import { SkipRateLimit } from '../rate-limiting/rate-limit-policy';
 
 @Controller('billing/webhooks')
 export class BillingWebhookController {
@@ -25,6 +26,7 @@ export class BillingWebhookController {
    * Protected by raw-body HMAC-SHA256 signature verification + unique event idempotency.
    */
   @Post('razorpay')
+  @SkipRateLimit()
   @HttpCode(HttpStatus.OK)
   async handleRazorpayWebhook(
     @Req() req: Request & { rawBody?: Buffer },

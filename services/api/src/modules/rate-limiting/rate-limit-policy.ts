@@ -307,6 +307,32 @@ export const DEFAULT_RATE_LIMIT_POLICIES: Record<
     ],
   },
 
+  billing_order: {
+    name: 'billing_order',
+    message: 'Too many checkout attempts. Please wait a moment before trying again.',
+    rules: [
+      { id: 'acct_min', scope: 'account', limit: 10, windowSec: 60 },
+      { id: 'acct_hour', scope: 'account', limit: 30, windowSec: 3600 },
+      { id: 'ip_min', scope: 'ip', limit: 15, windowSec: 60 },
+    ],
+  },
+  billing_write: {
+    name: 'billing_write',
+    message: 'Too many billing requests. Please pause briefly.',
+    rules: [
+      { id: 'acct_min', scope: 'account', limit: 20, windowSec: 60 },
+      { id: 'ip_min', scope: 'ip', limit: 30, windowSec: 60 },
+    ],
+  },
+  billing_read: {
+    name: 'billing_read',
+    message: 'Too many billing status requests. Please slow down.',
+    rules: [
+      { id: 'acct_min', scope: 'account', limit: 60, windowSec: 60 },
+      { id: 'ip_min', scope: 'ip', limit: 90, windowSec: 60 },
+    ],
+  },
+
   profiles_presign: {
     name: 'profiles_presign',
     message: 'Too many photo upload initializations. Please wait before uploading more.',

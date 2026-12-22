@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../identity/guards/jwt-auth.guard';
 import { RelationshipSpaceService } from './relationship-space.service';
+import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
 
 @ApiTags('Together Space')
 @ApiBearerAuth()
@@ -23,11 +24,13 @@ export class RelationshipSpaceController {
   constructor(private readonly spaceService: RelationshipSpaceService) {}
 
   @Get(':id/space')
+  @RateLimitPolicy('together_read')
   getSpace(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.spaceService.getSpaceOverview(id, req.user.sub);
   }
 
   @Put(':id/countdown')
+  @RateLimitPolicy('together_write')
   upsertCountdown(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -37,6 +40,7 @@ export class RelationshipSpaceController {
   }
 
   @Post(':id/daily-prompt')
+  @RateLimitPolicy('together_write')
   submitDailyPrompt(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -46,6 +50,7 @@ export class RelationshipSpaceController {
   }
 
   @Post(':id/memories')
+  @RateLimitPolicy('together_write')
   addMemory(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -55,6 +60,7 @@ export class RelationshipSpaceController {
   }
 
   @Delete(':id/memories/:memoryId')
+  @RateLimitPolicy('together_write')
   deleteMemory(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -64,6 +70,7 @@ export class RelationshipSpaceController {
   }
 
   @Post(':id/bucket-list')
+  @RateLimitPolicy('together_write')
   addBucketItem(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -73,6 +80,7 @@ export class RelationshipSpaceController {
   }
 
   @Patch(':id/bucket-list/:itemId')
+  @RateLimitPolicy('together_write')
   toggleBucketItem(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -82,6 +90,7 @@ export class RelationshipSpaceController {
   }
 
   @Delete(':id/bucket-list/:itemId')
+  @RateLimitPolicy('together_write')
   deleteBucketItem(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -91,6 +100,7 @@ export class RelationshipSpaceController {
   }
 
   @Post(':id/notes')
+  @RateLimitPolicy('together_write')
   createNote(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -100,6 +110,7 @@ export class RelationshipSpaceController {
   }
 
   @Get(':id/notes')
+  @RateLimitPolicy('together_read')
   listNotes(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.spaceService.listScheduledNotes(id, req.user.sub);
   }
