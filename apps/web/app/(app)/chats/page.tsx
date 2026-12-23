@@ -74,7 +74,7 @@ import {
   isNonTerminalCallUiPhase,
   mapCallTerminalPhase,
 } from '../../../lib/calling-state';
-import { MicIcon, SendIcon, ShieldIcon } from '../../../components/icons';
+import { LockIcon, MicIcon, SendIcon, ShieldIcon } from '../../../components/icons';
 import { ConversationListPane } from '../../../components/chats/ConversationListPane';
 import { ThreadHeader, type ChatModalKind } from '../../../components/chats/ThreadHeader';
 import { MessageStreamItem } from '../../../components/chats/MessageStreamItem';
