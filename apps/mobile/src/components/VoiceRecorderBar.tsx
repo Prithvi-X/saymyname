@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   RecordingPresets,
@@ -28,15 +28,31 @@ function formatTimer(seconds: number): string {
 /**
  * Compact inline recorder bar replacing the text composer while recording a voice note.
  * Records M4A/AAC (audio/mp4) matching backend MIME validation rules (1–120s).
+ *
+ * Uses callback refs and a wall-clock fallback timer so parent re-renders NEVER
+ * cancel recording mid-clip and Android OEMs with lagging durationMillis still work cleanly.
  */
 export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBarProps) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const state = useAudioRecorderState(recorder, 200);
+  const recState = useAudioRecorderState(recorder, 250);
   const [finishing, setFinishing] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [wallElapsedSec, setWallElapsedSec] = useState(0);
+
   const pulse = useRef(new Animated.Value(1)).current;
   const startedRef = useRef(false);
+  const startedAtMsRef = useRef<number>(0);
+  const stoppingRef = useRef(false);
 
-  const elapsedSec = Math.floor((state.durationMillis ?? 0) / 1000);
+  const onSendRef = useRef(onSend);
+  const onCancelRef = useRef(onCancel);
+  const onErrorRef = useRef(onError);
+  onSendRef.current = onSend;
+  onCancelRef.current = onCancel;
+  onErrorRef.current = onError;
+
+  const reportedSec = Math.floor((recState.durationMillis ?? 0) / 1000);
+  const elapsedSec = Math.max(reportedSec, wallElapsedSec);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -49,77 +65,101 @@ export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBar
     return () => loop.stop();
   }, [pulse]);
 
+  // Wall-clock elapsed timer so OEM Android devices (Realme/MIUI/OnePlus) always tick smoothly
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setInterval(() => {
+      const secs = Math.floor((Date.now() - startedAtMsRef.current) / 1000);
+      setWallElapsedSec(secs);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [ready]);
+
+  // Start recording ONCE on mount (never re-trigger on parent callback identity changes!)
   useEffect(() => {
     let cancelled = false;
     const start = async () => {
       try {
         const perm = await requestRecordingPermissionsAsync();
+        if (cancelled) return;
         if (!perm.granted) {
-          onError('Allow microphone access to record voice notes.');
-          onCancel();
+          onErrorRef.current('Allow microphone access in Settings to record voice notes.');
+          onCancelRef.current();
           return;
         }
         await setAudioModeAsync({
           allowsRecording: true,
           playsInSilentMode: true,
         });
-        await recorder.prepareToRecordAsync();
+        if (cancelled) return;
+        await recorder.prepareToRecordAsync(RecordingPresets.HIGH_QUALITY);
         if (cancelled) return;
         recorder.record();
         startedRef.current = true;
+        startedAtMsRef.current = Date.now();
+        setReady(true);
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          onError('Could not start microphone recording.');
-          onCancel();
+          const detail = err instanceof Error ? err.message : 'Microphone unavailable';
+          onErrorRef.current(`Could not record: ${detail}`);
+          onCancelRef.current();
         }
       }
     };
     void start();
     return () => {
       cancelled = true;
-      if (startedRef.current) {
+      if (startedRef.current && !stoppingRef.current) {
+        startedRef.current = false;
         void recorder.stop().catch(() => undefined);
         void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(
           () => undefined,
         );
       }
     };
-  }, [onCancel, onError, recorder]);
+  }, [recorder]);
 
-  const finishAndSend = async () => {
-    if (finishing || !startedRef.current) return;
+  const finishAndSend = useCallback(async () => {
+    if (stoppingRef.current || !startedRef.current) return;
+    stoppingRef.current = true;
     setFinishing(true);
     try {
-      const durationSec = Math.max(1, Math.round((state.durationMillis ?? 0) / 1000));
+      const wallMs = startedAtMsRef.current > 0 ? Date.now() - startedAtMsRef.current : 0;
+      const bestMs = Math.max(recState.durationMillis ?? 0, wallMs);
+      const durationSec = Math.max(
+        1,
+        Math.min(VOICE_NOTE_MAX_DURATION_SEC, Math.round(bestMs / 1000)),
+      );
       startedRef.current = false;
       await recorder.stop();
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const uri = recorder.uri;
       if (!uri) {
-        onError('Recording could not be saved. Please try again.');
-        onCancel();
+        onErrorRef.current('Recording could not be saved. Please try again.');
+        onCancelRef.current();
         return;
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onSend(uri, durationSec);
-    } catch {
-      onError('Could not finalize voice note.');
-      onCancel();
+      onSendRef.current(uri, durationSec);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Unknown error';
+      onErrorRef.current(`Could not finalize voice note: ${detail}`);
+      onCancelRef.current();
     } finally {
       setFinishing(false);
     }
-  };
+  }, [recState.durationMillis, recorder]);
 
   useEffect(() => {
-    if (elapsedSec >= VOICE_NOTE_MAX_DURATION_SEC && startedRef.current && !finishing) {
+    if (elapsedSec >= VOICE_NOTE_MAX_DURATION_SEC && startedRef.current && !stoppingRef.current) {
       void finishAndSend();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elapsedSec]);
+  }, [elapsedSec, finishAndSend]);
 
-  const handleCancel = async () => {
-    if (finishing) return;
+  const handleCancel = useCallback(async () => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
     setFinishing(true);
     try {
       if (startedRef.current) {
@@ -131,9 +171,11 @@ export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBar
       }
     } finally {
       void Haptics.selectionAsync();
-      onCancel();
+      onCancelRef.current();
     }
-  };
+  }, [recorder]);
+
+  const canSend = ready && !finishing && elapsedSec >= 1;
 
   return (
     <View style={styles.bar}>
@@ -150,14 +192,14 @@ export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBar
       <View style={styles.status}>
         <Animated.View style={[styles.dot, { opacity: pulse }]} />
         <Text style={styles.timer}>
-          {formatTimer(elapsedSec)} / {formatTimer(VOICE_NOTE_MAX_DURATION_SEC)}
+          {ready ? `${formatTimer(elapsedSec)} / ${formatTimer(VOICE_NOTE_MAX_DURATION_SEC)}` : 'Starting mic…'}
         </Text>
       </View>
 
       <Pressable
         onPress={() => void finishAndSend()}
-        disabled={finishing || (state.durationMillis ?? 0) < 400}
-        style={[styles.sendBtn, (finishing || (state.durationMillis ?? 0) < 400) && styles.disabled]}
+        disabled={!canSend}
+        style={[styles.sendBtn, !canSend && styles.disabled]}
         accessibilityRole="button"
         accessibilityLabel="Send voice note"
       >

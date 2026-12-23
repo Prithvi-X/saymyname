@@ -465,6 +465,27 @@ export default function ConversationScreen() {
     [account?.id, conversationId, refreshBadges, showToast],
   );
 
+  const handleRecorderCancel = useCallback(() => {
+    setRecording(false);
+  }, []);
+
+  const handleRecorderError = useCallback(
+    (msg: string) => {
+      showToast({ message: msg, tone: 'error' });
+    },
+    [showToast],
+  );
+
+  const handleCallClose = useCallback(
+    (reason?: string) => {
+      setCallState({ visible: false, callId: null, direction: 'outgoing' });
+      if (reason) {
+        showToast({ message: reason, tone: 'default', durationMs: 1800 });
+      }
+    },
+    [showToast],
+  );
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
@@ -626,9 +647,9 @@ export default function ConversationScreen() {
         >
           {recording ? (
             <VoiceRecorderBar
-              onSend={(uri, sec) => void handleSendVoiceNote(uri, sec)}
-              onCancel={() => setRecording(false)}
-              onError={(msg) => showToast({ message: msg, tone: 'error' })}
+              onSend={handleSendVoiceNote}
+              onCancel={handleRecorderCancel}
+              onError={handleRecorderError}
             />
           ) : (
             <>
@@ -675,12 +696,7 @@ export default function ConversationScreen() {
         initialStatus={callState.initialStatus}
         initialToken={callState.token}
         initialLivekitUrl={callState.livekitUrl}
-        onClose={(reason) => {
-          setCallState({ visible: false, callId: null, direction: 'outgoing' });
-          if (reason) {
-            showToast({ message: reason, tone: 'default', durationMs: 1800 });
-          }
-        }}
+        onClose={handleCallClose}
       />
 
       <ProfileDetailSheet

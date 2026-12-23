@@ -1,5 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+
+// Register WebRTC globals for LiveKit BEFORE any module imports livekit-client.
+// Safe try/catch so standard Expo Go (without WebRTC native binaries) never crashes on boot.
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const livekitRn = require('@livekit/react-native') as { registerGlobals?: () => void };
+  if (typeof livekitRn?.registerGlobals === 'function') {
+    livekitRn.registerGlobals();
+  }
+} catch {
+  // Running in Expo Go or runtime without native WebRTC
+}
+
 import { useFonts } from 'expo-font';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';

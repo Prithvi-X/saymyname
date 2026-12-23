@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Pause, Play } from 'lucide-react-native';
@@ -21,7 +21,8 @@ function formatSeconds(totalSec: number): string {
 
 /**
  * Inline voice-note player inside chat bubbles.
- * Downloads & caches audio lazily ONLY when the user taps Play.
+ * Initializes a single AudioPlayer instance (null source) and lazy-loads/replaces
+ * only when the user taps Play so native players are never recreated mid-play.
  */
 export function VoiceNoteBubble({
   mediaId,
@@ -29,10 +30,10 @@ export function VoiceNoteBubble({
   isMine,
 }: VoiceNoteBubbleProps) {
   const { showToast } = useToast();
-  const [sourceUri, setSourceUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const loadedUriRef = useRef<string | null>(null);
 
-  const player = useAudioPlayer(sourceUri);
+  const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
 
   useEffect(() => {
@@ -61,10 +62,10 @@ export function VoiceNoteBubble({
         playsInSilentMode: true,
       });
 
-      if (!sourceUri) {
+      if (!loadedUriRef.current) {
         setLoading(true);
         const uri = await getCachedVoiceNoteUri(mediaId);
-        setSourceUri(uri);
+        loadedUriRef.current = uri;
         player.replace({ uri });
         player.play();
         return;
@@ -79,6 +80,7 @@ export function VoiceNoteBubble({
         player.play();
       }
     } catch (err) {
+      loadedUriRef.current = null;
       showToast({
         message: err instanceof Error ? err.message : 'Could not play voice note',
         tone: 'error',
