@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -39,6 +40,36 @@ import { PixelLoadingIdentity } from '@/components/brand';
 import { ActionSheet, useToast } from '@/components/ui';
 import { chatColors, colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
+function generateClientUuid(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function mergeMessages(serverList: ChatMessage[], currentList: ChatMessage[]): ChatMessage[] {
+  const serverIds = new Set(serverList.map((m) => m.id));
+  const serverUuids = new Set(
+    serverList.map((m) => m.clientAssignedUuid).filter((u): u is string => Boolean(u)),
+  );
+  const localUnsynced = currentList.filter(
+    (m) =>
+      (m.pending || m.failed) &&
+      !serverIds.has(m.id) &&
+      !(m.clientAssignedUuid && serverUuids.has(m.clientAssignedUuid)),
+  );
+
+  const sortedServer = [...serverList].sort((a, b) => {
+    if (typeof a.sequenceNo === 'number' && typeof b.sequenceNo === 'number') {
+      return a.sequenceNo - b.sequenceNo;
+    }
+    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+  });
+
+  return [...sortedServer, ...localUnsynced];
+}
+
 export default function ConversationScreen() {
   const params = useLocalSearchParams<{
     conversationId: string;
@@ -66,6 +97,8 @@ export default function ConversationScreen() {
   const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
   const wsRef = useRef<RealtimeClient | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const syncInFlightRef = useRef(false);
+  const syncQueuedRef = useRef(false);
 
   // Explicit Android keyboard height tracking so the composer ALWAYS stays above the keyboard
   useEffect(() => {
@@ -109,12 +142,34 @@ export default function ConversationScreen() {
     [conversationId],
   );
 
+  const syncMessages = useCallback(async () => {
+    if (!conversationId) return;
+    if (syncInFlightRef.current) {
+      syncQueuedRef.current = true;
+      return;
+    }
+    syncInFlightRef.current = true;
+    try {
+      const serverList = await fetchConversationMessages(conversationId);
+      setMessages((prev) => mergeMessages(serverList, prev));
+      acknowledgeSeen(serverList);
+    } catch {
+      // Keep existing messages visible on transient sync errors
+    } finally {
+      syncInFlightRef.current = false;
+      if (syncQueuedRef.current) {
+        syncQueuedRef.current = false;
+        void syncMessages();
+      }
+    }
+  }, [acknowledgeSeen, conversationId]);
+
   const loadMessages = useCallback(async () => {
     if (!conversationId) return;
     setLoading(true);
     try {
       const list = await fetchConversationMessages(conversationId);
-      setMessages(list);
+      setMessages((prev) => mergeMessages(list, prev));
       acknowledgeSeen(list);
     } catch {
       setMessages([]);
@@ -127,6 +182,16 @@ export default function ConversationScreen() {
     void loadMessages();
   }, [loadMessages]);
 
+  // Refresh history whenever returning from background so missed messages appear immediately
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void syncMessages();
+      }
+    });
+    return () => sub.remove();
+  }, [syncMessages]);
+
   useEffect(() => {
     if (!conversationId) return;
     const client = new RealtimeClient();
@@ -135,27 +200,10 @@ export default function ConversationScreen() {
     const unsub = client.subscribe((msg) => {
       const eventName = msg.event || msg.eventType || '';
       const payload = (msg.data || msg.payload || {}) as Record<string, unknown>;
+      // Backend message.created WS payload intentionally omits bodyText and isOwn for privacy.
+      // Always sync from /history so ownership (left vs right), bodyText, and sequenceNo match PostgreSQL.
       if (eventName === 'message.created' && payload.conversationId === conversationId) {
-        const seq = typeof payload.sequenceNo === 'number' ? payload.sequenceNo : undefined;
-        const incoming: ChatMessage = {
-          id: String(payload.id || payload.messageId || Date.now()),
-          conversationId,
-          senderAccountId: String(payload.senderAccountId || payload.senderId || ''),
-          sequenceNo: seq,
-          isOwn:
-            typeof payload.isOwn === 'boolean'
-              ? payload.isOwn
-              : (payload.senderAccountId || payload.senderId) === account?.id,
-          bodyText: String(payload.bodyText || payload.body || ''),
-          messageType: typeof payload.messageType === 'string' ? payload.messageType : 'text',
-          createdAt: String(payload.createdAt || new Date().toISOString()),
-        };
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === incoming.id)) return prev;
-          const next = [...prev, incoming];
-          if (seq) void markConversationSeen(conversationId, seq).catch(() => undefined);
-          return next;
-        });
+        void syncMessages();
       }
     });
     client.start();
@@ -164,11 +212,15 @@ export default function ConversationScreen() {
       client.stop();
       wsRef.current = null;
     };
-  }, [account?.id, conversationId]);
+  }, [conversationId, syncMessages]);
 
   const sendText = async (text: string, existingTempId?: string) => {
     if (!text || !conversationId) return;
-    const tempId = existingTempId || `temp-${Date.now()}`;
+    const existing = existingTempId
+      ? messages.find((m) => m.id === existingTempId)
+      : undefined;
+    const clientUuid = existing?.clientAssignedUuid || generateClientUuid();
+    const tempId = existingTempId || `temp-${clientUuid}`;
     if (!existingTempId) {
       const optimistic: ChatMessage = {
         id: tempId,
@@ -177,6 +229,7 @@ export default function ConversationScreen() {
         isOwn: true,
         bodyText: text,
         messageType: 'text',
+        clientAssignedUuid: clientUuid,
         createdAt: new Date().toISOString(),
         pending: true,
       };
@@ -191,8 +244,17 @@ export default function ConversationScreen() {
     setSending(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      const saved = await sendChatMessage(conversationId, text);
-      setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
+      const saved = await sendChatMessage(conversationId, text, clientUuid);
+      setMessages((prev) => {
+        const replaced = prev.map((m) => (m.id === tempId ? saved : m));
+        // Deduplicate in case a concurrent WS /history sync already fetched saved.id
+        const seen = new Set<string>();
+        return replaced.filter((m) => {
+          if (seen.has(m.id)) return false;
+          seen.add(m.id);
+          return true;
+        });
+      });
       if (saved.sequenceNo) {
         void markConversationSeen(conversationId, saved.sequenceNo).catch(() => undefined);
       }
@@ -310,7 +372,10 @@ export default function ConversationScreen() {
                       <View style={styles.voiceRow}>
                         <Mic size={16} color={colors.textPrimary} />
                         <Text style={styles.bubbleText}>
-                          {trimmedText || 'Voice note'}
+                          {trimmedText ||
+                            (item.durationSeconds
+                              ? `Voice note · ${Math.max(1, Math.round(item.durationSeconds))}s`
+                              : 'Voice note')}
                         </Text>
                       </View>
                     ) : (

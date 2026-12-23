@@ -75,8 +75,37 @@ export interface ChatMessage {
   bodyText: string;
   createdAt: string;
   messageType?: string;
+  durationSeconds?: number | null;
+  clientAssignedUuid?: string | null;
   pending?: boolean;
   failed?: boolean;
+}
+
+function normalizeMessageRecord(
+  rec: Record<string, unknown>,
+  fallbackConversationId: string,
+  fallbackIsOwn?: boolean,
+  fallbackBodyText = '',
+): ChatMessage {
+  return {
+    id: String(rec.id || rec.messageId || ''),
+    conversationId: String(rec.conversationId || fallbackConversationId),
+    senderAccountId: String(rec.senderAccountId || rec.senderId || ''),
+    sequenceNo: typeof rec.sequenceNo === 'number' ? rec.sequenceNo : undefined,
+    isOwn: typeof rec.isOwn === 'boolean' ? rec.isOwn : fallbackIsOwn,
+    bodyText:
+      typeof rec.bodyText === 'string'
+        ? rec.bodyText
+        : typeof rec.body === 'string'
+          ? rec.body
+          : fallbackBodyText,
+    createdAt: String(rec.createdAt || new Date().toISOString()),
+    messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
+    durationSeconds:
+      typeof rec.durationSeconds === 'number' ? rec.durationSeconds : null,
+    clientAssignedUuid:
+      typeof rec.clientAssignedUuid === 'string' ? rec.clientAssignedUuid : null,
+  };
 }
 
 function normalizePhotos(raw: Record<string, unknown>): PortraitPhoto[] {
@@ -277,11 +306,15 @@ export async function fetchConversations(): Promise<ConversationSummary[]> {
         (typeof peer.photoUrl === 'string' ? peer.photoUrl : null) ||
         photos[0]?.url ||
         null,
-      lastMessagePreview:
-        (typeof lastMsg?.previewText === 'string' ? lastMsg.previewText : null) ||
-        (typeof lastMsg?.bodyText === 'string' ? lastMsg.bodyText : null) ||
-        (typeof c.lastMessagePreview === 'string' ? c.lastMessagePreview : null) ||
-        (lastMsg?.messageType === 'voice_note' ? 'Voice note' : null),
+      lastMessagePreview: (() => {
+        const raw =
+          (typeof lastMsg?.previewText === 'string' ? lastMsg.previewText : null) ||
+          (typeof lastMsg?.bodyText === 'string' ? lastMsg.bodyText : null) ||
+          (typeof c.lastMessagePreview === 'string' ? c.lastMessagePreview : null) ||
+          (lastMsg?.messageType === 'voice_note' ? 'Voice note' : null);
+        if (!raw) return null;
+        return lastMsg?.isOwn === true ? `You: ${raw}` : raw;
+      })(),
       lastMessageAt: typeof c.lastMessageAt === 'string' ? c.lastMessageAt : null,
       unreadCount: typeof c.unreadCount === 'number' ? c.unreadCount : 0,
       latestSequenceNo: typeof c.latestSequenceNo === 'number' ? c.latestSequenceNo : undefined,
@@ -298,19 +331,9 @@ export async function fetchConversationMessages(conversationId: string): Promise
     : Array.isArray(res?.messages)
       ? res.messages
       : [];
-  return rawList.map((m) => {
-    const rec = (m ?? {}) as Record<string, unknown>;
-    return {
-      id: String(rec.id || rec.messageId || ''),
-      conversationId: String(rec.conversationId || conversationId),
-      senderAccountId: String(rec.senderAccountId || rec.senderId || ''),
-      sequenceNo: typeof rec.sequenceNo === 'number' ? rec.sequenceNo : undefined,
-      isOwn: typeof rec.isOwn === 'boolean' ? rec.isOwn : undefined,
-      bodyText: String(rec.bodyText || rec.body || ''),
-      createdAt: String(rec.createdAt || new Date().toISOString()),
-      messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
-    };
-  });
+  return rawList.map((m) =>
+    normalizeMessageRecord((m ?? {}) as Record<string, unknown>, conversationId),
+  );
 }
 
 export function markConversationSeen(
@@ -326,22 +349,24 @@ export function markConversationSeen(
   );
 }
 
-export async function sendChatMessage(conversationId: string, bodyText: string): Promise<ChatMessage> {
+export async function sendChatMessage(
+  conversationId: string,
+  bodyText: string,
+  clientAssignedUuid?: string,
+): Promise<ChatMessage> {
   const rec = await apiRequest<Record<string, unknown>>(
     `/messaging/conversations/${encodeURIComponent(conversationId)}/messages`,
     {
       method: 'POST',
-      body: { bodyText },
+      body: {
+        bodyText,
+        ...(clientAssignedUuid ? { clientAssignedUuid } : {}),
+      },
     },
   );
-  return {
-    id: String(rec.id || rec.messageId || ''),
-    conversationId: String(rec.conversationId || conversationId),
-    senderAccountId: String(rec.senderAccountId || rec.senderId || ''),
-    bodyText: String(rec.bodyText || bodyText),
-    createdAt: String(rec.createdAt || new Date().toISOString()),
-    messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
-  };
+  // Backend intentionally omits senderAccountId and returns isOwn: true for the sender.
+  // Default fallbackIsOwn to true for our own POST /messages response so sent bubbles never flip left.
+  return normalizeMessageRecord(rec, conversationId, true, bodyText);
 }
 
 export function saveDiscoverySetup(payload: {
