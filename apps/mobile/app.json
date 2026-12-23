@@ -50,7 +50,8 @@
           "imageWidth": 140
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "@livekit/react-native-expo-plugin"
     ],
     "experiments": {
       "typedRoutes": true

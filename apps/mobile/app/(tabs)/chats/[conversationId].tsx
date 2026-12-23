@@ -20,6 +20,7 @@ import {
   Lock,
   Mic,
   MoreHorizontal,
+  Phone,
   Send,
   ShieldAlert,
   User,
@@ -27,6 +28,10 @@ import {
 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
 import { useBadges } from '@/lib/badges-context';
+import {
+  getActiveConversationCall,
+  inviteAudioCall,
+} from '@/lib/calling-api';
 import {
   blockProfile,
   fetchConversationMessages,
@@ -43,6 +48,7 @@ import { RealtimeClient } from '@/lib/realtime-client';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { uploadAndSendVoiceNote } from '@/lib/voice-notes';
 import { PixelLoadingIdentity } from '@/components/brand';
+import { AudioCallSheet, isLiveKitNativeAvailable, type CallDirection } from '@/components/AudioCallSheet';
 import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
 import { VoiceNoteBubble } from '@/components/VoiceNoteBubble';
 import { VoiceRecorderBar } from '@/components/VoiceRecorderBar';
@@ -102,6 +108,14 @@ export default function ConversationScreen() {
   const [peerProfile, setPeerProfile] = useState<DiscoverCandidate | null>(null);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [callState, setCallState] = useState<{
+    visible: boolean;
+    callId: string | null;
+    direction: CallDirection;
+    token?: string | null;
+    livekitUrl?: string | null;
+  }>({ visible: false, callId: null, direction: 'outgoing' });
+  const [startingCall, setStartingCall] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -224,6 +238,62 @@ export default function ConversationScreen() {
 
   useEffect(() => {
     if (!conversationId) return;
+    let active = true;
+    void getActiveConversationCall(conversationId).then((existing) => {
+      if (!active || !existing?.id) return;
+      if (existing.status === 'invited' || existing.status === 'ringing') {
+        const isIncoming = existing.calleeUserId === account?.id;
+        if (isIncoming) {
+          setCallState({
+            visible: true,
+            callId: existing.id,
+            direction: 'incoming',
+          });
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [account?.id, conversationId]);
+
+  const handleStartAudioCall = useCallback(async () => {
+    if (!conversationId || startingCall) return;
+    if (!isLiveKitNativeAvailable()) {
+      showToast({
+        message: 'Audio calls require the installed SayMyName app (EAS APK build).',
+        tone: 'info',
+        durationMs: 3200,
+      });
+      return;
+    }
+    setStartingCall(true);
+    try {
+      const res = await inviteAudioCall(conversationId);
+      const id = res.callId || res.session?.id;
+      if (!id) {
+        showToast({ message: 'Could not start call', tone: 'error' });
+        return;
+      }
+      setCallState({
+        visible: true,
+        callId: id,
+        direction: 'outgoing',
+        token: res.token ?? null,
+        livekitUrl: res.livekitUrl ?? null,
+      });
+    } catch (err) {
+      showToast({
+        message: err instanceof Error ? err.message : 'Could not start audio call',
+        tone: 'error',
+      });
+    } finally {
+      setStartingCall(false);
+    }
+  }, [conversationId, showToast, startingCall]);
+
+  useEffect(() => {
+    if (!conversationId) return;
     const client = new RealtimeClient();
     wsRef.current = client;
     client.subscribeConversation(conversationId);
@@ -234,6 +304,17 @@ export default function ConversationScreen() {
       // Always sync from /history so ownership (left vs right), bodyText, and sequenceNo match PostgreSQL.
       if (eventName === 'message.created' && payload.conversationId === conversationId) {
         void syncMessages();
+      } else if (
+        eventName === 'call.invited' &&
+        payload.conversationId === conversationId &&
+        typeof payload.callId === 'string' &&
+        payload.callerUserId !== account?.id
+      ) {
+        setCallState({
+          visible: true,
+          callId: payload.callId,
+          direction: 'incoming',
+        });
       }
     });
     client.start();
@@ -242,7 +323,7 @@ export default function ConversationScreen() {
       client.stop();
       wsRef.current = null;
     };
-  }, [conversationId, syncMessages]);
+  }, [account?.id, conversationId, syncMessages]);
 
   const sendText = async (text: string, existingTempId?: string) => {
     if (!text || !conversationId) return;
@@ -385,6 +466,15 @@ export default function ConversationScreen() {
           <Text style={styles.peerName} numberOfLines={1}>
             {peerName || 'Match'}
           </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => void handleStartAudioCall()}
+          disabled={startingCall}
+          style={styles.iconBtn}
+          accessibilityLabel="Start audio call"
+        >
+          <Phone size={20} color={colors.textSecondary} />
         </Pressable>
 
         <Pressable
@@ -542,6 +632,22 @@ export default function ConversationScreen() {
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <AudioCallSheet
+        visible={callState.visible}
+        callId={callState.callId}
+        direction={callState.direction}
+        peerName={peerName || 'Match'}
+        peerPhoto={peerPhoto || null}
+        initialToken={callState.token}
+        initialLivekitUrl={callState.livekitUrl}
+        onClose={(reason) => {
+          setCallState({ visible: false, callId: null, direction: 'outgoing' });
+          if (reason) {
+            showToast({ message: reason, tone: 'default', durationMs: 1800 });
+          }
+        }}
+      />
 
       <ProfileDetailSheet
         visible={profileSheetOpen}
