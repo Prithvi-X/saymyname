@@ -849,6 +849,48 @@ export class CallingService {
   }
 
   /**
+   * Retrieves recent terminal call sessions for a conversation (bounded to 50)
+   * so clients can render inline call history inside the chat timeline.
+   */
+  async getCallHistoryForConversation(
+    userId: string,
+    conversationId: string,
+  ): Promise<{ calls: CallSessionDto[] }> {
+    await this.matchAuth.assertAuthorizedForConversation(userId, conversationId);
+
+    const terminalStatuses = [
+      CallStatus.ENDED,
+      CallStatus.REJECTED,
+      CallStatus.MISSED,
+      CallStatus.FAILED,
+    ];
+
+    if (this.hasDbCallSessions() && typeof (this.prisma as any).callSession?.findMany === 'function') {
+      const rows = await (this.prisma as any).callSession.findMany({
+        where: {
+          conversationId,
+          callStatus: { in: terminalStatuses },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      });
+      return { calls: (rows || []).map((row: MockCallSession) => this.mapToDto(row)) };
+    }
+
+    const calls = Array.from(this.mockCallSessions.values())
+      .filter(
+        (s) =>
+          s.conversationId === conversationId &&
+          terminalStatuses.includes(normalizeCallStatus(s.callStatus) as CallStatus),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 50)
+      .map((s) => this.mapToDto(s));
+
+    return { calls };
+  }
+
+  /**
    * Retrieves call session status after participant & match authorization checks.
    */
   async getCallSession(userId: string, callId: string): Promise<CallSessionDto> {

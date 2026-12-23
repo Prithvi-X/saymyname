@@ -116,6 +116,19 @@ export async function getActiveConversationCall(
   }
 }
 
+export async function getConversationCallHistory(
+  conversationId: string,
+): Promise<CallSessionRecord[]> {
+  try {
+    const res = await apiRequest<{ calls?: CallSessionRecord[] }>(
+      `/calling/conversations/${encodeURIComponent(conversationId)}/history`,
+    );
+    return Array.isArray(res?.calls) ? res.calls : [];
+  } catch {
+    return [];
+  }
+}
+
 export function getCallSession(callId: string): Promise<CallSessionRecord> {
   return apiRequest<CallSessionRecord>(`/calling/${encodeURIComponent(callId)}`);
 }

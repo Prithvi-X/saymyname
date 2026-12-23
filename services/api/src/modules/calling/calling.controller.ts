@@ -52,6 +52,19 @@ export class CallingController {
     );
   }
 
+  @Get('conversations/:conversationId/history')
+  @RateLimitPolicy('calling_read')
+  @ApiOperation({ summary: 'Get recent call history for a conversation (up to 50 sessions)' })
+  async getCallHistory(
+    @Request() req: any,
+    @Param('conversationId') conversationId: string,
+  ) {
+    return this.callingService.getCallHistoryForConversation(
+      req.user?.sub ?? req.user?.id,
+      conversationId,
+    );
+  }
+
   @Post(':callId/respond')
   @RateLimitPolicy('calling_respond')
   @ApiOperation({ summary: 'Respond to call invitation (accept, decline, busy, cancel)' })

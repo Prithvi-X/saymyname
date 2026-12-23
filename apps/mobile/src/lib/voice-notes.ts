@@ -54,6 +54,7 @@ export async function uploadAndSendVoiceNote(params: {
   }>(`/messaging/conversations/${encodeURIComponent(conversationId)}/voice-notes/presign`, {
     method: 'POST',
     body: {
+      filename: 'voice_note.m4a',
       mimeType,
       durationSeconds: clampedDuration,
       fileSizeBytes: bytes.byteLength,

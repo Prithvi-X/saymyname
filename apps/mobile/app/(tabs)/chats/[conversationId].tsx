@@ -20,6 +20,9 @@ import {
   Mic,
   MoreHorizontal,
   Phone,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOutgoing,
   Send,
   ShieldAlert,
   User,
@@ -30,8 +33,10 @@ import { useAuth } from '@/lib/auth-context';
 import { useBadges } from '@/lib/badges-context';
 import {
   getActiveConversationCall,
+  getConversationCallHistory,
   inviteAudioCall,
   isNonTerminalCallStatus,
+  type CallSessionRecord,
 } from '@/lib/calling-api';
 import {
   blockProfile,
@@ -62,6 +67,68 @@ function generateClientUuid(): string {
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
+}
+
+function formatCallDuration(seconds?: number): string {
+  const safe = Math.max(0, Math.floor(seconds ?? 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+type TimelineItem =
+  | { kind: 'message'; id: string; timestampMs: number; message: ChatMessage }
+  | { kind: 'call'; id: string; timestampMs: number; call: CallSessionRecord };
+
+function describeCallEvent(
+  call: CallSessionRecord,
+  myAccountId?: string,
+): { label: string; isMissed: boolean; isOutgoing: boolean } {
+  const isOutgoing = Boolean(myAccountId && call.callerId === myAccountId);
+  const status = (call.callStatus || '').toLowerCase();
+  const reason = (call.endedReason || '').toLowerCase();
+  const duration = Number(call.durationSeconds ?? 0);
+
+  if (status === 'missed') {
+    return {
+      label: isOutgoing ? 'No answer · Audio call' : 'Missed audio call',
+      isMissed: true,
+      isOutgoing,
+    };
+  }
+  if (status === 'rejected' || status === 'declined') {
+    return {
+      label: isOutgoing ? 'Audio call declined' : 'Declined audio call',
+      isMissed: true,
+      isOutgoing,
+    };
+  }
+  if (reason === 'caller_cancelled') {
+    return {
+      label: isOutgoing ? 'Audio call cancelled' : 'Missed audio call',
+      isMissed: !isOutgoing,
+      isOutgoing,
+    };
+  }
+  if (status === 'failed') {
+    return {
+      label: 'Audio call failed',
+      isMissed: true,
+      isOutgoing,
+    };
+  }
+  if (duration > 0) {
+    return {
+      label: `${isOutgoing ? 'Outgoing' : 'Incoming'} audio call · ${formatCallDuration(duration)}`,
+      isMissed: false,
+      isOutgoing,
+    };
+  }
+  return {
+    label: `${isOutgoing ? 'Outgoing' : 'Incoming'} audio call`,
+    isMissed: false,
+    isOutgoing,
+  };
 }
 
 function mergeMessages(serverList: ChatMessage[], currentList: ChatMessage[]): ChatMessage[] {
@@ -120,13 +187,14 @@ export default function ConversationScreen() {
   const [startingCall, setStartingCall] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [callHistory, setCallHistory] = useState<CallSessionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const androidKeyboardHeight = Platform.OS === 'android' ? keyboardHeight : 0;
   const wsRef = useRef<RealtimeClient | null>(null);
-  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const listRef = useRef<FlatList<TimelineItem>>(null);
   const syncInFlightRef = useRef(false);
   const syncQueuedRef = useRef(false);
 
@@ -210,12 +278,22 @@ export default function ConversationScreen() {
     }
   }, [acknowledgeSeen, conversationId]);
 
+  const loadCallHistory = useCallback(async () => {
+    if (!conversationId) return;
+    const calls = await getConversationCallHistory(conversationId);
+    setCallHistory(calls);
+  }, [conversationId]);
+
   const loadMessages = useCallback(async () => {
     if (!conversationId) return;
     setLoading(true);
     try {
-      const list = await fetchConversationMessages(conversationId);
+      const [list, calls] = await Promise.all([
+        fetchConversationMessages(conversationId),
+        getConversationCallHistory(conversationId),
+      ]);
       setMessages((prev) => mergeMessages(list, prev));
+      setCallHistory(calls);
       acknowledgeSeen(list);
     } catch {
       setMessages([]);
@@ -347,6 +425,7 @@ export default function ConversationScreen() {
             ? { visible: false, callId: null, direction: 'outgoing' }
             : prev,
         );
+        void loadCallHistory();
       }
     });
     client.start();
@@ -355,7 +434,7 @@ export default function ConversationScreen() {
       client.stop();
       wsRef.current = null;
     };
-  }, [conversationId, openExistingCallSession, syncMessages]);
+  }, [conversationId, loadCallHistory, openExistingCallSession, syncMessages]);
 
   const sendText = async (text: string, existingTempId?: string) => {
     if (!text || !conversationId) return;
@@ -477,12 +556,36 @@ export default function ConversationScreen() {
   const handleCallClose = useCallback(
     (reason?: string) => {
       setCallState({ visible: false, callId: null, direction: 'outgoing' });
+      void loadCallHistory();
       if (reason) {
         showToast({ message: reason, tone: 'default', durationMs: 1800 });
       }
     },
-    [showToast],
+    [loadCallHistory, showToast],
   );
+
+  const timelineItems: TimelineItem[] = React.useMemo(() => {
+    const items: TimelineItem[] = [];
+    for (const message of messages) {
+      items.push({
+        kind: 'message',
+        id: `msg-${message.id}`,
+        timestampMs: new Date(message.createdAt).getTime() || 0,
+        message,
+      });
+    }
+    for (const call of callHistory) {
+      const ts = call.endedAt || call.startedAt || call.expiresAt || '';
+      items.push({
+        kind: 'call',
+        id: `call-${call.id}`,
+        timestampMs: ts ? new Date(ts).getTime() || 0 : 0,
+        call,
+      });
+    }
+    items.sort((a, b) => a.timestampMs - b.timestampMs);
+    return items;
+  }, [callHistory, messages]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -554,19 +657,19 @@ export default function ConversationScreen() {
         ) : (
           <FlatList
             ref={listRef}
-            data={messages}
+            data={timelineItems}
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={
-              messages.length === 0 ? styles.emptyStream : styles.messageList
+              timelineItems.length === 0 ? styles.emptyStream : styles.messageList
             }
             onContentSizeChange={() => {
-              if (messages.length > 0) {
+              if (timelineItems.length > 0) {
                 listRef.current?.scrollToEnd({ animated: false });
               }
             }}
             ListHeaderComponent={
-              messages.length > 0 ? (
+              timelineItems.length > 0 ? (
                 <View style={styles.privacyChipWrap}>
                   <View style={styles.privacyChip}>
                     <Lock size={11} color={signalColors.accentBlueText} />
@@ -583,7 +686,27 @@ export default function ConversationScreen() {
                 <Text style={styles.quietSub}>No read receipts or call recording.</Text>
               </View>
             }
-            renderItem={({ item }) => {
+            renderItem={({ item: entry }) => {
+              if (entry.kind === 'call') {
+                const desc = describeCallEvent(entry.call, account?.id);
+                const CallIcon = desc.isMissed
+                  ? PhoneMissed
+                  : desc.isOutgoing
+                    ? PhoneOutgoing
+                    : PhoneIncoming;
+                const iconColor = desc.isMissed ? colors.danger : signalColors.accentBlueText;
+                return (
+                  <View style={styles.callChipWrap}>
+                    <View style={styles.callChip}>
+                      <CallIcon size={12} color={iconColor} />
+                      <Text style={[styles.callChipText, desc.isMissed && styles.callChipMissed]}>
+                        {desc.label}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }
+              const item = entry.message;
               const isVoiceNote = item.messageType === 'voice_note';
               const trimmedText = (item.bodyText || '').trim();
               if (!isVoiceNote && !trimmedText) {
@@ -809,6 +932,27 @@ const styles = StyleSheet.create({
   quietTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: colors.textSecondary },
   quietSub: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted },
   privacyChipWrap: { alignItems: 'center', paddingBottom: spacing.sm },
+  callChipWrap: { alignItems: 'center', paddingVertical: 4 },
+  callChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  callChipText: {
+    fontFamily: fonts.medium,
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  callChipMissed: {
+    color: colors.danger,
+  },
   privacyChip: {
     flexDirection: 'row',
     alignItems: 'center',
