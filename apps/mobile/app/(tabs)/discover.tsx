@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
   ChevronUp,
@@ -70,6 +70,7 @@ export default function DiscoverTab() {
   const { showToast } = useToast();
 
   const [candidates, setCandidates] = useState<DiscoverCandidate[]>([]);
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [lastPassed, setLastPassed] = useState<DiscoverCandidate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,31 +90,77 @@ export default function DiscoverTab() {
   const heartBurst = useRef(new Animated.Value(0)).current;
   const actingRef = useRef(false);
   const lastTapRef = useRef(0);
+  const nextCursorRef = useRef<string | null>(null);
+  const loadingMoreRef = useRef(false);
+  const cardWidthRef = useRef(SCREEN_WIDTH - 20);
+  const cardHeightRef = useRef(500);
   const candidatesRef = useRef<DiscoverCandidate[]>([]);
   candidatesRef.current = candidates;
+  const photoIndexRef = useRef(0);
+  photoIndexRef.current = photoIndex;
 
-  const loadCandidates = useCallback(async () => {
-    setLoading(true);
+  const loadCandidates = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const feed = await fetchDiscoverCandidates();
       if (feed.state === 'DISCOVERY_PROFILE_INCOMPLETE') {
         setNeedsSetup(true);
         setCandidates([]);
+        nextCursorRef.current = null;
       } else {
         setNeedsSetup(false);
         setCandidates(feed.candidates);
+        setPhotoIndex(0);
+        nextCursorRef.current = feed.nextCursor ?? null;
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load Discover.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Unable to load Discover.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  const loadMoreIfNeeded = useCallback(async () => {
+    if (
+      loadingMoreRef.current ||
+      !nextCursorRef.current ||
+      candidatesRef.current.length > 3
+    ) {
+      return;
+    }
+    loadingMoreRef.current = true;
+    try {
+      const feed = await fetchDiscoverCandidates(nextCursorRef.current);
+      nextCursorRef.current = feed.nextCursor ?? null;
+      if (feed.candidates.length > 0) {
+        setCandidates((prev) => {
+          const seen = new Set(prev.map((c) => c.profileId));
+          const fresh = feed.candidates.filter((c) => !seen.has(c.profileId));
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
+      }
+    } catch {
+      // Keep current deck intact on background pagination error
+    } finally {
+      loadingMoreRef.current = false;
     }
   }, []);
 
   useEffect(() => {
     void loadCandidates();
   }, [loadCandidates]);
+
+  // Reload silently when returning to Discover if the deck was empty (so new bots appear immediately)
+  useFocusEffect(
+    useCallback(() => {
+      if (!loading && candidatesRef.current.length === 0 && !needsSetup) {
+        void loadCandidates(true);
+      }
+    }, [loadCandidates, loading, needsSetup]),
+  );
 
   // Prefetch next 3 candidate photos for zero-flicker swiping
   useEffect(() => {
@@ -167,13 +214,17 @@ export default function DiscoverTab() {
 
       const toX = direction === 'like' ? SWIPE_OUT_DISTANCE : -SWIPE_OUT_DISTANCE;
       Animated.timing(position, {
-        toValue: { x: toX, y: 20 },
-        duration: 200,
+        toValue: { x: toX, y: 18 },
+        duration: 190,
         useNativeDriver: true,
       }).start(() => {
-        position.setValue({ x: 0, y: 0 });
+        setPhotoIndex(0);
         setCandidates((prev) => prev.slice(1));
-        actingRef.current = false;
+        requestAnimationFrame(() => {
+          position.setValue({ x: 0, y: 0 });
+          actingRef.current = false;
+          void loadMoreIfNeeded();
+        });
 
         if (direction === 'like') {
           setLastPassed(null);
@@ -202,7 +253,7 @@ export default function DiscoverTab() {
         }
       });
     },
-    [position, showToast],
+    [loadMoreIfNeeded, position, showToast],
   );
 
   const handleUndoPass = useCallback(() => {
@@ -210,40 +261,74 @@ export default function DiscoverTab() {
     void Haptics.selectionAsync();
     const restore = lastPassed;
     setLastPassed(null);
+    setPhotoIndex(0);
+    position.setValue({ x: 0, y: 0 });
     setCandidates((prev) => [restore, ...prev]);
     showToast({ message: `Brought ${restore.displayName} back`, tone: 'default' });
-  }, [lastPassed, showToast]);
+  }, [lastPassed, position, showToast]);
 
-  const handleCardPress = useCallback(() => {
-    const now = Date.now();
-    if (now - lastTapRef.current < 260) {
-      lastTapRef.current = 0;
-      triggerHeartBurst();
-      setTimeout(() => commitSwipe('like'), 180);
-    } else {
+  const handleCardTap = useCallback(
+    (locationX: number, locationY: number) => {
+      const now = Date.now();
+      if (now - lastTapRef.current < 260) {
+        lastTapRef.current = 0;
+        triggerHeartBurst();
+        setTimeout(() => commitSwipe('like'), 160);
+        return;
+      }
       lastTapRef.current = now;
-    }
-  }, [commitSwipe, triggerHeartBurst]);
+
+      // Bottom band opens full profile sheet; upper area steps between photos
+      if (locationY > cardHeightRef.current - 120) {
+        void Haptics.selectionAsync();
+        setProfileOpen(true);
+        return;
+      }
+
+      const active = candidatesRef.current[0];
+      if (!active || active.photos.length <= 1) return;
+      const isLeft = locationX < cardWidthRef.current * 0.35;
+      const next =
+        (photoIndexRef.current + (isLeft ? -1 : 1) + active.photos.length) %
+        active.photos.length;
+      if (next !== photoIndexRef.current) {
+        setPhotoIndex(next);
+        void Haptics.selectionAsync();
+      }
+    },
+    [commitSwipe, triggerHeartBurst],
+  );
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
+        // Claim gestures immediately without nested Pressable competition
+        onStartShouldSetPanResponder: () => !actingRef.current,
         onMoveShouldSetPanResponder: (_, g) =>
-          !actingRef.current &&
-          (Math.abs(g.dx) > 10 || (g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx))),
+          !actingRef.current && (Math.abs(g.dx) > 4 || Math.abs(g.dy) > 6),
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
         onPanResponderMove: (_, g) => {
-          if (Math.abs(g.dx) >= Math.abs(g.dy)) {
-            position.setValue({ x: g.dx, y: g.dy * 0.22 });
+          if (actingRef.current) return;
+          if (Math.abs(g.dx) >= Math.abs(g.dy) * 0.7 || Math.abs(g.dx) > 8) {
+            position.setValue({ x: g.dx, y: g.dy * 0.18 });
           } else if (g.dy < 0) {
-            position.setValue({ x: 0, y: Math.max(g.dy * 0.45, -120) });
+            position.setValue({ x: g.dx * 0.35, y: Math.max(g.dy * 0.42, -120) });
           }
         },
-        onPanResponderRelease: (_, g) => {
-          if (g.dx > SWIPE_THRESHOLD || g.vx > 0.72) {
+        onPanResponderRelease: (evt, g) => {
+          if (actingRef.current) return;
+          const isTap = Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8;
+          if (isTap) {
+            position.setValue({ x: 0, y: 0 });
+            handleCardTap(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
+            return;
+          }
+          if (g.dx > SWIPE_THRESHOLD || g.vx > 0.62) {
             commitSwipe('like');
-          } else if (g.dx < -SWIPE_THRESHOLD || g.vx < -0.72) {
+          } else if (g.dx < -SWIPE_THRESHOLD || g.vx < -0.62) {
             commitSwipe('pass');
-          } else if (g.dy < -70 || g.vy < -0.65) {
+          } else if (g.dy < -65 || g.vy < -0.6) {
             resetPosition();
             void Haptics.selectionAsync();
             setProfileOpen(true);
@@ -253,7 +338,7 @@ export default function DiscoverTab() {
         },
         onPanResponderTerminate: resetPosition,
       }),
-    [commitSwipe, position, resetPosition],
+    [commitSwipe, handleCardTap, position, resetPosition],
   );
 
   const current = candidates[0] ?? null;
@@ -431,6 +516,8 @@ export default function DiscoverTab() {
                     initials={nextCard.displayName}
                     borderRadius={radius.lg}
                     style={styles.fullPortrait}
+                    interactive={false}
+                    disableTransition
                   />
                   <GradientFade height={190} />
                   <View style={styles.overlayContent}>
@@ -457,12 +544,21 @@ export default function DiscoverTab() {
                 },
               ]}
             >
-              <Pressable style={styles.deckCard} onPress={handleCardPress}>
+              <View
+                style={styles.deckCard}
+                onLayout={(e) => {
+                  cardWidthRef.current = e.nativeEvent.layout.width;
+                  cardHeightRef.current = e.nativeEvent.layout.height;
+                }}
+              >
                 <PortraitFrame
                   photos={current.photos}
                   initials={current.displayName}
                   borderRadius={radius.lg}
                   style={styles.fullPortrait}
+                  interactive={false}
+                  activeIndex={photoIndex}
+                  disableTransition
                 />
 
                 <GradientFade height={220} />
@@ -488,20 +584,17 @@ export default function DiscoverTab() {
                   <Heart size={86} color={colors.accentRose} fill={colors.accentRose} />
                 </Animated.View>
 
-                <Animated.View style={[styles.stamp, styles.stampLike, { opacity: likeOpacity }]}>
+                <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampLike, { opacity: likeOpacity }]}>
                   <Text style={styles.stampLikeText}>LIKE</Text>
                 </Animated.View>
-                <Animated.View style={[styles.stamp, styles.stampPass, { opacity: passOpacity }]}>
+                <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampPass, { opacity: passOpacity }]}>
                   <Text style={styles.stampPassText}>PASS</Text>
                 </Animated.View>
-                <Animated.View style={[styles.stamp, styles.stampInfo, { opacity: infoOpacity }]}>
+                <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampInfo, { opacity: infoOpacity }]}>
                   <Text style={styles.stampInfoText}>DETAILS ↑</Text>
                 </Animated.View>
 
-                <Pressable
-                  style={styles.overlayContent}
-                  onPress={() => setProfileOpen(true)}
-                >
+                <View style={styles.overlayContent} pointerEvents="none">
                   <View style={styles.nameRow}>
                     <Text style={styles.overlayName} numberOfLines={1}>
                       {current.displayName}
@@ -514,8 +607,8 @@ export default function DiscoverTab() {
                       {cardLine}
                     </Text>
                   ) : null}
-                </Pressable>
-              </Pressable>
+                </View>
+              </View>
             </Animated.View>
           </View>
 

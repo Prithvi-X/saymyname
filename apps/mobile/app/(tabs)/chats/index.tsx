@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   Pressable,
   RefreshControl,
@@ -35,17 +36,19 @@ export default function ChatsListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeMatchMenu, setActiveMatchMenu] = useState<MatchSummary | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  const loadAll = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+  const loadAll = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
+    if (mode === 'refresh') setRefreshing(true);
+    else if (mode === 'initial' && !hasLoadedRef.current) setLoading(true);
     try {
       const [matchData, convData] = await Promise.all([
-        fetchMatches().catch(() => []),
-        fetchConversations().catch(() => []),
+        fetchMatches().catch(() => null),
+        fetchConversations().catch(() => null),
       ]);
-      setMatches(matchData);
-      setConversations(convData);
+      if (matchData) setMatches(matchData);
+      if (convData) setConversations(convData);
+      hasLoadedRef.current = true;
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -54,7 +57,13 @@ export default function ChatsListScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void loadAll(false);
+      void loadAll(hasLoadedRef.current ? 'silent' : 'initial');
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') {
+          void loadAll('silent');
+        }
+      }, 10000);
+      return () => clearInterval(timer);
     }, [loadAll]),
   );
 
@@ -97,7 +106,7 @@ export default function ChatsListScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void loadAll(true)}
+              onRefresh={() => void loadAll('refresh')}
               tintColor={colors.textSecondary}
             />
           }

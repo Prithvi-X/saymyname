@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   Pressable,
   RefreshControl,
@@ -8,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Flag, ShieldAlert, ShieldCheck, UserX } from 'lucide-react-native';
 import {
   blockProfile,
@@ -43,22 +44,33 @@ export default function MatchesTab() {
   const [selected, setSelected] = useState<MatchSummary | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const loadMatches = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+  const hasLoadedRef = useRef(false);
+
+  const loadMatches = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
+    if (mode === 'refresh') setRefreshing(true);
+    else if (mode === 'initial' && !hasLoadedRef.current) setLoading(true);
     try {
       setMatches(await fetchMatches());
+      hasLoadedRef.current = true;
     } catch {
-      setMatches([]);
+      if (mode === 'initial' && !hasLoadedRef.current) setMatches([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    void loadMatches();
-  }, [loadMatches]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadMatches(hasLoadedRef.current ? 'silent' : 'initial');
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') {
+          void loadMatches('silent');
+        }
+      }, 12000);
+      return () => clearInterval(timer);
+    }, [loadMatches]),
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -80,7 +92,7 @@ export default function MatchesTab() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void loadMatches(true)}
+              onRefresh={() => void loadMatches('refresh')}
               tintColor={colors.textSecondary}
             />
           }

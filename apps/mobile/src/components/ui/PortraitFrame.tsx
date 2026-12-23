@@ -15,6 +15,12 @@ export interface PortraitFrameProps {
   borderRadius?: number;
   style?: StyleProp<ViewStyle>;
   overlayBottom?: React.ReactNode;
+  /** Disable internal Pressable tap zones when hosted inside a PanResponder swipe card. */
+  interactive?: boolean;
+  /** Controlled active photo index (used by swipe deck for instant zero-conflict stepping). */
+  activeIndex?: number;
+  /** Disable crossfade transition on swipe cards to avoid flash/jitter on card advance. */
+  disableTransition?: boolean;
 }
 
 function getInitials(name?: string): string {
@@ -37,9 +43,13 @@ export function PortraitFrame({
   borderRadius = radius.lg,
   style,
   overlayBottom,
+  interactive = true,
+  activeIndex: controlledIndex,
+  disableTransition = false,
 }: PortraitFrameProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const safeIndex = photos.length > 0 ? Math.min(activeIndex, photos.length - 1) : 0;
+  const [internalIndex, setInternalIndex] = useState(0);
+  const currentIdx = controlledIndex ?? internalIndex;
+  const safeIndex = photos.length > 0 ? Math.min(Math.max(currentIdx, 0), photos.length - 1) : 0;
   const activePhoto = photos[safeIndex];
 
   const handleStep = useCallback(
@@ -47,7 +57,7 @@ export function PortraitFrame({
       if (photos.length <= 1) return;
       const next = (safeIndex + delta + photos.length) % photos.length;
       if (next !== safeIndex) {
-        setActiveIndex(next);
+        setInternalIndex(next);
         void Haptics.selectionAsync();
       }
     },
@@ -62,8 +72,9 @@ export function PortraitFrame({
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           contentPosition="top"
-          transition={180}
+          transition={disableTransition ? 0 : 180}
           cachePolicy="memory-disk"
+          recyclingKey={activePhoto.id || activePhoto.url}
         />
       ) : (
         <View style={styles.placeholder}>
@@ -85,7 +96,7 @@ export function PortraitFrame({
         </View>
       )}
 
-      {photos.length > 1 && (
+      {interactive && photos.length > 1 && (
         <View style={styles.tapZones}>
           <Pressable
             style={styles.leftZone}

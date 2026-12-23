@@ -223,7 +223,12 @@ export async function fetchReceivedLikes(): Promise<ReceivedLikeItem[]> {
       age: typeof profile.age === 'number' ? profile.age : null,
       programmeFamily: typeof profile.programmeFamily === 'string' ? profile.programmeFamily : null,
       primaryPhotoUrl: photos[0]?.url || (typeof profile.primaryPhotoUrl === 'string' ? profile.primaryPhotoUrl : null),
-      createdAt: typeof item.createdAt === 'string' ? item.createdAt : undefined,
+      createdAt:
+        typeof item.likedAt === 'string'
+          ? item.likedAt
+          : typeof item.createdAt === 'string'
+            ? item.createdAt
+            : undefined,
     };
   });
 }
@@ -243,9 +248,15 @@ export function passReceived(likeId: string): Promise<void> {
 }
 
 export async function fetchMatches(): Promise<MatchSummary[]> {
-  const res = await apiRequest<Record<string, unknown>[]>('/dating/matches');
-  if (!Array.isArray(res)) return [];
-  return res.map((m) => {
+  const res = await apiRequest<Record<string, unknown>[] | { items?: Record<string, unknown>[] }>(
+    '/dating/matches',
+  );
+  const rawList = Array.isArray(res)
+    ? res
+    : Array.isArray(res?.items)
+      ? res.items
+      : [];
+  return rawList.map((m) => {
     const peerRaw = (m.peer ?? m.otherProfile ?? m.profile ?? m) as Record<string, unknown>;
     return {
       matchId: String(m.matchId || m.id || ''),

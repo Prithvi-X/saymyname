@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   Pressable,
   RefreshControl,
@@ -8,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
   fetchReceivedLikes,
@@ -36,24 +37,35 @@ export default function LikesTab() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<ReceivedLikeItem | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  const loadLikes = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+  const loadLikes = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
+    if (mode === 'refresh') setRefreshing(true);
+    else if (mode === 'initial' && !hasLoadedRef.current) setLoading(true);
     try {
       const data = await fetchReceivedLikes();
       setLikes(data);
+      hasLoadedRef.current = true;
     } catch {
-      setLikes([]);
+      if (mode === 'initial' && !hasLoadedRef.current) setLikes([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    void loadLikes();
-  }, [loadLikes]);
+  // Refresh immediately when switching to Likes AND keep live while focused
+  useFocusEffect(
+    useCallback(() => {
+      void loadLikes(hasLoadedRef.current ? 'silent' : 'initial');
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') {
+          void loadLikes('silent');
+        }
+      }, 12000);
+      return () => clearInterval(timer);
+    }, [loadLikes]),
+  );
 
   const handleMatch = async (item: ReceivedLikeItem) => {
     setSelected(null);
@@ -124,7 +136,7 @@ export default function LikesTab() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void loadLikes(true)}
+              onRefresh={() => void loadLikes('refresh')}
               tintColor={colors.textSecondary}
             />
           }
