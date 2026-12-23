@@ -12,6 +12,11 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
+import {
+  registerPushDeviceIfPossible,
+  resolveNotificationTarget,
+} from '@/lib/push-notifications';
+import * as Notifications from 'expo-notifications';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { BadgesProvider } from '@/lib/badges-context';
 import { ToastProvider } from '@/components/ui';
@@ -63,6 +68,24 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       router.replace('/(tabs)/discover');
     }
   }, [stage, segments, router]);
+
+  useEffect(() => {
+    if (stage !== 'active') return;
+    void registerPushDeviceIfPossible();
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const target = resolveNotificationTarget(
+        response.notification.request.content.data as Record<string, unknown> | undefined,
+      );
+      if (target) {
+        router.push(target as never);
+      }
+    });
+
+    return () => {
+      responseSub.remove();
+    };
+  }, [router, stage]);
 
   if (stage === 'loading') {
     return (

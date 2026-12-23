@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiRequest, setOnSessionExpired } from './api-client';
+import { unregisterPushDevice } from './push-notifications';
 import {
   clearSessionTokens,
   getAccessToken,
@@ -155,6 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     setIsBusy(true);
     try {
+      await unregisterPushDevice();
       await apiRequest('/identity/logout', { method: 'POST', auth: true }).catch(() => undefined);
     } finally {
       await clearSessionTokens();
