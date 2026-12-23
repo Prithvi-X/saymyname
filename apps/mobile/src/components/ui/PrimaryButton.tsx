@@ -7,7 +7,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
 export interface PrimaryButtonProps {
@@ -34,7 +33,6 @@ export function PrimaryButton({
 
   const handlePress = () => {
     if (isDisabled) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress();
   };
 

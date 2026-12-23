@@ -6,7 +6,6 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 export interface AgeRangeSliderProps {
@@ -22,7 +21,7 @@ const THUMB_SIZE = 24;
 
 /**
  * Pure React Native dual-handle Age Range slider (zero extra native deps).
- * Emits light haptic tick on each integer year stepped and auto-saves on release.
+ * Auto-saves on release.
  */
 export function AgeRangeSlider({
   min = 18,
@@ -63,7 +62,6 @@ export function AgeRangeSlider({
         const nextMin = Math.min(lastMaxRef.current - 1, clampStep(startMinRef.current + delta));
         if (nextMin !== lastMinRef.current) {
           lastMinRef.current = nextMin;
-          void Haptics.selectionAsync();
           onChange(nextMin, lastMaxRef.current);
         }
       },
@@ -88,7 +86,6 @@ export function AgeRangeSlider({
         const nextMax = Math.max(lastMinRef.current + 1, clampStep(startMaxRef.current + delta));
         if (nextMax !== lastMaxRef.current) {
           lastMaxRef.current = nextMax;
-          void Haptics.selectionAsync();
           onChange(lastMinRef.current, nextMax);
         }
       },

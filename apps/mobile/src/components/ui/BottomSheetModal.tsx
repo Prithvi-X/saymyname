@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
@@ -61,7 +60,6 @@ export function BottomSheetModal({
         },
         onPanResponderRelease: (_, g) => {
           if (g.dy > 110 || g.vy > 0.85) {
-            void Haptics.selectionAsync();
             Animated.timing(translateY, {
               toValue: SCREEN_HEIGHT,
               duration: 180,

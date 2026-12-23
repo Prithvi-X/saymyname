@@ -13,7 +13,6 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import {
   ArrowLeft,
   Flag,
@@ -386,7 +385,6 @@ export default function ConversationScreen() {
     }
 
     setSending(true);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       const saved = await sendChatMessage(conversationId, text, clientUuid);
       setMessages((prev) => {

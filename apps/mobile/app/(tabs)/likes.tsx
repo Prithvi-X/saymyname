@@ -76,7 +76,6 @@ export default function LikesTab() {
   const handleMatch = async (item: ReceivedLikeItem) => {
     setSelected(null);
     setLikes((prev) => prev.filter((l) => l.likeId !== item.likeId));
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
       const res = await likeBackReceived(item.likeId);
@@ -113,7 +112,6 @@ export default function LikesTab() {
   const handlePass = async (item: ReceivedLikeItem) => {
     setSelected(null);
     setLikes((prev) => prev.filter((l) => l.likeId !== item.likeId));
-    void Haptics.selectionAsync();
     try {
       await passReceived(item.likeId);
       void refreshBadges();
@@ -159,7 +157,6 @@ export default function LikesTab() {
             <Pressable
               style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
               onPress={() => {
-                void Haptics.selectionAsync();
                 setSelected(item);
               }}
             >

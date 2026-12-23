@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import * as Haptics from 'expo-haptics';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export interface PortraitPhoto {
@@ -58,7 +57,6 @@ export function PortraitFrame({
       const next = (safeIndex + delta + photos.length) % photos.length;
       if (next !== safeIndex) {
         setInternalIndex(next);
-        void Haptics.selectionAsync();
       }
     },
     [photos.length, safeIndex],

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
 export interface SegmentOption<T extends string> {
@@ -39,7 +38,6 @@ export function SegmentedControl<T extends string>({
             ]}
             onPress={() => {
               if (!selected) {
-                void Haptics.selectionAsync();
                 onChange(option.value);
               }
             }}

@@ -140,7 +140,6 @@ export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBar
         onCancelRef.current();
         return;
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onSendRef.current(uri, durationSec);
     } catch (err) {
       const detail = err instanceof Error ? err.message : 'Unknown error';
@@ -170,7 +169,6 @@ export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBar
         );
       }
     } finally {
-      void Haptics.selectionAsync();
       onCancelRef.current();
     }
   }, [recorder]);

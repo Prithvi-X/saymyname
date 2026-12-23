@@ -258,7 +258,6 @@ export default function DiscoverTab() {
 
   const handleUndoPass = useCallback(() => {
     if (!lastPassed || actingRef.current) return;
-    void Haptics.selectionAsync();
     const restore = lastPassed;
     setLastPassed(null);
     setPhotoIndex(0);
@@ -280,7 +279,6 @@ export default function DiscoverTab() {
 
       // Bottom band opens full profile sheet; upper area steps between photos
       if (locationY > cardHeightRef.current - 120) {
-        void Haptics.selectionAsync();
         setProfileOpen(true);
         return;
       }
@@ -293,7 +291,6 @@ export default function DiscoverTab() {
         active.photos.length;
       if (next !== photoIndexRef.current) {
         setPhotoIndex(next);
-        void Haptics.selectionAsync();
       }
     },
     [commitSwipe, triggerHeartBurst],
@@ -330,7 +327,6 @@ export default function DiscoverTab() {
             commitSwipe('pass');
           } else if (g.dy < -65 || g.vy < -0.6) {
             resetPosition();
-            void Haptics.selectionAsync();
             setProfileOpen(true);
           } else {
             resetPosition();

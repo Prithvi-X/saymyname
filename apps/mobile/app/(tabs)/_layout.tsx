@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Compass, Heart, MessageCircle, User } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import { useBadges } from '@/lib/badges-context';
 import { colors, fonts, signalColors } from '@/theme/tokens';
 
@@ -52,11 +51,6 @@ export default function TabsLayout() {
           height: 58,
           paddingTop: 8,
           paddingBottom: 6,
-        },
-      }}
-      screenListeners={{
-        tabPress: () => {
-          void Haptics.selectionAsync();
         },
       }}
     >

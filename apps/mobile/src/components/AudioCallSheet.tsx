@@ -291,7 +291,6 @@ export function AudioCallSheet({
 
   const handleAccept = async () => {
     if (!callId) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       const res = await respondToAudioCall(callId, 'accept');
       await connectToRoom(callId, res.token, res.livekitUrl);
@@ -303,7 +302,6 @@ export function AudioCallSheet({
 
   const handleDecline = async () => {
     closedRef.current = true;
-    void Haptics.selectionAsync();
     if (callId) {
       await respondToAudioCall(callId, 'decline').catch(() => undefined);
     }
@@ -313,7 +311,6 @@ export function AudioCallSheet({
 
   const handleHangUp = async () => {
     closedRef.current = true;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (callId) {
       if (phase === 'calling') {
         await respondToAudioCall(callId, 'cancel').catch(() => endAudioCall(callId));
@@ -328,7 +325,6 @@ export function AudioCallSheet({
   const toggleMute = async () => {
     const next = !muted;
     setMuted(next);
-    void Haptics.selectionAsync();
     try {
       await roomRef.current?.localParticipant.setMicrophoneEnabled(!next);
     } catch {
@@ -339,7 +335,6 @@ export function AudioCallSheet({
   const toggleSpeaker = async () => {
     const next = !speaker;
     setSpeaker(next);
-    void Haptics.selectionAsync();
     try {
       await livekitModRef.current?.AudioSession?.selectAudioOutput?.(
         Platform.OS === 'android'

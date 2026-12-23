@@ -9,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
@@ -52,7 +51,6 @@ export function ActionSheet({ visible, onClose, title, subtitle, actions }: Acti
         },
         onPanResponderRelease: (_, g) => {
           if (g.dy > 90 || g.vy > 0.8) {
-            void Haptics.selectionAsync();
             Animated.timing(translateY, {
               toValue: SCREEN_HEIGHT,
               duration: 160,
@@ -103,7 +101,6 @@ export function ActionSheet({ visible, onClose, title, subtitle, actions }: Acti
                   pressed && styles.itemPressed,
                 ]}
                 onPress={() => {
-                  void Haptics.selectionAsync();
                   onClose();
                   setTimeout(() => action.onPress(), 60);
                 }}
