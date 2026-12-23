@@ -16,7 +16,6 @@ import {
   FlagIcon,
   GameIcon,
   HeartHandshakeIcon,
-  LockIcon,
   MoreVerticalIcon,
   PhoneIcon,
   ShieldIcon,
@@ -338,15 +337,9 @@ export const ThreadHeader: React.FC<ThreadHeaderProps> = ({
         </div>
       </header>
 
-      {/* Quiet Single-Line Privacy & Realtime Strip */}
-      <div className="shrink-0 px-3 sm:px-5 py-1.5 bg-[#0A1430]/75 border-b border-[#2B4266]/70 text-[11px] text-[#8797B0] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <LockIcon size={11} color="#6BB5FF" className="shrink-0" aria-hidden="true" />
-          <span className="truncate">
-            Private chat · No call recording or read receipts
-          </span>
-        </div>
-        {realtimeStatus !== 'connected' && (
+      {/* Realtime status strip — only shown when offline/reconnecting (privacy note lives inside the message stream) */}
+      {realtimeStatus !== 'connected' && (
+        <div className="shrink-0 px-3 sm:px-5 py-1.5 bg-[#0A1430]/75 border-b border-[#2B4266]/70 text-[11px] text-[#8797B0] flex items-center justify-end gap-2">
           <span data-testid="realtime-status-pill" role="status" className="shrink-0">
             {realtimeStatus === 'offline' ? (
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[#34161D] border border-[#F07878]/45 text-[11px] font-medium text-[#F07878]">
@@ -358,8 +351,8 @@ export const ThreadHeader: React.FC<ThreadHeaderProps> = ({
               />
             )}
           </span>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 };

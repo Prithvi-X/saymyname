@@ -2145,7 +2145,14 @@ function ChatsContent() {
                       </div>
                     </div>
                   ) : (
-                    messages.map((m, idx) => {
+                    <>
+                      <div className="flex justify-center pt-1 pb-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] bg-[#0A1430]/80 border border-[#2B4266]/60 text-[11px] text-[#8797B0]">
+                          <LockIcon size={11} color="#6BB5FF" className="shrink-0" aria-hidden="true" />
+                          <span>Private chat · No call recording or read receipts</span>
+                        </span>
+                      </div>
+                      {messages.map((m, idx) => {
                       const prev = idx > 0 ? messages[idx - 1] : undefined;
                       const prevDay = prev
                         ? getCalendarDayKey(prev.createdAtIso || prev.createdAt)
@@ -2175,7 +2182,8 @@ function ChatsContent() {
                           }
                         />
                       );
-                    })
+                    })}
+                    </>
                   )}
 
                   {threadError && (

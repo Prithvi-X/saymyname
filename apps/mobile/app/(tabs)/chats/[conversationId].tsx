@@ -18,6 +18,7 @@ import * as Haptics from 'expo-haptics';
 import {
   ArrowLeft,
   Flag,
+  Lock,
   Mic,
   MoreHorizontal,
   Send,
@@ -334,6 +335,18 @@ export default function ConversationScreen() {
                 listRef.current?.scrollToEnd({ animated: false });
               }
             }}
+            ListHeaderComponent={
+              messages.length > 0 ? (
+                <View style={styles.privacyChipWrap}>
+                  <View style={styles.privacyChip}>
+                    <Lock size={11} color={signalColors.accentBlueText} />
+                    <Text style={styles.privacyChipText}>
+                      Private chat · No call recording or read receipts
+                    </Text>
+                  </View>
+                </View>
+              ) : undefined
+            }
             ListEmptyComponent={
               <View style={styles.quietIntro}>
                 <Text style={styles.quietTitle}>Private chat</Text>
@@ -521,6 +534,23 @@ const styles = StyleSheet.create({
   quietIntro: { alignItems: 'center', gap: 4 },
   quietTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeBase, color: colors.textSecondary },
   quietSub: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted },
+  privacyChipWrap: { alignItems: 'center', paddingBottom: spacing.sm },
+  privacyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+    backgroundColor: signalColors.night,
+    borderWidth: 1,
+    borderColor: signalColors.edge,
+  },
+  privacyChipText: {
+    fontFamily: fonts.regular,
+    fontSize: 11,
+    color: signalColors.ash,
+  },
   messageList: { padding: spacing.lg, gap: spacing.sm },
   systemNote: {
     alignSelf: 'center',
