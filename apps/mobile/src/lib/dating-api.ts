@@ -79,6 +79,7 @@ export interface ChatMessage {
   bodyText: string;
   createdAt: string;
   messageType?: string;
+  mediaId?: string | null;
   durationSeconds?: number | null;
   clientAssignedUuid?: string | null;
   pending?: boolean;
@@ -105,6 +106,7 @@ function normalizeMessageRecord(
           : fallbackBodyText,
     createdAt: String(rec.createdAt || new Date().toISOString()),
     messageType: typeof rec.messageType === 'string' ? rec.messageType : 'text',
+    mediaId: typeof rec.mediaId === 'string' ? rec.mediaId : null,
     durationSeconds:
       typeof rec.durationSeconds === 'number' ? rec.durationSeconds : null,
     clientAssignedUuid:
@@ -388,6 +390,8 @@ export function markConversationSeen(
     },
   );
 }
+
+export { normalizeMessageRecord };
 
 export async function sendChatMessage(
   conversationId: string,

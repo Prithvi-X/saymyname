@@ -41,8 +41,11 @@ import {
 } from '@/lib/dating-api';
 import { RealtimeClient } from '@/lib/realtime-client';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
+import { uploadAndSendVoiceNote } from '@/lib/voice-notes';
 import { PixelLoadingIdentity } from '@/components/brand';
 import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
+import { VoiceNoteBubble } from '@/components/VoiceNoteBubble';
+import { VoiceRecorderBar } from '@/components/VoiceRecorderBar';
 import { ActionSheet, useToast } from '@/components/ui';
 import { chatColors, colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
@@ -104,6 +107,7 @@ export default function ConversationScreen() {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
   const androidKeyboardHeight = Platform.OS === 'android' ? keyboardHeight : 0;
   const wsRef = useRef<RealtimeClient | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -293,6 +297,60 @@ export default function ConversationScreen() {
     }
   };
 
+  const handleSendVoiceNote = useCallback(
+    async (localUri: string, durationSeconds: number) => {
+      setRecording(false);
+      if (!conversationId) return;
+      const clientUuid = generateClientUuid();
+      const tempId = `temp-voice-${clientUuid}`;
+      const optimistic: ChatMessage = {
+        id: tempId,
+        conversationId,
+        senderAccountId: account?.id || '',
+        isOwn: true,
+        bodyText: '',
+        messageType: 'voice_note',
+        durationSeconds,
+        clientAssignedUuid: clientUuid,
+        createdAt: new Date().toISOString(),
+        pending: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      setSending(true);
+      try {
+        const saved = await uploadAndSendVoiceNote({
+          conversationId,
+          localUri,
+          durationSeconds,
+          clientAssignedUuid: clientUuid,
+        });
+        setMessages((prev) => {
+          const replaced = prev.map((m) => (m.id === tempId ? saved : m));
+          const seen = new Set<string>();
+          return replaced.filter((m) => {
+            if (seen.has(m.id)) return false;
+            seen.add(m.id);
+            return true;
+          });
+        });
+        if (saved.sequenceNo) {
+          void markConversationSeen(conversationId, saved.sequenceNo)
+            .then(() => refreshBadges())
+            .catch(() => undefined);
+        }
+      } catch (err) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        showToast({
+          message: err instanceof Error ? err.message : 'Could not send voice note',
+          tone: 'error',
+        });
+      } finally {
+        setSending(false);
+      }
+    },
+    [account?.id, conversationId, refreshBadges, showToast],
+  );
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
@@ -412,15 +470,11 @@ export default function ConversationScreen() {
                     ]}
                   >
                     {isVoiceNote ? (
-                      <View style={styles.voiceRow}>
-                        <Mic size={16} color={colors.textPrimary} />
-                        <Text style={styles.bubbleText}>
-                          {trimmedText ||
-                            (item.durationSeconds
-                              ? `Voice note · ${Math.max(1, Math.round(item.durationSeconds))}s`
-                              : 'Voice note')}
-                        </Text>
-                      </View>
+                      <VoiceNoteBubble
+                        mediaId={item.mediaId}
+                        durationSeconds={item.durationSeconds}
+                        isMine={isMine}
+                      />
                     ) : (
                       <Text style={styles.bubbleText}>{trimmedText}</Text>
                     )}
@@ -447,24 +501,45 @@ export default function ConversationScreen() {
             },
           ]}
         >
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Message…"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-            multiline
-            maxLength={1000}
-            onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120)}
-          />
-          <Pressable
-            onPress={() => void sendText(draft.trim())}
-            disabled={!draft.trim() || sending}
-            style={[styles.sendBtn, (!draft.trim() || sending) && styles.sendBtnDisabled]}
-            accessibilityLabel="Send"
-          >
-            <Send size={17} color={colors.white} />
-          </Pressable>
+          {recording ? (
+            <VoiceRecorderBar
+              onSend={(uri, sec) => void handleSendVoiceNote(uri, sec)}
+              onCancel={() => setRecording(false)}
+              onError={(msg) => showToast({ message: msg, tone: 'error' })}
+            />
+          ) : (
+            <>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Message…"
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                multiline
+                maxLength={1000}
+                onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120)}
+              />
+              {draft.trim() ? (
+                <Pressable
+                  onPress={() => void sendText(draft.trim())}
+                  disabled={sending}
+                  style={[styles.sendBtn, sending && styles.sendBtnDisabled]}
+                  accessibilityLabel="Send"
+                >
+                  <Send size={17} color={colors.white} />
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => setRecording(true)}
+                  disabled={sending}
+                  style={[styles.micBtn, sending && styles.sendBtnDisabled]}
+                  accessibilityLabel="Record voice note"
+                >
+                  <Mic size={19} color={colors.textPrimary} />
+                </Pressable>
+              )}
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
 
@@ -656,6 +731,16 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: radius.md,
     backgroundColor: signalColors.interactiveBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
