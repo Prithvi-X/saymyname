@@ -26,11 +26,13 @@ import {
   User,
   UserX,
 } from 'lucide-react-native';
+import { ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { useBadges } from '@/lib/badges-context';
 import {
   getActiveConversationCall,
   inviteAudioCall,
+  isNonTerminalCallStatus,
 } from '@/lib/calling-api';
 import {
   blockProfile,
@@ -112,6 +114,7 @@ export default function ConversationScreen() {
     visible: boolean;
     callId: string | null;
     direction: CallDirection;
+    initialStatus?: string | null;
     token?: string | null;
     livekitUrl?: string | null;
   }>({ visible: false, callId: null, direction: 'outgoing' });
@@ -236,20 +239,36 @@ export default function ConversationScreen() {
     return () => sub.remove();
   }, [syncMessages]);
 
+  const openExistingCallSession = useCallback(
+    async (convId: string) => {
+      const existing = await getActiveConversationCall(convId);
+      if (!existing?.id || !isNonTerminalCallStatus(existing.callStatus)) {
+        return false;
+      }
+      const isIncoming = existing.receiverId === account?.id;
+      setCallState({
+        visible: true,
+        callId: existing.id,
+        direction: isIncoming ? 'incoming' : 'outgoing',
+        initialStatus: existing.callStatus,
+      });
+      return true;
+    },
+    [account?.id],
+  );
+
   useEffect(() => {
     if (!conversationId) return;
     let active = true;
     void getActiveConversationCall(conversationId).then((existing) => {
-      if (!active || !existing?.id) return;
-      if (existing.status === 'invited' || existing.status === 'ringing') {
-        const isIncoming = existing.calleeUserId === account?.id;
-        if (isIncoming) {
-          setCallState({
-            visible: true,
-            callId: existing.id,
-            direction: 'incoming',
-          });
-        }
+      if (!active || !existing?.id || !isNonTerminalCallStatus(existing.callStatus)) return;
+      if (existing.receiverId === account?.id) {
+        setCallState({
+          visible: true,
+          callId: existing.id,
+          direction: 'incoming',
+          initialStatus: existing.callStatus,
+        });
       }
     });
     return () => {
@@ -270,19 +289,18 @@ export default function ConversationScreen() {
     setStartingCall(true);
     try {
       const res = await inviteAudioCall(conversationId);
-      const id = res.callId || res.session?.id;
-      if (!id) {
-        showToast({ message: 'Could not start call', tone: 'error' });
-        return;
-      }
       setCallState({
         visible: true,
-        callId: id,
+        callId: res.callSession.id,
         direction: 'outgoing',
-        token: res.token ?? null,
-        livekitUrl: res.livekitUrl ?? null,
+        initialStatus: res.callSession.callStatus,
       });
     } catch (err) {
+      // If a call is already ringing or active, attach directly to it instead of dead-ending
+      if (err instanceof ApiError && err.status === 409) {
+        const joined = await openExistingCallSession(conversationId);
+        if (joined) return;
+      }
       showToast({
         message: err instanceof Error ? err.message : 'Could not start audio call',
         tone: 'error',
@@ -290,7 +308,7 @@ export default function ConversationScreen() {
     } finally {
       setStartingCall(false);
     }
-  }, [conversationId, showToast, startingCall]);
+  }, [conversationId, openExistingCallSession, showToast, startingCall]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -307,14 +325,29 @@ export default function ConversationScreen() {
       } else if (
         eventName === 'call.invited' &&
         payload.conversationId === conversationId &&
-        typeof payload.callId === 'string' &&
-        payload.callerUserId !== account?.id
+        typeof payload.callSessionId === 'string'
       ) {
-        setCallState({
-          visible: true,
-          callId: payload.callId,
-          direction: 'incoming',
-        });
+        void openExistingCallSession(conversationId);
+      } else if (
+        eventName === 'call.accepted' &&
+        payload.conversationId === conversationId &&
+        typeof payload.callSessionId === 'string'
+      ) {
+        setCallState((prev) =>
+          prev.visible && prev.callId === payload.callSessionId
+            ? { ...prev, initialStatus: 'accepted' }
+            : prev,
+        );
+      } else if (
+        eventName === 'call.ended' &&
+        payload.conversationId === conversationId &&
+        typeof payload.callSessionId === 'string'
+      ) {
+        setCallState((prev) =>
+          prev.visible && prev.callId === payload.callSessionId
+            ? { visible: false, callId: null, direction: 'outgoing' }
+            : prev,
+        );
       }
     });
     client.start();
@@ -323,7 +356,7 @@ export default function ConversationScreen() {
       client.stop();
       wsRef.current = null;
     };
-  }, [account?.id, conversationId, syncMessages]);
+  }, [conversationId, openExistingCallSession, syncMessages]);
 
   const sendText = async (text: string, existingTempId?: string) => {
     if (!text || !conversationId) return;
@@ -639,6 +672,7 @@ export default function ConversationScreen() {
         direction={callState.direction}
         peerName={peerName || 'Match'}
         peerPhoto={peerPhoto || null}
+        initialStatus={callState.initialStatus}
         initialToken={callState.token}
         initialLivekitUrl={callState.livekitUrl}
         onClose={(reason) => {

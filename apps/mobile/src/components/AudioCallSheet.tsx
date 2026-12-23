@@ -7,6 +7,9 @@ import { Mic, MicOff, Phone, PhoneOff, Volume2 } from 'lucide-react-native';
 import { Room, RoomEvent } from 'livekit-client';
 import {
   endAudioCall,
+  getCallSession,
+  isJoinableCallStatus,
+  isTerminalCallStatus,
   issueCallJoinToken,
   respondToAudioCall,
   transitionCallState,
@@ -22,6 +25,7 @@ export interface AudioCallSheetProps {
   direction: CallDirection;
   peerName: string;
   peerPhoto?: string | null;
+  initialStatus?: string | null;
   initialToken?: string | null;
   initialLivekitUrl?: string | null;
   onClose: (reason?: string) => void;
@@ -66,7 +70,8 @@ function formatDuration(totalSec: number): string {
 
 /**
  * Full-screen 1:1 audio-only LiveKit call experience.
- * Strictly consent-first (explicit accept/decline), never recorded, and Expo-Go safe.
+ * Strictly consent-first: outgoing calls WAIT in "calling" until recipient accepts,
+ * and tokens are only issued after acceptance. Never recorded.
  */
 export function AudioCallSheet({
   visible,
@@ -74,12 +79,13 @@ export function AudioCallSheet({
   direction,
   peerName,
   peerPhoto,
+  initialStatus,
   initialToken,
   initialLivekitUrl,
   onClose,
 }: AudioCallSheetProps) {
-  const [phase, setPhase] = useState<'ringing' | 'connecting' | 'active' | 'ended'>(
-    direction === 'incoming' ? 'ringing' : 'connecting',
+  const [phase, setPhase] = useState<'incoming' | 'calling' | 'connecting' | 'active' | 'ended'>(
+    direction === 'incoming' ? 'incoming' : 'calling',
   );
   const [muted, setMuted] = useState(false);
   const [speaker, setSpeaker] = useState(false);
@@ -88,6 +94,7 @@ export function AudioCallSheet({
   const roomRef = useRef<Room | null>(null);
   const livekitModRef = useRef<LiveKitNativeModule | null>(null);
   const closedRef = useRef(false);
+  const connectingRef = useRef(false);
 
   const teardown = useCallback(async () => {
     const room = roomRef.current;
@@ -108,39 +115,42 @@ export function AudioCallSheet({
 
   const connectToRoom = useCallback(
     async (activeCallId: string, providedToken?: string | null, providedUrl?: string | null) => {
+      if (connectingRef.current || roomRef.current || closedRef.current) return;
+      connectingRef.current = true;
       setError(null);
       setPhase('connecting');
 
       const lk = loadLiveKitNative();
       livekitModRef.current = lk;
       if (!lk) {
+        connectingRef.current = false;
         setError('Audio calls require the installed SayMyName app build.');
         setPhase('ended');
         return;
       }
 
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setError('Allow microphone access to join audio calls.');
-        setPhase('ended');
-        return;
-      }
-
-      let token = providedToken || '';
-      let url = providedUrl || '';
-      if (!token || !url) {
-        const issued = await issueCallJoinToken(activeCallId);
-        token = issued.token;
-        url = issued.livekitUrl;
-      }
-
-      if (!token || !url || closedRef.current) {
-        setError('Audio call room is unavailable right now.');
-        setPhase('ended');
-        return;
-      }
-
       try {
+        const perm = await requestRecordingPermissionsAsync();
+        if (!perm.granted) {
+          setError('Allow microphone access to join audio calls.');
+          setPhase('ended');
+          return;
+        }
+
+        let token = providedToken || '';
+        let url = providedUrl || '';
+        if (!token || !url) {
+          const issued = await issueCallJoinToken(activeCallId);
+          token = issued.token;
+          url = issued.livekitUrl;
+        }
+
+        if (!token || !url || closedRef.current) {
+          setError('Audio call room is unavailable right now.');
+          setPhase('ended');
+          return;
+        }
+
         await lk.AudioSession?.startAudioSession?.();
         const room = new Room();
         roomRef.current = room;
@@ -160,31 +170,70 @@ export function AudioCallSheet({
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not connect audio call.');
         setPhase('ended');
+      } finally {
+        connectingRef.current = false;
       }
     },
     [onClose],
   );
 
+  // Initialize modal state when opened
   useEffect(() => {
     if (!visible || !callId) return;
     closedRef.current = false;
+    connectingRef.current = false;
     setElapsedSec(0);
     setMuted(false);
     setSpeaker(false);
     setError(null);
 
-    if (direction === 'outgoing') {
+    if (isJoinableCallStatus(initialStatus) || (initialToken && initialLivekitUrl)) {
       void connectToRoom(callId, initialToken, initialLivekitUrl);
+    } else if (direction === 'incoming') {
+      setPhase('incoming');
     } else {
-      setPhase('ringing');
+      setPhase('calling');
     }
 
     return () => {
       closedRef.current = true;
+      connectingRef.current = false;
       void teardown();
     };
-  }, [callId, connectToRoom, direction, initialLivekitUrl, initialToken, teardown, visible]);
+  }, [callId, connectToRoom, direction, initialLivekitUrl, initialStatus, initialToken, teardown, visible]);
 
+  // Poll call status while waiting for recipient to accept (fallback alongside WebSocket events)
+  useEffect(() => {
+    if (!visible || !callId || (phase !== 'calling' && phase !== 'incoming')) return;
+    const poll = setInterval(() => {
+      if (closedRef.current) return;
+      void getCallSession(callId)
+        .then((session) => {
+          if (closedRef.current) return;
+          if (isTerminalCallStatus(session.callStatus)) {
+            closedRef.current = true;
+            setPhase('ended');
+            const label =
+              session.callStatus === 'rejected' || session.callStatus === 'declined'
+                ? 'Call declined'
+                : session.callStatus === 'missed'
+                  ? 'No answer'
+                  : session.callStatus === 'busy'
+                    ? 'User is busy'
+                    : 'Call ended';
+            onClose(label);
+            return;
+          }
+          if (direction === 'outgoing' && isJoinableCallStatus(session.callStatus)) {
+            void connectToRoom(callId);
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(poll);
+  }, [callId, connectToRoom, direction, onClose, phase, visible]);
+
+  // Active call timer
   useEffect(() => {
     if (phase !== 'active') return;
     const timer = setInterval(() => {
@@ -219,7 +268,11 @@ export function AudioCallSheet({
     closedRef.current = true;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (callId) {
-      await endAudioCall(callId);
+      if (phase === 'calling') {
+        await respondToAudioCall(callId, 'cancel').catch(() => endAudioCall(callId));
+      } else {
+        await endAudioCall(callId);
+      }
     }
     await teardown();
     onClose('Call ended');
@@ -257,15 +310,15 @@ export function AudioCallSheet({
 
   const statusText = error
     ? error
-    : phase === 'ringing'
+    : phase === 'incoming'
       ? 'Incoming audio call'
-      : phase === 'connecting'
-        ? direction === 'outgoing'
-          ? 'Calling…'
-          : 'Connecting…'
-        : phase === 'active'
-          ? formatDuration(elapsedSec)
-          : 'Call ended';
+      : phase === 'calling'
+        ? 'Ringing…'
+        : phase === 'connecting'
+          ? 'Connecting audio…'
+          : phase === 'active'
+            ? formatDuration(elapsedSec)
+            : 'Call ended';
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent>
@@ -296,15 +349,15 @@ export function AudioCallSheet({
           <Text style={styles.name}>{peerName || 'Match'}</Text>
           <Text style={[styles.status, error ? styles.statusError : null]}>{statusText}</Text>
 
-          {phase === 'connecting' && !error ? (
+          {(phase === 'calling' || phase === 'connecting') && !error ? (
             <View style={styles.loaderWrap}>
-              <PixelLoadingIdentity size="sm" label="Connecting audio" />
+              <PixelLoadingIdentity size="sm" label={statusText} />
             </View>
           ) : null}
         </View>
 
         <View style={styles.controls}>
-          {phase === 'ringing' ? (
+          {phase === 'incoming' ? (
             <View style={styles.row}>
               <Pressable
                 onPress={() => void handleDecline()}
@@ -333,7 +386,12 @@ export function AudioCallSheet({
             <View style={styles.row}>
               <Pressable
                 onPress={() => void toggleMute()}
-                style={[styles.circleBtn, muted && styles.activeToggle]}
+                disabled={phase !== 'active'}
+                style={[
+                  styles.circleBtn,
+                  muted && styles.activeToggle,
+                  phase !== 'active' && styles.dimBtn,
+                ]}
                 accessibilityLabel={muted ? 'Unmute microphone' : 'Mute microphone'}
               >
                 {muted ? (
@@ -353,7 +411,12 @@ export function AudioCallSheet({
 
               <Pressable
                 onPress={() => void toggleSpeaker()}
-                style={[styles.circleBtn, speaker && styles.activeToggle]}
+                disabled={phase !== 'active'}
+                style={[
+                  styles.circleBtn,
+                  speaker && styles.activeToggle,
+                  phase !== 'active' && styles.dimBtn,
+                ]}
                 accessibilityLabel={speaker ? 'Switch to earpiece' : 'Turn on speaker'}
               >
                 <Volume2 size={22} color={signalColors.chalk} />
@@ -447,6 +510,9 @@ const styles = StyleSheet.create({
     borderColor: signalColors.edge,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dimBtn: {
+    opacity: 0.4,
   },
   activeToggle: {
     backgroundColor: signalColors.interactiveBlue,

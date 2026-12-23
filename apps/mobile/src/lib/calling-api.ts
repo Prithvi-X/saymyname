@@ -1,12 +1,14 @@
 import { apiRequest } from './api-client';
 
 export type CallSessionStatus =
+  | 'inviting'
   | 'invited'
   | 'ringing'
   | 'accepted'
   | 'connecting'
   | 'active'
   | 'reconnecting'
+  | 'rejected'
   | 'declined'
   | 'cancelled'
   | 'busy'
@@ -17,49 +19,115 @@ export type CallSessionStatus =
 export interface CallSessionRecord {
   id: string;
   conversationId: string;
-  callerUserId?: string;
-  calleeUserId?: string;
-  status: CallSessionStatus;
-  roomName?: string | null;
+  callerId: string;
+  receiverId: string;
+  callStatus: CallSessionStatus;
+  livekitRoomId?: string | null;
   startedAt?: string | null;
+  expiresAt?: string | null;
   endedAt?: string | null;
+  endedReason?: string | null;
+  durationSeconds?: number;
 }
 
 export interface CallTokenDescriptor {
-  callId: string;
+  callSessionId: string;
+  livekitRoomId: string;
   token: string;
+  callStatus: CallSessionStatus;
   livekitUrl: string;
-  roomName?: string;
+  expiresAt?: string;
+  participantIdentity?: string;
 }
 
-export function inviteAudioCall(conversationId: string): Promise<{
-  callId: string;
-  session?: CallSessionRecord;
-  status?: CallSessionStatus;
-  token?: string;
-  livekitUrl?: string;
+export function isNonTerminalCallStatus(status?: string | null): boolean {
+  const s = (status || '').toLowerCase();
+  return (
+    s === 'inviting' ||
+    s === 'invited' ||
+    s === 'ringing' ||
+    s === 'accepted' ||
+    s === 'connecting' ||
+    s === 'active' ||
+    s === 'reconnecting'
+  );
+}
+
+export function isJoinableCallStatus(status?: string | null): boolean {
+  const s = (status || '').toLowerCase();
+  return s === 'accepted' || s === 'connecting' || s === 'active' || s === 'reconnecting';
+}
+
+export function isTerminalCallStatus(status?: string | null): boolean {
+  const s = (status || '').toLowerCase();
+  return (
+    s === 'rejected' ||
+    s === 'declined' ||
+    s === 'cancelled' ||
+    s === 'busy' ||
+    s === 'missed' ||
+    s === 'ended' ||
+    s === 'failed'
+  );
+}
+
+export async function inviteAudioCall(conversationId: string): Promise<{
+  callSession: CallSessionRecord;
+  expiresAt: string;
 }> {
-  return apiRequest('/calling/invite', {
+  const res = await apiRequest<{
+    callSession?: CallSessionRecord;
+    expiresAt?: string;
+    callId?: string;
+    session?: CallSessionRecord;
+  }>('/calling/invite', {
     method: 'POST',
     body: { conversationId },
   });
+
+  const session = res.callSession ?? res.session;
+  if (!session?.id) {
+    throw new Error('Could not start call session.');
+  }
+
+  return {
+    callSession: session,
+    expiresAt: res.expiresAt || session.expiresAt || '',
+  };
 }
 
-export function getActiveConversationCall(
+export async function getActiveConversationCall(
   conversationId: string,
 ): Promise<CallSessionRecord | null> {
-  return apiRequest<CallSessionRecord | null>(
-    `/calling/conversations/${encodeURIComponent(conversationId)}/active`,
-  ).catch(() => null);
+  try {
+    const res = await apiRequest<{ activeCall?: CallSessionRecord | null } | CallSessionRecord | null>(
+      `/calling/conversations/${encodeURIComponent(conversationId)}/active`,
+    );
+    if (!res) return null;
+    if ('activeCall' in res) {
+      return res.activeCall ?? null;
+    }
+    if ('id' in res && typeof res.id === 'string') {
+      return res as CallSessionRecord;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getCallSession(callId: string): Promise<CallSessionRecord> {
+  return apiRequest<CallSessionRecord>(`/calling/${encodeURIComponent(callId)}`);
 }
 
 export function respondToAudioCall(
   callId: string,
   action: 'accept' | 'decline' | 'busy' | 'cancel',
 ): Promise<{
-  callId?: string;
-  status?: CallSessionStatus;
-  token?: string;
+  callSessionId: string;
+  livekitRoomId?: string;
+  token: string;
+  callStatus: CallSessionStatus;
   livekitUrl?: string;
 }> {
   return apiRequest(`/calling/${encodeURIComponent(callId)}/respond`, {
