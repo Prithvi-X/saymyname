@@ -9,7 +9,8 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.saymyname.in/api/v1"
-      }
+      },
+      "channel": "development"
     },
     "preview": {
       "autoIncrement": true,
@@ -19,7 +20,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.saymyname.in/api/v1"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -28,7 +30,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.saymyname.in/api/v1"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
