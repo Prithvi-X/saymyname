@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,7 @@ import {
   type TogetherSpaceOverview,
 } from '@/lib/member-api';
 import { PixelEmptyStateArt, PixelLoadingIdentity, ThresholdMark } from '@/components/brand';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { ActionSheet, EmptyState, FormField, PrimaryButton, SurfaceCard, useToast } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
@@ -25,6 +27,7 @@ export default function TogetherSpaceScreen() {
   const { relationshipId } = useLocalSearchParams<{ relationshipId: string }>();
   const router = useRouter();
   const { showToast } = useToast();
+  const keyboardHeight = useKeyboardHeight();
 
   const [space, setSpace] = useState<TogetherSpaceOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,7 +131,16 @@ export default function TogetherSpaceScreen() {
           />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            Platform.OS === 'android' && keyboardHeight > 0
+              ? { paddingBottom: keyboardHeight + spacing['2xl'] }
+              : null,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <View style={styles.thresholdBanner}>
             <ThresholdMark variant="aligned" size="sm" />
             <Text style={styles.thresholdCaption}>Private shared space · zero tracking</Text>

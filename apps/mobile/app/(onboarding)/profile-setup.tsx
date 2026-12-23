@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { pickCropAndUploadPhoto } from '@/lib/photo-upload';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { OnboardingStepBar, PixelSignalBackdrop } from '@/components/brand';
 import { FormField, PortraitFrame, PrimaryButton, SegmentedControl, SurfaceCard } from '@/components/ui';
 import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
@@ -12,6 +13,7 @@ type Gender = 'WOMAN' | 'MAN' | 'NON_BINARY';
 
 export default function ProfileSetupScreen() {
   const { account, refreshSession, signOut } = useAuth();
+  const keyboardHeight = useKeyboardHeight();
   const [displayName, setDisplayName] = useState(account?.displayName || '');
   const [gender, setGender] = useState<Gender>('WOMAN');
   const [interestedIn, setInterestedIn] = useState<Gender[]>(['MAN']);
@@ -95,7 +97,16 @@ export default function ProfileSetupScreen() {
     <View style={styles.root}>
       <PixelSignalBackdrop variant="onboarding" />
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            Platform.OS === 'android' && keyboardHeight > 0
+              ? { paddingBottom: keyboardHeight + spacing['2xl'], justifyContent: 'flex-start' }
+              : null,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <OnboardingStepBar currentStep={2} />
 
           <View style={styles.header}>

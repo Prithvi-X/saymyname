@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { OnboardingStepBar, PixelSignalBackdrop } from '@/components/brand';
 import { PrimaryButton, SegmentedControl, SurfaceCard } from '@/components/ui';
 import { fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
@@ -29,6 +30,7 @@ function deriveProgrammeFromEmail(email: string): {
 
 export default function StudentVerificationScreen() {
   const { account, refreshSession, signOut } = useAuth();
+  const keyboardHeight = useKeyboardHeight();
   const inferred = useMemo(
     () => deriveProgrammeFromEmail(account?.email || ''),
     [account?.email],
@@ -60,7 +62,16 @@ export default function StudentVerificationScreen() {
     <View style={styles.root}>
       <PixelSignalBackdrop variant="onboarding" />
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            Platform.OS === 'android' && keyboardHeight > 0
+              ? { paddingBottom: keyboardHeight + spacing.xl, justifyContent: 'flex-start' }
+              : null,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <OnboardingStepBar currentStep={1} />
 
           <View style={styles.header}>

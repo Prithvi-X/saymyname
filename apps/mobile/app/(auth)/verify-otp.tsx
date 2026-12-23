@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { PixelSignalBackdrop, PixelSignalMark } from '@/components/brand';
 import { FormField, PrimaryButton, SurfaceCard } from '@/components/ui';
 import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
@@ -12,6 +13,7 @@ export default function VerifyOtpScreen() {
   const { email } = useLocalSearchParams<{ email?: string }>();
   const router = useRouter();
   const { completeSignIn } = useAuth();
+  const keyboardHeight = useKeyboardHeight();
 
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -73,7 +75,16 @@ export default function VerifyOtpScreen() {
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={[
+              styles.scroll,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: keyboardHeight + spacing.xl, justifyContent: 'flex-start' }
+                : null,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
             <View style={styles.header}>
               <PixelSignalMark variant="compact" size={34} centerTone="rose" />
               <Text style={styles.title}>Check your IITM inbox</Text>

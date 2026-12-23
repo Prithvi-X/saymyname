@@ -1,28 +1,43 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Compass, Heart, MessageCircle, User } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { colors, signalColors } from '@/theme/tokens';
+import { useBadges } from '@/lib/badges-context';
+import { colors, fonts, signalColors } from '@/theme/tokens';
 
 function TabIcon({
   Icon,
   color,
   focused,
+  badgeCount = 0,
 }: {
   Icon: typeof Compass;
   color: string;
   focused: boolean;
+  badgeCount?: number;
 }) {
+  const showBadge = badgeCount > 0;
+  const label = badgeCount > 99 ? '99+' : String(badgeCount);
+
   return (
     <View style={styles.iconWrap}>
-      <Icon color={color} size={22} strokeWidth={focused ? 2.2 : 1.7} />
+      <View style={styles.glyphWrap}>
+        <Icon color={color} size={22} strokeWidth={focused ? 2.2 : 1.7} />
+        {showBadge ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{label}</Text>
+          </View>
+        ) : null}
+      </View>
       {focused ? <View style={styles.dot} /> : <View style={styles.dotSpacer} />}
     </View>
   );
 }
 
 export default function TabsLayout() {
+  const { likesCount, unreadChatsCount } = useBadges();
+
   return (
     <Tabs
       screenOptions={{
@@ -59,7 +74,12 @@ export default function TabsLayout() {
         options={{
           title: 'Likes',
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={Heart} color={String(color)} focused={focused} />
+            <TabIcon
+              Icon={Heart}
+              color={String(color)}
+              focused={focused}
+              badgeCount={likesCount}
+            />
           ),
         }}
       />
@@ -75,7 +95,12 @@ export default function TabsLayout() {
         options={{
           title: 'Chats',
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={MessageCircle} color={String(color)} focused={focused} />
+            <TabIcon
+              Icon={MessageCircle}
+              color={String(color)}
+              focused={focused}
+              badgeCount={unreadChatsCount}
+            />
           ),
         }}
       />
@@ -94,6 +119,28 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   iconWrap: { alignItems: 'center', justifyContent: 'center', gap: 4 },
+  glyphWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -12,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    backgroundColor: signalColors.signalRose,
+    borderWidth: 1.5,
+    borderColor: colors.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    lineHeight: 12,
+    color: colors.white,
+    fontVariant: ['tabular-nums'],
+  },
   dot: { width: 5, height: 5, borderRadius: 1, backgroundColor: signalColors.signalBlue },
   dotSpacer: { width: 5, height: 5 },
 });

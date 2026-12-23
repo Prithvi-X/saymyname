@@ -13,6 +13,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { PixelSignalBackdrop, PixelSignalLockup } from '@/components/brand';
 import { FormField, PrimaryButton, SegmentedControl, SurfaceCard } from '@/components/ui';
 import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
@@ -64,6 +65,7 @@ function formatOAuthError(code?: string): string {
 export default function LoginScreen() {
   const router = useRouter();
   const { completeSignIn } = useAuth();
+  const keyboardHeight = useKeyboardHeight();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
@@ -180,8 +182,14 @@ export default function LoginScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scroll}
+            contentContainerStyle={[
+              styles.scroll,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: keyboardHeight + spacing.xl, justifyContent: 'flex-start' }
+                : null,
+            ]}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
             <View style={styles.brandBlock}>
               <Text style={styles.eyebrow}>MEMBER ACCESS · 18+ IITM BS</Text>

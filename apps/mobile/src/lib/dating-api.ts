@@ -45,6 +45,7 @@ export interface ReceivedLikeItem {
   programmeFamily?: string | null;
   primaryPhotoUrl?: string | null;
   createdAt?: string;
+  profile: DiscoverCandidate;
 }
 
 export interface MatchSummary {
@@ -60,6 +61,9 @@ export interface ConversationSummary {
   peerProfileId?: string | null;
   peerDisplayName: string;
   peerPrimaryPhotoUrl?: string | null;
+  peerCity?: string | null;
+  peerState?: string | null;
+  peerProfile?: DiscoverCandidate;
   lastMessagePreview?: string | null;
   lastMessageAt?: string | null;
   unreadCount: number;
@@ -214,21 +218,25 @@ export async function fetchReceivedLikes(): Promise<ReceivedLikeItem[]> {
       ? (res.items as Record<string, unknown>[])
       : [];
   return items.map((item) => {
-    const profile = (item.profile ?? item.senderProfile ?? item) as Record<string, unknown>;
-    const photos = normalizePhotos(profile);
+    const profileRaw = (item.profile ?? item.senderProfile ?? item) as Record<string, unknown>;
+    const normalizedProfile = normalizeCandidate(profileRaw);
+    const photos = normalizedProfile.photos;
     return {
       likeId: String(item.likeId || item.id || ''),
-      profileId: String(profile.profileId || profile.id || item.fromProfileId || ''),
-      displayName: String(profile.displayName || 'Verified Student'),
-      age: typeof profile.age === 'number' ? profile.age : null,
-      programmeFamily: typeof profile.programmeFamily === 'string' ? profile.programmeFamily : null,
-      primaryPhotoUrl: photos[0]?.url || (typeof profile.primaryPhotoUrl === 'string' ? profile.primaryPhotoUrl : null),
+      profileId: normalizedProfile.profileId || String(item.fromProfileId || ''),
+      displayName: normalizedProfile.displayName || 'Verified Student',
+      age: normalizedProfile.age ?? null,
+      programmeFamily: normalizedProfile.programmeFamily ?? null,
+      primaryPhotoUrl:
+        photos[0]?.url ||
+        (typeof profileRaw.primaryPhotoUrl === 'string' ? profileRaw.primaryPhotoUrl : null),
       createdAt:
         typeof item.likedAt === 'string'
           ? item.likedAt
           : typeof item.createdAt === 'string'
             ? item.createdAt
             : undefined,
+      profile: normalizedProfile,
     };
   });
 }
@@ -298,25 +306,46 @@ export function reportProfile(
   });
 }
 
+export async function fetchMatchDetail(matchId: string): Promise<DiscoverCandidate | null> {
+  try {
+    const res = await apiRequest<Record<string, unknown>>(
+      `/dating/matches/${encodeURIComponent(matchId)}`,
+    );
+    const peerRaw = (res?.peer ?? res?.otherProfile ?? res?.profile ?? res) as Record<
+      string,
+      unknown
+    >;
+    if (!peerRaw || typeof peerRaw !== 'object') return null;
+    return normalizeCandidate(peerRaw);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchConversations(): Promise<ConversationSummary[]> {
   const res = await apiRequest<Record<string, unknown>[]>('/messaging/conversations');
   if (!Array.isArray(res)) return [];
   return res.map((c) => {
     const peer = (c.profile ?? c.peer ?? c.otherProfile ?? {}) as Record<string, unknown>;
     const lastMsg = (c.lastMessage ?? null) as Record<string, unknown> | null;
-    const photos = normalizePhotos(peer);
+    const normalizedPeer = normalizeCandidate(peer);
+    const photos = normalizedPeer.photos;
     return {
       conversationId: String(c.conversationId || c.id || ''),
       matchId: String(c.matchId || ''),
       peerProfileId:
+        normalizedPeer.profileId ||
         (typeof peer.profileId === 'string' ? peer.profileId : null) ||
         (typeof peer.id === 'string' ? peer.id : null),
-      peerDisplayName: String(c.peerDisplayName || peer.displayName || 'Match'),
+      peerDisplayName: String(c.peerDisplayName || normalizedPeer.displayName || 'Match'),
       peerPrimaryPhotoUrl:
         (typeof c.peerPrimaryPhotoUrl === 'string' ? c.peerPrimaryPhotoUrl : null) ||
         (typeof peer.photoUrl === 'string' ? peer.photoUrl : null) ||
         photos[0]?.url ||
         null,
+      peerCity: normalizedPeer.locationCity ?? null,
+      peerState: normalizedPeer.locationState ?? null,
+      peerProfile: normalizedPeer,
       lastMessagePreview: (() => {
         const raw =
           (typeof lastMsg?.previewText === 'string' ? lastMsg.previewText : null) ||

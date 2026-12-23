@@ -11,16 +11,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { Flag, ShieldAlert } from 'lucide-react-native';
+import { useBadges } from '@/lib/badges-context';
 import {
+  blockProfile,
   fetchReceivedLikes,
   likeBackReceived,
   passReceived,
+  reportProfile,
   type ReceivedLikeItem,
 } from '@/lib/dating-api';
-import { formatProgramme } from '@/lib/formatters';
 import { PixelEmptyStateArt, PixelLoadingIdentity } from '@/components/brand';
+import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
 import {
-  BottomSheetModal,
+  ActionSheet,
   EmptyState,
   GradientFade,
   PortraitFrame,
@@ -32,11 +36,13 @@ import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 export default function LikesTab() {
   const router = useRouter();
   const { showToast } = useToast();
+  const { refreshBadges } = useBadges();
 
   const [likes, setLikes] = useState<ReceivedLikeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<ReceivedLikeItem | null>(null);
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const hasLoadedRef = useRef(false);
 
   const loadLikes = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
@@ -74,6 +80,7 @@ export default function LikesTab() {
 
     try {
       const res = await likeBackReceived(item.likeId);
+      void refreshBadges();
       if (res.isMutualMatch) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         showToast({
@@ -109,6 +116,7 @@ export default function LikesTab() {
     void Haptics.selectionAsync();
     try {
       await passReceived(item.likeId);
+      void refreshBadges();
     } catch {
       showToast({ message: 'Could not pass', tone: 'error' });
       void loadLikes();
@@ -177,11 +185,11 @@ export default function LikesTab() {
       )}
 
       {selected && (
-        <BottomSheetModal
+        <ProfileDetailSheet
           visible
           onClose={() => setSelected(null)}
-          title={`${selected.displayName}${selected.age ? `, ${selected.age}` : ''}`}
-          subtitle={formatProgramme(selected.programmeFamily) || undefined}
+          profile={selected.profile}
+          onSafetyPress={() => setSafetyOpen(true)}
           footer={
             <View style={styles.sheetActions}>
               <PrimaryButton
@@ -197,15 +205,49 @@ export default function LikesTab() {
               />
             </View>
           }
-        >
-          <PortraitFrame
-            photos={
-              selected.primaryPhotoUrl ? [{ id: selected.likeId, url: selected.primaryPhotoUrl }] : []
-            }
-            initials={selected.displayName}
-          />
-        </BottomSheetModal>
+        />
       )}
+
+      <ActionSheet
+        visible={safetyOpen && Boolean(selected)}
+        onClose={() => setSafetyOpen(false)}
+        title={selected?.displayName}
+        actions={[
+          {
+            label: 'Report profile',
+            icon: <Flag size={18} color={colors.textSecondary} />,
+            onPress: () => {
+              if (!selected) return;
+              const target = selected;
+              void reportProfile(target.profileId, 'inappropriate_content', 'Reported from Likes').then(
+                () => {
+                  showToast({ message: 'Report sent for review', tone: 'success' });
+                  void handlePass(target);
+                },
+                () => showToast({ message: 'Could not send report', tone: 'error' }),
+              );
+            },
+          },
+          {
+            label: 'Block',
+            destructive: true,
+            icon: <ShieldAlert size={18} color={colors.danger} />,
+            onPress: () => {
+              if (!selected) return;
+              const target = selected;
+              void blockProfile(target.profileId).then(
+                () => {
+                  setSelected(null);
+                  setLikes((prev) => prev.filter((l) => l.likeId !== target.likeId));
+                  void refreshBadges();
+                  showToast({ message: 'Blocked', tone: 'default' });
+                },
+                () => showToast({ message: 'Could not block', tone: 'error' }),
+              );
+            },
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }

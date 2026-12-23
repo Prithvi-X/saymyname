@@ -13,6 +13,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { BadgesProvider } from '@/lib/badges-context';
 import { ToastProvider } from '@/components/ui';
 import { signalColors, spacing } from '@/theme/tokens';
 
@@ -103,16 +104,18 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ToastProvider>
         <AuthProvider>
-          <StatusBar style="light" />
-          <View style={styles.root}>
-            {fontsReady ? (
-              <AuthGate>
-                <Slot />
-              </AuthGate>
-            ) : (
-              <View style={styles.loadingScreen} />
-            )}
-          </View>
+          <BadgesProvider>
+            <StatusBar style="light" />
+            <View style={styles.root}>
+              {fontsReady ? (
+                <AuthGate>
+                  <Slot />
+                </AuthGate>
+              ) : (
+                <View style={styles.loadingScreen} />
+              )}
+            </View>
+          </BadgesProvider>
         </AuthProvider>
       </ToastProvider>
     </SafeAreaProvider>

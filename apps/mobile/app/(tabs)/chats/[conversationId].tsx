@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   FlatList,
-  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -23,21 +22,27 @@ import {
   MoreHorizontal,
   Send,
   ShieldAlert,
+  User,
   UserX,
 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
+import { useBadges } from '@/lib/badges-context';
 import {
   blockProfile,
   fetchConversationMessages,
   fetchConversations,
+  fetchMatchDetail,
   markConversationSeen,
   reportProfile,
   sendChatMessage,
   unmatchPeer,
   type ChatMessage,
+  type DiscoverCandidate,
 } from '@/lib/dating-api';
 import { RealtimeClient } from '@/lib/realtime-client';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { PixelLoadingIdentity } from '@/components/brand';
+import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
 import { ActionSheet, useToast } from '@/components/ui';
 import { chatColors, colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
 
@@ -84,41 +89,58 @@ export default function ConversationScreen() {
   const insets = useSafeAreaInsets();
   const { account } = useAuth();
   const { showToast } = useToast();
+  const { refreshBadges } = useBadges();
+  const keyboardHeight = useKeyboardHeight();
 
   const [peerName, setPeerName] = useState(params.peerName || '');
   const [peerPhoto, setPeerPhoto] = useState(params.peerPhoto || '');
   const [matchId, setMatchId] = useState(params.matchId || '');
   const [profileId, setProfileId] = useState(params.profileId || '');
+  const [peerProfile, setPeerProfile] = useState<DiscoverCandidate | null>(null);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
+  const androidKeyboardHeight = Platform.OS === 'android' ? keyboardHeight : 0;
   const wsRef = useRef<RealtimeClient | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const syncInFlightRef = useRef(false);
   const syncQueuedRef = useRef(false);
 
-  // Explicit Android keyboard height tracking so the composer ALWAYS stays above the keyboard
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      setAndroidKeyboardHeight(e.endCoordinates.height);
+    if (androidKeyboardHeight > 0) {
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
-    });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      setAndroidKeyboardHeight(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+    }
+  }, [androidKeyboardHeight]);
+
+  const openPeerProfile = useCallback(async () => {
+    setProfileSheetOpen(true);
+    if (peerProfile && peerProfile.bio !== undefined && peerProfile.prompts.length > 0) {
+      return;
+    }
+    if (matchId) {
+      const full = await fetchMatchDetail(matchId);
+      if (full) {
+        setPeerProfile(full);
+        return;
+      }
+    }
+    try {
+      const list = await fetchConversations();
+      const hit = list.find((c) => c.conversationId === conversationId);
+      if (hit?.peerProfile) {
+        setPeerProfile(hit.peerProfile);
+      }
+    } catch {
+      // Keep any cached profile info visible
+    }
+  }, [conversationId, matchId, peerProfile]);
 
   useEffect(() => {
-    if (peerName && peerPhoto && profileId) return;
+    if (peerName && peerPhoto && profileId && peerProfile) return;
     void fetchConversations()
       .then((list) => {
         const hit = list.find((c) => c.conversationId === conversationId);
@@ -127,20 +149,23 @@ export default function ConversationScreen() {
           if (!peerPhoto && hit.peerPrimaryPhotoUrl) setPeerPhoto(hit.peerPrimaryPhotoUrl);
           if (!matchId && hit.matchId) setMatchId(hit.matchId);
           if (!profileId && hit.peerProfileId) setProfileId(hit.peerProfileId);
+          if (!peerProfile && hit.peerProfile) setPeerProfile(hit.peerProfile);
         }
       })
       .catch(() => undefined);
-  }, [conversationId, matchId, peerName, peerPhoto, profileId]);
+  }, [conversationId, matchId, peerName, peerPhoto, peerProfile, profileId]);
 
   const acknowledgeSeen = useCallback(
     (list: ChatMessage[]) => {
       if (!conversationId || list.length === 0) return;
       const maxSeq = list.reduce((max, m) => Math.max(max, m.sequenceNo ?? 0), 0);
       if (maxSeq > 0) {
-        void markConversationSeen(conversationId, maxSeq).catch(() => undefined);
+        void markConversationSeen(conversationId, maxSeq)
+          .then(() => refreshBadges())
+          .catch(() => undefined);
       }
     },
-    [conversationId],
+    [conversationId, refreshBadges],
   );
 
   const syncMessages = useCallback(async () => {
@@ -279,7 +304,12 @@ export default function ConversationScreen() {
           <ArrowLeft size={22} color={colors.textPrimary} />
         </Pressable>
 
-        <View style={styles.peerRow}>
+        <Pressable
+          style={styles.peerRow}
+          onPress={() => void openPeerProfile()}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${peerName || 'match'}'s profile`}
+        >
           <View style={styles.peerAvatar}>
             {peerPhoto ? (
               <Image
@@ -297,7 +327,7 @@ export default function ConversationScreen() {
           <Text style={styles.peerName} numberOfLines={1}>
             {peerName || 'Match'}
           </Text>
-        </View>
+        </Pressable>
 
         <Pressable
           onPress={() => setMenuOpen(true)}
@@ -438,11 +468,26 @@ export default function ConversationScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      <ProfileDetailSheet
+        visible={profileSheetOpen}
+        onClose={() => setProfileSheetOpen(false)}
+        profile={peerProfile}
+        onSafetyPress={() => {
+          setProfileSheetOpen(false);
+          setMenuOpen(true);
+        }}
+      />
+
       <ActionSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={peerName || 'Chat options'}
         actions={[
+          {
+            label: 'View Profile',
+            icon: <User size={18} color={colors.textSecondary} />,
+            onPress: () => void openPeerProfile(),
+          },
           ...(matchId
             ? [
                 {

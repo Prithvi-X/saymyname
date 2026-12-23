@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ShieldCheck, Star, Trash2 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { formatProgramme } from '@/lib/formatters';
 import {
   deleteMyAccount,
@@ -52,6 +54,7 @@ const INTENTION_OPTIONS: { value: DatingIntention; label: string }[] = [
 export default function ProfileTab() {
   const { account, signOut, isBusy } = useAuth();
   const { showToast } = useToast();
+  const keyboardHeight = useKeyboardHeight();
 
   const [tab, setTab] = useState<ProfileTabKey>('profile');
   const [loading, setLoading] = useState(true);
@@ -219,7 +222,16 @@ export default function ProfileTab() {
           <PixelLoadingIdentity size="md" label="Loading profile" />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            Platform.OS === 'android' && keyboardHeight > 0
+              ? { paddingBottom: keyboardHeight + spacing['2xl'] }
+              : null,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           {tab === 'profile' && (
             <View style={styles.stack}>
               <SurfaceCard padding="md" style={styles.stack}>

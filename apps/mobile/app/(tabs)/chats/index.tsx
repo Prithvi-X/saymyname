@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   FlatList,
@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Flag, ShieldAlert, UserX } from 'lucide-react-native';
+import { useBadges } from '@/lib/badges-context';
 import {
   blockProfile,
   fetchConversations,
@@ -22,21 +23,68 @@ import {
   type ConversationSummary,
   type MatchSummary,
 } from '@/lib/dating-api';
+import { fetchMyProfile } from '@/lib/member-api';
 import { formatRelativeTime } from '@/lib/formatters';
 import { PixelEmptyStateArt, PixelLoadingIdentity } from '@/components/brand';
-import { ActionSheet, EmptyState, useToast } from '@/components/ui';
+import { ActionSheet, EmptyState, SegmentedControl, useToast } from '@/components/ui';
 import { colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
+
+type ChatFilter = 'recent' | 'unread' | 'nearby';
+
+function normalizePlace(v?: string | null): string {
+  return (v || '').trim().toLowerCase();
+}
 
 export default function ChatsListScreen() {
   const router = useRouter();
   const { showToast } = useToast();
+  const { refreshBadges } = useBadges();
 
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<ChatFilter>('recent');
+  const [viewerLocation, setViewerLocation] = useState<{ city: string; state: string }>({
+    city: '',
+    state: '',
+  });
   const [activeMatchMenu, setActiveMatchMenu] = useState<MatchSummary | null>(null);
   const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    void fetchMyProfile()
+      .then((me) => {
+        setViewerLocation({
+          city: normalizePlace(me.locationCity),
+          state: normalizePlace(me.locationState),
+        });
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const displayedConversations = useMemo(() => {
+    if (filter === 'unread') {
+      return conversations.filter((c) => c.unreadCount > 0);
+    }
+    if (filter === 'nearby') {
+      const score = (c: ConversationSummary) => {
+        const pc = normalizePlace(c.peerCity);
+        const ps = normalizePlace(c.peerState);
+        if (viewerLocation.city && pc && pc === viewerLocation.city) return 2;
+        if (viewerLocation.state && ps && ps === viewerLocation.state) return 1;
+        return 0;
+      };
+      return [...conversations].sort((a, b) => {
+        const diff = score(b) - score(a);
+        if (diff !== 0) return diff;
+        return (
+          new Date(b.lastMessageAt || 0).getTime() - new Date(a.lastMessageAt || 0).getTime()
+        );
+      });
+    }
+    return conversations;
+  }, [conversations, filter, viewerLocation]);
 
   const loadAll = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
     if (mode === 'refresh') setRefreshing(true);
@@ -49,11 +97,12 @@ export default function ChatsListScreen() {
       if (matchData) setMatches(matchData);
       if (convData) setConversations(convData);
       hasLoadedRef.current = true;
+      void refreshBadges();
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [refreshBadges]);
 
   useFocusEffect(
     useCallback(() => {
@@ -92,16 +141,32 @@ export default function ChatsListScreen() {
         <Text style={styles.heading}>Chats</Text>
       </View>
 
+      {!loading && conversations.length > 0 ? (
+        <View style={styles.filterWrap}>
+          <SegmentedControl<ChatFilter>
+            options={[
+              { value: 'recent', label: 'Recent' },
+              { value: 'unread', label: 'Unread' },
+              { value: 'nearby', label: 'Nearby' },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
+        </View>
+      ) : null}
+
       {loading ? (
         <View style={styles.center}>
           <PixelLoadingIdentity size="md" label="Loading conversations" />
         </View>
       ) : (
         <FlatList
-          data={conversations}
+          data={displayedConversations}
           keyExtractor={(item) => item.conversationId}
           contentContainerStyle={
-            conversations.length === 0 && matches.length === 0 ? styles.emptyContainer : styles.list
+            displayedConversations.length === 0 && matches.length === 0
+              ? styles.emptyContainer
+              : styles.list
           }
           refreshControl={
             <RefreshControl
@@ -168,7 +233,13 @@ export default function ChatsListScreen() {
             ) : undefined
           }
           ListEmptyComponent={
-            matches.length === 0 ? (
+            filter === 'unread' ? (
+              <EmptyState
+                art={<PixelEmptyStateArt preset="no-conversations" />}
+                title="All caught up"
+                description="No unread messages right now."
+              />
+            ) : matches.length === 0 ? (
               <EmptyState
                 art={<PixelEmptyStateArt preset="no-conversations" />}
                 title="No messages yet"
@@ -293,6 +364,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   heading: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: colors.textPrimary, letterSpacing: -0.4 },
+  filterWrap: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   list: { paddingBottom: spacing.xl },

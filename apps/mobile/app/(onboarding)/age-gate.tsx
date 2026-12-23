@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiRequest } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { OnboardingStepBar, PixelSignalBackdrop } from '@/components/brand';
 import { FormField, PrimaryButton, SurfaceCard } from '@/components/ui';
 import { fonts, signalColors, spacing, typography } from '@/theme/tokens';
@@ -41,6 +42,7 @@ function normalizeDateOfBirth(input: string): string | null {
 
 export default function AgeGateScreen() {
   const { refreshSession, signOut } = useAuth();
+  const keyboardHeight = useKeyboardHeight();
   const [dob, setDob] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +73,16 @@ export default function AgeGateScreen() {
     <View style={styles.root}>
       <PixelSignalBackdrop variant="onboarding" />
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            Platform.OS === 'android' && keyboardHeight > 0
+              ? { paddingBottom: keyboardHeight + spacing.xl, justifyContent: 'flex-start' }
+              : null,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <OnboardingStepBar currentStep={0} />
 
           <View style={styles.header}>
