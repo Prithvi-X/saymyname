@@ -12,7 +12,6 @@ import {
   setCachedQuery,
 } from '../../../lib/query-cache';
 import {
-  Badge,
   Button,
   IntervalEmptyComposition,
   Skeleton,

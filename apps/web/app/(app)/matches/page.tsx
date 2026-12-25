@@ -27,7 +27,6 @@ import {
   selectActiveMatch,
 } from '../../../lib/matches-state';
 import {
-  Badge,
   Button,
   Dialog,
   IntervalEmptyComposition,
