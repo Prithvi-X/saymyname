@@ -90,6 +90,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
   const [interestSearch, setInterestSearch] = useState('');
   const [interestError, setInterestError] = useState<string | null>(null);
   const [activeInterestCategory, setActiveInterestCategory] = useState<string>('all');
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [draggingIntIdx, setDraggingIntIdx] = useState<number | null>(null);
   const [dragOverIntIdx, setDragOverIntIdx] = useState<number | null>(null);
   const [dragIntOffset, setDragIntOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -169,16 +170,44 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
     return !inSelected && !inCatalog;
   }, [normalizedQuery, selectedInterests, catalogInterests]);
 
-  const filteredCatalog = useMemo(() => {
+  const CATEGORY_GROUPS = [
+    { id: 'academic', label: 'Tech & BS' },
+    { id: 'culture', label: 'Arts & Media' },
+    { id: 'lifestyle', label: 'Food & Life' },
+    { id: 'sports', label: 'Sports' },
+    { id: 'hobbies', label: 'Hobbies' },
+  ];
+  const INITIAL_VISIBLE_CATEGORIES = 2;
+
+  const groupedCatalog = useMemo(() => {
     const q = normalizedQuery.toLowerCase();
-    return catalogInterests.filter((item) => {
-      const cat = (item.category || 'hobbies').toLowerCase();
-      if (cat === 'member') return false;
-      if (activeInterestCategory !== 'all' && cat !== activeInterestCategory) return false;
-      if (q && !item.name.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [catalogInterests, activeInterestCategory, normalizedQuery]);
+    return CATEGORY_GROUPS.map((group) => ({
+      ...group,
+      items: catalogInterests.filter((item) => {
+        const rawCat = (item.category || 'hobbies').toLowerCase();
+        if (rawCat === 'member') return false;
+        const normalizedCat = CATEGORY_GROUPS.some((g) => g.id === rawCat) ? rawCat : 'hobbies';
+        if (normalizedCat !== group.id) return false;
+        if (q && !item.name.toLowerCase().includes(q)) return false;
+        return true;
+      }),
+    })).filter((g) => g.items.length > 0);
+  }, [catalogInterests, normalizedQuery]);
+
+  const visibleGroups = useMemo(() => {
+    if (normalizedQuery) return groupedCatalog;
+    if (activeInterestCategory !== 'all') {
+      return groupedCatalog.filter((g) => g.id === activeInterestCategory);
+    }
+    return showAllCategories
+      ? groupedCatalog
+      : groupedCatalog.slice(0, INITIAL_VISIBLE_CATEGORIES);
+  }, [groupedCatalog, normalizedQuery, activeInterestCategory, showAllCategories]);
+
+  const hiddenCategoryCount =
+    !normalizedQuery && activeInterestCategory === 'all' && !showAllCategories
+      ? Math.max(0, groupedCatalog.length - INITIAL_VISIBLE_CATEGORIES)
+      : 0;
 
   const handleAddCustomInterest = () => {
     if (!canAddCustom) return;
@@ -464,10 +493,10 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveInterestCategory(cat.id)}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium border transition-colors ps-focus-ring ${
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium !border !border-solid transition-colors ps-focus-ring ${
                   active
-                    ? 'bg-[#1677F2]/20 border-[#35C8F4]/55 text-[#F0F1EE]'
-                    : 'bg-[#0E1525] border-[#243042] text-[#8B9BB0] hover:text-[#F0F1EE] hover:border-[#3A4C66]'
+                    ? '!bg-[#1677F2]/25 !border-[#35C8F4]/70 text-[#F0F1EE]'
+                    : '!bg-[#0E1525] !border-[#2A384E] text-[#9AA8BC] hover:text-[#F0F1EE] hover:!border-[#48699B]'
                 }`}
               >
                 {cat.label}
@@ -476,35 +505,62 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
           })}
         </div>
 
-        {/* Filtered Interest Chips with Shared Custom Icons */}
-        <div className="flex flex-wrap gap-2">
-          {filteredCatalog.map((interest) => {
-            const isSelected = selectedInterests.some(
-              (n) => n.toLowerCase() === interest.name.toLowerCase(),
-            );
-            const disabled = !isSelected && selectedInterests.length >= MAX_INTERESTS_SELECTED;
-            return (
-              <button
-                key={interest.id}
-                type="button"
-                aria-pressed={isSelected}
-                disabled={disabled}
-                onClick={() => onToggleInterest(interest.name)}
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[6px] text-[12.5px] font-medium border transition-colors ps-focus-ring disabled:opacity-45 disabled:cursor-not-allowed ${
-                  isSelected
-                    ? 'bg-[#1677F2]/18 border-[#35C8F4]/55 text-[#F0F1EE]'
-                    : 'bg-[#141A24] border-[#263244] text-[#C8D1DD] hover:border-[#35C8F4]/45 hover:text-[#F0F1EE]'
-                }`}
-              >
-                <InterestIcon label={interest.name} size={14} className="shrink-0 text-[#35C8F4]" />
-                <span>{interest.name}</span>
-              </button>
-            );
-          })}
-          {filteredCatalog.length === 0 && !canAddCustom && (
+        {/* Grouped Category Sections (shows 2 initially with Show More toggle) */}
+        <div className="flex flex-col gap-5">
+          {visibleGroups.map((group) => (
+            <div key={group.id} className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.07]">
+                <h3 className="text-xs font-semibold tracking-wide uppercase text-[#9AA8BC]">
+                  {group.label}
+                </h3>
+                <span className="text-[11px] font-mono text-[#6F7A87] tabular-nums">
+                  {group.items.length}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {group.items.map((interest) => {
+                  const isSelected = selectedInterests.some(
+                    (n) => n.toLowerCase() === interest.name.toLowerCase(),
+                  );
+                  const disabled = !isSelected && selectedInterests.length >= MAX_INTERESTS_SELECTED;
+                  return (
+                    <button
+                      key={interest.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      disabled={disabled}
+                      onClick={() => onToggleInterest(interest.name)}
+                      className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[6px] text-[12.5px] font-medium !border !border-solid transition-colors ps-focus-ring disabled:opacity-45 disabled:cursor-not-allowed ${
+                        isSelected
+                          ? '!bg-[#1677F2]/25 !border-[#35C8F4]/75 text-[#F0F1EE]'
+                          : '!bg-[#121926] !border-[#2A384E] text-[#C8D1DD] hover:!border-[#35C8F4]/55 hover:!bg-[#162033] hover:text-[#F0F1EE]'
+                      }`}
+                    >
+                      <InterestIcon label={interest.name} size={14} className="shrink-0 text-[#35C8F4]" />
+                      <span>{interest.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {visibleGroups.length === 0 && !canAddCustom && (
             <p className="text-xs text-[#8797B0] py-2">
               No matching interests found. Try a shorter keyword (2–24 characters) to add it as a custom tag.
             </p>
+          )}
+
+          {!normalizedQuery && activeInterestCategory === 'all' && groupedCatalog.length > INITIAL_VISIBLE_CATEGORIES && (
+            <button
+              type="button"
+              onClick={() => setShowAllCategories((prev) => !prev)}
+              className="self-start inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 rounded-[7px] text-xs font-medium !border !border-solid !border-[#2E405C] !bg-[#111928] text-[#7FB5FF] hover:!border-[#35C8F4]/60 hover:text-[#F0F1EE] transition-colors ps-focus-ring"
+            >
+              {showAllCategories
+                ? 'Show fewer categories'
+                : `Show ${hiddenCategoryCount} more categories`}
+            </button>
           )}
         </div>
       </div>
