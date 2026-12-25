@@ -13,7 +13,12 @@ import {
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { calculateAgeYears, isPrivateIdentifierLike, validateProfile } from '@saymyname/validation';
+import {
+  calculateAgeYears,
+  isPrivateIdentifierLike,
+  validateCustomInterest,
+  validateProfile,
+} from '@saymyname/validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   UpdateProfileDto,
@@ -430,12 +435,14 @@ export class ProfilesService {
         const seenLower = new Set<string>();
         const cleanInterests: string[] = [];
         for (const raw of dto.interests) {
-          const name = String(raw || '').trim().replace(/\s+/g, ' ');
-          if (name.length < 2 || name.length > 24) continue;
-          const lower = name.toLowerCase();
+          const checked = validateCustomInterest(String(raw || ''));
+          if (!checked.ok) {
+            throw new BadRequestException((checked as { ok: false; reason: string }).reason);
+          }
+          const lower = checked.value.toLowerCase();
           if (seenLower.has(lower)) continue;
           seenLower.add(lower);
-          cleanInterests.push(name);
+          cleanInterests.push(checked.value);
           if (cleanInterests.length >= 10) break;
         }
 

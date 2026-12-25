@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { validateCustomInterest } from '@saymyname/validation';
 import { Badge, Button, Input, InterestIcon } from '../ui';
 import { CheckIcon, XIcon } from '../icons';
 import {
@@ -85,6 +86,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
   onOpenPreview,
 }) => {
   const [interestSearch, setInterestSearch] = useState('');
+  const [interestError, setInterestError] = useState<string | null>(null);
   const [activeInterestCategory, setActiveInterestCategory] = useState<string>('all');
 
   const INTEREST_CATEGORIES = [
@@ -119,7 +121,13 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
 
   const handleAddCustomInterest = () => {
     if (!canAddCustom) return;
-    onToggleInterest(normalizedQuery);
+    const checked = validateCustomInterest(normalizedQuery);
+    if (!checked.ok) {
+      setInterestError(checked.reason);
+      return;
+    }
+    setInterestError(null);
+    onToggleInterest(checked.value);
     setInterestSearch('');
   };
 
@@ -315,7 +323,10 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
               placeholder="Search interests or type your own (e.g. Formula 1, Anime)..."
               maxLength={24}
               value={interestSearch}
-              onChange={(e) => setInterestSearch(e.target.value)}
+              onChange={(e) => {
+                setInterestSearch(e.target.value);
+                if (interestError) setInterestError(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -337,6 +348,11 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
             </Button>
           )}
         </div>
+        {interestError && (
+          <p role="alert" className="text-xs text-[#F07878] -mt-2">
+            {interestError}
+          </p>
+        )}
 
         {/* Category Filter Tabs */}
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Interest categories">
