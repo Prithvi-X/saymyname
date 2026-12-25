@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Navbar from './Navbar';
 import BottomNav from './BottomNav';
@@ -33,6 +33,27 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
   const showFooter = shouldShowPublicFooter(pathname);
   const isLockedWorkspace = routeKind === 'member' && pathname.startsWith('/chats');
 
+  // Hard-lock html/body scroll while inside /chats so wheel/scrollIntoView can never move the outer viewport
+  useEffect(() => {
+    if (!isLockedWorkspace || typeof document === 'undefined') return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    window.scrollTo(0, 0);
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [isLockedWorkspace]);
+
   if (routeKind === 'dev') {
     return <>{children}</>;
   }
@@ -43,7 +64,9 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
         <div
           data-shell-root={routeKind}
           className={`${
-            isLockedWorkspace ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+            isLockedWorkspace
+              ? 'fixed inset-0 h-[100dvh] w-full overflow-hidden'
+              : 'min-h-[100dvh]'
           } flex flex-col bg-[#070B16] text-[#F1F5FB]`}
         >
           <Navbar editorialEnabled={editorialEnabled} />
