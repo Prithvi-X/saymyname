@@ -17,8 +17,16 @@ out/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# QA Bot Runner local state (never commit)
+scripts/.qa-bots.manifest.json
+scripts/.qa-bots-assets/
 *.pem
 *.key
+
+# Firebase credentials (never commit)
+apps/mobile/google-services.json
+*-firebase-adminsdk-*.json
 
 # Logs
 logs/
