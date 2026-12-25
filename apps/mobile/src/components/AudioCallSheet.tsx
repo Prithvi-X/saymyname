@@ -32,7 +32,15 @@ export interface AudioCallSheetProps {
 
 type LiveKitNativeModule = {
   registerGlobals?: () => void;
+  AndroidAudioTypePresets?: {
+    communication?: unknown;
+  };
   AudioSession?: {
+    configureAudio?: (config: {
+      android?: {
+        audioTypeOptions?: unknown;
+      };
+    }) => Promise<void>;
     startAudioSession?: () => Promise<void>;
     stopAudioSession?: () => Promise<void>;
     selectAudioOutput?: (output: string) => Promise<void>;
@@ -181,6 +189,13 @@ export function AudioCallSheet({
           return;
         }
 
+        if (lk.AndroidAudioTypePresets?.communication) {
+          await lk.AudioSession?.configureAudio?.({
+            android: {
+              audioTypeOptions: lk.AndroidAudioTypePresets.communication,
+            },
+          }).catch(() => undefined);
+        }
         await lk.AudioSession?.startAudioSession?.();
         const room = new lkClient.Room();
         roomRef.current = room;
@@ -194,7 +209,16 @@ export function AudioCallSheet({
           }
         });
 
-        await room.connect(url, token);
+        await Promise.race([
+          room.connect(url, token),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('Connection timed out. Check your network and try again.')), 20_000),
+          ),
+        ]);
+        if (closedRef.current) {
+          await room.disconnect().catch(() => undefined);
+          return;
+        }
         await room.localParticipant.setMicrophoneEnabled(true);
         void transitionCallState(activeCallId, 'active');
         setPhase('active');

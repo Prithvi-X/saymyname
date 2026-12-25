@@ -86,6 +86,19 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (stage !== 'active') return;
     void registerPushDeviceIfPossible();
 
+    // Handle cold-start notification tap (app launched directly from notification)
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (!response) return;
+        const target = resolveNotificationTarget(
+          response.notification.request.content.data as Record<string, unknown> | undefined,
+        );
+        if (target) {
+          router.push(target as never);
+        }
+      })
+      .catch(() => undefined);
+
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
       const target = resolveNotificationTarget(
         response.notification.request.content.data as Record<string, unknown> | undefined,

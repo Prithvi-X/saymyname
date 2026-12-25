@@ -378,7 +378,7 @@ export default function ConversationScreen() {
   }, [account?.id, conversationId]);
 
   const handleStartAudioCall = useCallback(async () => {
-    if (!conversationId || startingCall) return;
+    if (!conversationId || startingCall || recording) return;
     if (!isLiveKitNativeAvailable()) {
       showToast({
         message: 'Audio calls require the installed SayMyName app (EAS APK build).',
@@ -436,7 +436,7 @@ export default function ConversationScreen() {
     } finally {
       setStartingCall(false);
     }
-  }, [account?.id, conversationId, showToast, startingCall]);
+  }, [account?.id, conversationId, recording, showToast, startingCall]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -679,8 +679,8 @@ export default function ConversationScreen() {
 
         <Pressable
           onPress={() => void handleStartAudioCall()}
-          disabled={startingCall}
-          style={styles.iconBtn}
+          disabled={startingCall || recording}
+          style={[styles.iconBtn, (startingCall || recording) && styles.sendBtnDisabled]}
           accessibilityLabel="Start audio call"
         >
           <Phone size={20} color={colors.textSecondary} />

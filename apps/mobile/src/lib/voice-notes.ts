@@ -41,7 +41,20 @@ export async function uploadAndSendVoiceNote(params: {
   const mimeType = 'audio/mp4';
 
   const audioFile = new File(localUri);
-  const bytes = await audioFile.bytes();
+  let bytes: Uint8Array | null = null;
+  // Android MediaRecorder can take 100-250ms to flush/close the .m4a cache file after stop()
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const candidate = await audioFile.bytes();
+      if (candidate && candidate.byteLength > 0) {
+        bytes = candidate;
+        break;
+      }
+    } catch {
+      // File may still be flushing on Android
+    }
+    await new Promise((resolve) => setTimeout(resolve, 180));
+  }
   if (!bytes || bytes.byteLength === 0) {
     throw new Error('Recorded audio was empty. Please try again.');
   }

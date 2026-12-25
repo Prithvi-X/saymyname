@@ -133,6 +133,8 @@ export function VoiceRecorderBar({ onSend, onCancel, onError }: VoiceRecorderBar
       );
       startedRef.current = false;
       await recorder.stop();
+      // Give Android MediaRecorder a brief window to flush the .m4a trailer before upload
+      await new Promise((resolve) => setTimeout(resolve, 180));
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const uri = recorder.uri;
       if (!uri) {
