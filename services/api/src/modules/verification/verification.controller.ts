@@ -120,6 +120,7 @@ export class VerificationController {
   }
 
   @Post('accounts/purge')
+  @RateLimitPolicy('verification_reviewer')
   @UseGuards(ReviewerGuard)
   @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
   @ApiHeader({ name: 'x-smn-reviewer-id', required: false })
@@ -132,6 +133,7 @@ export class VerificationController {
   }
 
   @Get('accounts')
+  @RateLimitPolicy('verification_reviewer')
   @UseGuards(ReviewerGuard)
   @ApiHeader({ name: 'x-smn-reviewer-key', required: true })
   @ApiHeader({ name: 'x-smn-reviewer-id', required: false })

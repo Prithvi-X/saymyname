@@ -235,7 +235,7 @@ export default function ProfileTab() {
     photos,
     interests: profileMeta.interests,
     prompts: profileMeta.prompts,
-    sharedInterestCount: 0,
+    sharedInterestsCount: 0,
   };
 
   return (

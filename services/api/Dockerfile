@@ -42,6 +42,13 @@ COPY --from=builder /app/packages/design-tokens ./packages/design-tokens
 COPY --from=builder /app/packages/validation ./packages/validation
 COPY --from=builder /app/services/api ./services/api
 
+# Remove dev/migration-only Prisma CLI packages from the production runtime image
+RUN rm -rf /app/node_modules/prisma \
+  /app/node_modules/@prisma/config \
+  /app/node_modules/deepmerge-ts \
+  /app/node_modules/effect \
+  && node -e "require('/app/packages/database/dist/index.js')"
+
 USER node
 WORKDIR /app/services/api
 EXPOSE 4000

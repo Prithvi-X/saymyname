@@ -4,6 +4,11 @@ import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../identity/guards/jwt-auth.guard';
 import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
 import { PushNotificationsService } from './push-notifications.service';
+import {
+  DeactivateDeviceDto,
+  RegisterDeviceDto,
+  UpdateNotificationPreferencesDto,
+} from './dto/notifications.dto';
 
 @ApiTags('Notifications')
 @ApiBearerAuth()
@@ -16,7 +21,7 @@ export class NotificationsController {
   @RateLimitPolicy('default_authenticated')
   registerDevice(
     @Req() req: AuthenticatedRequest,
-    @Body() body: { deviceToken: string; deviceOs: 'android' | 'ios'; appVersion?: string },
+    @Body() body: RegisterDeviceDto,
   ) {
     return this.pushService.registerDevice(req.user.sub, body);
   }
@@ -25,7 +30,7 @@ export class NotificationsController {
   @RateLimitPolicy('default_authenticated')
   deactivateDevice(
     @Req() req: AuthenticatedRequest,
-    @Body() body: { deviceToken: string },
+    @Body() body: DeactivateDeviceDto,
   ) {
     return this.pushService.deactivateDevice(req.user.sub, body.deviceToken);
   }
@@ -40,13 +45,7 @@ export class NotificationsController {
   @RateLimitPolicy('default_authenticated')
   updatePreferences(
     @Req() req: AuthenticatedRequest,
-    @Body()
-    body: {
-      pushEnabled?: boolean;
-      soundEnabled?: boolean;
-      quietHoursStart?: string | null;
-      quietHoursEnd?: string | null;
-    },
+    @Body() body: UpdateNotificationPreferencesDto,
   ) {
     return this.pushService.updatePreferences(req.user.sub, body);
   }

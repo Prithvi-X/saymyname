@@ -9,6 +9,7 @@ import * as crypto from 'crypto';
 import WebSocket from 'ws';
 import type { WebSocketEventEnvelope } from '@saymyname/contracts';
 import { MatchAuthorizationService } from '../safety/match-authorization.service';
+import { isCorsOriginAllowed } from '../platform/http-security';
 import { RealtimeTicketService } from './realtime-ticket.service';
 import { RealtimeEventBusService } from './realtime-event-bus.service';
 import {
@@ -70,6 +71,16 @@ export class MessagingGateway
   }
 
   handleConnection(client: WebSocket, req?: IncomingMessage) {
+    const originHeader = req?.headers?.origin;
+    const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+    if (origin && !isCorsOriginAllowed(origin, process.env)) {
+      this.sendEnvelope(client, 'authorization.failed', {
+        reason: 'origin_not_allowed',
+      });
+      client.close(4403, 'Origin not allowed');
+      return;
+    }
+
     // Reject credentials/tickets passed via URL query strings (Part 07 §7.3 #7)
     const rawUrl = req?.url || '';
     if (/([?&])(ticket|token|accessToken|jwt)=/i.test(rawUrl)) {

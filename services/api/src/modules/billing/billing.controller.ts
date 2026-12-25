@@ -4,6 +4,7 @@ import {
   Get,
   Headers,
   Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UseGuards,
@@ -14,6 +15,7 @@ import type { AuthenticatedRequest } from '../identity/guards/jwt-auth.guard';
 import { BillingEntitlementService } from './billing-entitlement.service';
 import { BillingCheckoutService } from './billing-checkout.service';
 import { RateLimitPolicy } from '../rate-limiting/rate-limit-policy';
+import { CreateBillingOrderDto, VerifyBillingOrderDto } from './dto/billing.dto';
 
 @ApiTags('Billing')
 @ApiBearerAuth()
@@ -42,7 +44,7 @@ export class BillingController {
   createOrder(
     @Req() req: AuthenticatedRequest,
     @Headers('idempotency-key') idempotencyKey: string,
-    @Body() body: { planCode: string; relationshipId?: string },
+    @Body() body: CreateBillingOrderDto,
   ) {
     return this.checkout.createOrder(req.user.sub, {
       planCode: body.planCode,
@@ -55,20 +57,18 @@ export class BillingController {
   @RateLimitPolicy('billing_write')
   verifyOrder(
     @Req() req: AuthenticatedRequest,
-    @Param('orderId') orderId: string,
-    @Body()
-    body: {
-      razorpayOrderId: string;
-      razorpayPaymentId: string;
-      razorpaySignature: string;
-    },
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: VerifyBillingOrderDto,
   ) {
     return this.checkout.verifyOrderPayment(req.user.sub, orderId, body);
   }
 
   @Post('subscriptions/:id/cancel')
   @RateLimitPolicy('billing_write')
-  cancelSubscription(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+  cancelSubscription(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
     return this.checkout.cancelSubscription(req.user.sub, id);
   }
 

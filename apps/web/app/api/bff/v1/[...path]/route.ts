@@ -18,9 +18,21 @@ async function handleProxy(
     return NextResponse.json({ message: 'Missing API path' }, { status: 400 });
   }
 
-  // Strictly block path traversal or Reviewer admin impersonation via web client proxy
+  // Strictly block path traversal, Reviewer admin endpoints, and server-to-server webhooks via web client proxy
   if (path.some((seg) => seg === '..' || seg.includes('..'))) {
     return NextResponse.json({ message: 'Invalid path' }, { status: 400 });
+  }
+
+  const normalizedRoute = path.join('/').toLowerCase();
+  if (
+    normalizedRoute === 'verification-cases/pending' ||
+    normalizedRoute === 'verification-cases/accounts' ||
+    normalizedRoute.startsWith('verification-cases/accounts/') ||
+    /^verification-cases\/[^/]+\/decision$/.test(normalizedRoute) ||
+    /^verification-cases\/evidence\/[^/]+\/url$/.test(normalizedRoute) ||
+    normalizedRoute.startsWith('billing/webhooks/')
+  ) {
+    return NextResponse.json({ message: 'Forbidden via BFF proxy' }, { status: 403 });
   }
 
   const hasSessionCookie =

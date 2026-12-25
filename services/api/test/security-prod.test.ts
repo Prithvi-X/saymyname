@@ -7,6 +7,20 @@ import { IdentityService } from '../src/modules/identity/identity.service';
 import { VerificationService } from '../src/modules/verification/verification.service';
 import { isCorsOriginAllowed, isSwaggerEnabled } from '../src/modules/platform/http-security';
 import { resolveDiscoveryCursorSecret } from '../src/modules/dating/discovery-cursor';
+import { MessagingService } from '../src/modules/messaging/messaging.service';
+import { MessagingGateway } from '../src/modules/realtime/messaging.gateway';
+import { RelationshipSpaceController } from '../src/modules/together/relationship-space.controller';
+import { EligibilityGuard } from '../src/modules/identity/guards/eligibility.guard';
+import { ValidationPipe } from '@nestjs/common';
+import {
+  UpsertCountdownDto,
+  CreateScheduledNoteDto,
+} from '../src/modules/together/dto/relationship-space.dto';
+import { RegisterDeviceDto } from '../src/modules/notifications/dto/notifications.dto';
+import { CreateBillingOrderDto } from '../src/modules/billing/dto/billing.dto';
+import { VerificationController } from '../src/modules/verification/verification.controller';
+import { RATE_LIMIT_POLICY_METADATA } from '../src/modules/rate-limiting/rate-limit-policy';
+import { inspectMagicAudioSignature } from '../src/modules/messaging/audio-security';
 
 describe('Production Fail-Closed Security Safeguards', () => {
   test('CryptoService rejects weak or default JWT secret in production', () => {
@@ -153,5 +167,141 @@ describe('Production Fail-Closed Security Safeguards', () => {
       if (prevJwt === undefined) delete process.env.JWT_SECRET;
       else process.env.JWT_SECRET = prevJwt;
     }
+  });
+
+  test('MessagingService upload token secret fails closed in production', () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevUpload = process.env.VOICE_UPLOAD_TOKEN_SECRET;
+    const prevAccess = process.env.JWT_ACCESS_SECRET;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.VOICE_UPLOAD_TOKEN_SECRET;
+      delete process.env.JWT_ACCESS_SECRET;
+      assert.throws(() => new MessagingService({} as any), /VOICE_UPLOAD_TOKEN_SECRET/);
+
+      process.env.VOICE_UPLOAD_TOKEN_SECRET = 'dev-synthetic-access-secret-do-not-use-in-prod';
+      assert.throws(() => new MessagingService({} as any), /VOICE_UPLOAD_TOKEN_SECRET/);
+
+      process.env.VOICE_UPLOAD_TOKEN_SECRET = 'prod-upload-token-secret-at-least-24-chars';
+      assert.doesNotThrow(() => new MessagingService({} as any));
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevUpload === undefined) delete process.env.VOICE_UPLOAD_TOKEN_SECRET;
+      else process.env.VOICE_UPLOAD_TOKEN_SECRET = prevUpload;
+      if (prevAccess === undefined) delete process.env.JWT_ACCESS_SECRET;
+      else process.env.JWT_ACCESS_SECRET = prevAccess;
+    }
+  });
+
+  test('RelationshipSpaceController enforces EligibilityGuard alongside JwtAuthGuard', () => {
+    const guards = Reflect.getMetadata('__guards__', RelationshipSpaceController) || [];
+    assert.ok(
+      guards.includes(EligibilityGuard),
+      'RelationshipSpaceController must enforce EligibilityGuard',
+    );
+  });
+
+  test('MessagingGateway rejects disallowed browser Origin headers on WebSocket handshake', () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevWeb = process.env.WEB_APP_URL;
+    try {
+      process.env.NODE_ENV = 'production';
+      process.env.WEB_APP_URL = 'https://saymyname.in';
+      const gateway = new MessagingGateway({} as any, {} as any, {} as any);
+      const sent: string[] = [];
+      let closedCode: number | undefined;
+      const fakeSocket: any = {
+        readyState: 1,
+        send: (msg: string) => sent.push(msg),
+        close: (code: number) => {
+          closedCode = code;
+        },
+        on: () => {},
+      };
+      gateway.handleConnection(fakeSocket, {
+        url: '/ws/messaging',
+        headers: { origin: 'https://evil.example.com' },
+      } as any);
+      assert.strictEqual(closedCode, 4403);
+      assert.ok(sent.some((m) => m.includes('origin_not_allowed')));
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevWeb === undefined) delete process.env.WEB_APP_URL;
+      else process.env.WEB_APP_URL = prevWeb;
+    }
+  });
+
+  test('DTO ValidationPipe rejects malformed payloads and extra ownership fields', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+
+    await assert.rejects(
+      () =>
+        pipe.transform(
+          { title: '', targetDate: 'not-a-date', userId: 'spoofed-id' },
+          { type: 'body', metatype: UpsertCountdownDto },
+        ),
+    );
+
+    await assert.rejects(
+      () =>
+        pipe.transform(
+          { title: 'Note', body: 'Hello', unlockAt: 'invalid', extraField: true },
+          { type: 'body', metatype: CreateScheduledNoteDto },
+        ),
+    );
+
+    await assert.rejects(
+      () =>
+        pipe.transform(
+          { deviceToken: 'tok', deviceOs: 'windows' },
+          { type: 'body', metatype: RegisterDeviceDto },
+        ),
+    );
+
+    await assert.rejects(
+      () =>
+        pipe.transform(
+          { planCode: 'together_plus', relationshipId: 'not-a-uuid' },
+          { type: 'body', metatype: CreateBillingOrderDto },
+        ),
+    );
+
+    const validCountdown = await pipe.transform(
+      { title: 'Finals', targetDate: '2026-12-31T00:00:00.000Z' },
+      { type: 'body', metatype: UpsertCountdownDto },
+    );
+    assert.strictEqual(validCountdown.title, 'Finals');
+  });
+
+  test('VerificationController admin endpoints declare verification_reviewer rate-limit policy', () => {
+    const purgePolicy = Reflect.getMetadata(
+      RATE_LIMIT_POLICY_METADATA,
+      VerificationController.prototype.purgeAccount,
+    );
+    const listPolicy = Reflect.getMetadata(
+      RATE_LIMIT_POLICY_METADATA,
+      VerificationController.prototype.listAccounts,
+    );
+    assert.strictEqual(purgePolicy, 'verification_reviewer');
+    assert.strictEqual(listPolicy, 'verification_reviewer');
+  });
+
+  test('inspectMagicAudioSignature rejects SVG, HTML, PDF, and PE/EXE payloads', () => {
+    assert.throws(() =>
+      inspectMagicAudioSignature(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">' + 'a'.repeat(64))),
+    );
+    assert.throws(() =>
+      inspectMagicAudioSignature(Buffer.from('<html><script>alert(1)</script>' + 'a'.repeat(64))),
+    );
+    assert.throws(() =>
+      inspectMagicAudioSignature(Buffer.from('%PDF-1.7' + 'a'.repeat(64))),
+    );
+    assert.throws(() =>
+      inspectMagicAudioSignature(Buffer.concat([Buffer.from([0x4d, 0x5a]), Buffer.alloc(64)])),
+    );
   });
 });
