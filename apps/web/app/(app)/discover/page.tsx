@@ -683,7 +683,7 @@ export default function DiscoverPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2.5">
                         <Skeleton theme="pixel-signal" width="48%" height="32px" rounded="tight" />
-                        <Skeleton theme="pixel-signal" width="68px" height="22px" rounded="tight" />
+                        <Skeleton theme="pixel-signal" width="20px" height="20px" rounded="full" />
                       </div>
                       {/* Stamp row */}
                       <div className="mt-3.5 flex flex-wrap gap-2">

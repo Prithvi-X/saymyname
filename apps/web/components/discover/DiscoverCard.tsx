@@ -17,7 +17,6 @@ import {
   MicIcon,
   MoreVerticalIcon,
   PinIcon,
-  ShieldIcon,
   SparklesIcon,
   XIcon,
 } from '../icons';
@@ -445,9 +444,39 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
                     {formatCandidateHeading(candidate.displayName, candidate.age)}
                   </h2>
                   {candidate.isVerified !== false && (
-                    <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#77C5A1]/30 bg-[#77C5A1]/10 px-2 py-0.5 text-[11px] font-medium text-[#77C5A1]">
-                      <ShieldIcon size={12} color="#77C5A1" aria-hidden="true" />
-                      Verified
+                    <span
+                      title="Verified 18+ IIT Madras BS member"
+                      aria-label="Verified"
+                      className="inline-flex items-center justify-center shrink-0 translate-y-[1px]"
+                    >
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                        className="drop-shadow-[0_0_8px_rgba(53,200,244,0.35)]"
+                      >
+                        <defs>
+                          <linearGradient id="smn-verified-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stopColor="#35C8F4" />
+                            <stop offset="100%" stopColor="#1677F2" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="M12 2.2l2.35 1.86 2.98-.17 1.11 2.77 2.52 1.62-.64 2.92L21.9 13.7l-1.58 2.5.64 2.92-2.52 1.62-1.11 2.77-2.98-.17L12 25.2l-2.35-1.86-2.98.17-1.11-2.77-2.52-1.62.64-2.92L2.1 13.7l1.58-2.5-.64-2.92 2.52-1.62 1.11-2.77 2.98.17L12 2.2Z"
+                          transform="translate(12 12) scale(0.86) translate(-12 -13.7)"
+                          fill="url(#smn-verified-grad)"
+                        />
+                        <path
+                          d="M8.7 12.1l2.15 2.15 4.45-4.5"
+                          stroke="#0B0D10"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span className="sr-only">Verified</span>
                     </span>
                   )}
                 </div>
