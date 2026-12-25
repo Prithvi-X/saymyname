@@ -1785,8 +1785,8 @@ function ChatsContent() {
       data-ui-theme="pixel-signal"
       className={
         isViewportLocked
-          ? 'bg-[#070B16] text-[#F1F5FB] font-ui md:ps-container-shell pt-0 md:py-4 pb-[calc(62px+env(safe-area-inset-bottom,0px))] md:pb-4 h-[calc(100dvh-65px)] md:h-[calc(100dvh-69px)] overflow-hidden flex flex-col gap-2.5'
-          : 'flex-1 bg-[#070B16] text-[#F1F5FB] font-ui ps-container-shell pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-4'
+          ? 'flex-1 min-h-0 bg-[#070B16] text-[#F1F5FB] font-ui md:ps-container-shell pt-0 md:py-4 pb-[calc(62px+env(safe-area-inset-bottom,0px))] md:pb-4 h-[calc(100dvh-65px)] md:h-[calc(100dvh-69px)] overflow-hidden flex flex-col gap-2.5'
+          : 'flex-1 min-h-0 bg-[#070B16] text-[#F1F5FB] font-ui ps-container-shell pt-5 sm:pt-7 pb-24 md:pb-12 flex flex-col gap-4'
       }
     >
       {/* Always-mounted Hidden Audio Output Sink for LiveKit Remote Tracks */}

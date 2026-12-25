@@ -31,6 +31,7 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
   const pathname = usePathname() || '/';
   const routeKind = classifyShellRoute(pathname);
   const showFooter = shouldShowPublicFooter(pathname);
+  const isLockedWorkspace = routeKind === 'member' && pathname.startsWith('/chats');
 
   if (routeKind === 'dev') {
     return <>{children}</>;
@@ -41,14 +42,18 @@ export const SiteChromeGuard: React.FC<SiteChromeGuardProps> = ({
       <LivingFieldProvider>
         <div
           data-shell-root={routeKind}
-          className="min-h-[100dvh] flex flex-col bg-[#070B16] text-[#F1F5FB]"
+          className={`${
+            isLockedWorkspace ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+          } flex flex-col bg-[#070B16] text-[#F1F5FB]`}
         >
           <Navbar editorialEnabled={editorialEnabled} />
           <main
             id="main-content"
             tabIndex={-1}
             data-shell-route={routeKind}
-            className="app-main-content focus:outline-none"
+            className={`app-main-content focus:outline-none ${
+              isLockedWorkspace ? 'min-h-0 overflow-hidden' : ''
+            }`}
           >
             {children}
           </main>
