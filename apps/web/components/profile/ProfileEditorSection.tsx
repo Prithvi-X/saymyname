@@ -94,6 +94,8 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
   const [dragOverIntIdx, setDragOverIntIdx] = useState<number | null>(null);
   const [dragIntOffset, setDragIntOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragIntStartRef = useRef<{ x: number; y: number; index: number } | null>(null);
+  const dragOverIntRef = useRef<number | null>(null);
+  const interestChipRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const canDragInterests = Boolean(onReorderInterests) && selectedInterests.length > 1;
 
@@ -103,6 +105,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragIntStartRef.current = { x: e.clientX, y: e.clientY, index };
+    dragOverIntRef.current = index;
     setDraggingIntIdx(index);
     setDragOverIntIdx(index);
     setDragIntOffset({ x: 0, y: 0 });
@@ -112,25 +115,36 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
     const start = dragIntStartRef.current;
     if (!start) return;
     setDragIntOffset({ x: e.clientX - start.x, y: e.clientY - start.y });
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const chip = el?.closest?.('[data-interest-drag-index]') as HTMLElement | null;
-    if (chip) {
-      const idx = Number(chip.dataset.interestDragIndex);
-      if (Number.isInteger(idx) && idx >= 0 && idx < selectedInterests.length) {
-        setDragOverIntIdx(idx);
+
+    for (let i = 0; i < selectedInterests.length; i++) {
+      if (i === start.index) continue;
+      const el = interestChipRefs.current[i];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom
+      ) {
+        dragOverIntRef.current = i;
+        setDragOverIntIdx(i);
+        return;
       }
     }
   };
 
   const finishInterestDrag = () => {
     const start = dragIntStartRef.current;
-    if (start && onReorderInterests && dragOverIntIdx !== null && dragOverIntIdx !== start.index) {
+    const targetIdx = dragOverIntRef.current;
+    if (start && onReorderInterests && targetIdx !== null && targetIdx !== start.index) {
       const next = [...selectedInterests];
       const [moved] = next.splice(start.index, 1);
-      next.splice(dragOverIntIdx, 0, moved);
+      next.splice(targetIdx, 0, moved);
       onReorderInterests(next);
     }
     dragIntStartRef.current = null;
+    dragOverIntRef.current = null;
     setDraggingIntIdx(null);
     setDragOverIntIdx(null);
     setDragIntOffset({ x: 0, y: 0 });
@@ -355,6 +369,9 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
                 return (
                   <div
                     key={name}
+                    ref={(el) => {
+                      interestChipRefs.current[index] = el;
+                    }}
                     data-interest-drag-index={index}
                     onPointerDown={(e) => handleInterestPointerDown(e, index)}
                     onPointerMove={handleInterestPointerMove}

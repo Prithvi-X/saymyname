@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { Button } from '../ui';
-import { UserIcon } from '../icons';
+import { TrashIcon, UserIcon } from '../icons';
 import { MAX_PROFILE_PHOTOS, type PhotoItem } from './types';
 
 export interface PhotoManagerSectionProps {
@@ -43,6 +43,8 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragStartRef = useRef<{ x: number; y: number; index: number } | null>(null);
+  const dragOverRef = useRef<number | null>(null);
+  const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const canDrag = Boolean(onReorderPhotos) && photos.length > 1;
 
@@ -59,6 +61,7 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStartRef.current = { x: e.clientX, y: e.clientY, index };
+    dragOverRef.current = index;
     setDraggingIndex(index);
     setDragOverIndex(index);
     setDragOffset({ x: 0, y: 0 });
@@ -68,22 +71,34 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
     const start = dragStartRef.current;
     if (!start) return;
     setDragOffset({ x: e.clientX - start.x, y: e.clientY - start.y });
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const slot = el?.closest?.('[data-photo-slot-index]') as HTMLElement | null;
-    if (slot) {
-      const idx = Number(slot.dataset.photoSlotIndex);
-      if (Number.isInteger(idx) && idx >= 0 && idx < photos.length) {
-        setDragOverIndex(idx);
+
+    // Hit-test directly against sibling slot bounding rects (immune to self-occlusion & pointer capture)
+    for (let i = 0; i < photos.length; i++) {
+      if (i === start.index) continue;
+      const el = slotRefs.current[i];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom
+      ) {
+        dragOverRef.current = i;
+        setDragOverIndex(i);
+        return;
       }
     }
   };
 
   const finishDrag = () => {
     const start = dragStartRef.current;
-    if (start && dragOverIndex !== null && dragOverIndex !== start.index) {
-      commitReorder(start.index, dragOverIndex);
+    const targetIdx = dragOverRef.current;
+    if (start && targetIdx !== null && targetIdx !== start.index) {
+      commitReorder(start.index, targetIdx);
     }
     dragStartRef.current = null;
+    dragOverRef.current = null;
     setDraggingIndex(null);
     setDragOverIndex(null);
     setDragOffset({ x: 0, y: 0 });
@@ -181,6 +196,9 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
           return (
             <div
               key={photo.id}
+              ref={(el) => {
+                slotRefs.current[index] = el;
+              }}
               data-testid={`photo-slot-${photo.id}`}
               data-photo-slot-index={index}
               style={
@@ -252,56 +270,32 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
                 )}
               </div>
 
-              <div className="p-2 bg-[#12151B] border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                <div className="flex items-center gap-1">
+              <div className="px-2.5 py-2 bg-[#12151B] border-t border-white/[0.07] flex items-center justify-between gap-2 min-h-[44px]">
+                {photo.isPrimary ? (
+                  <span className="text-[11.5px] font-medium text-[#7FB5FF] tracking-tight">
+                    Cover photo
+                  </span>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => onMovePhoto(index, 'left')}
-                    disabled={index === 0}
-                    aria-label="Move photo earlier"
-                    title="Move earlier"
-                    data-testid={`move-photo-left-${photo.id}`}
-                    className="w-9 h-9 rounded-[6px] bg-[#070B16] border border-[#2B4266] text-[#B6C3D6] hover:text-[#F1F5FB] hover:border-[#48699B] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center ps-focus-ring"
+                    onClick={() => onSetPrimaryPhoto(photo.id)}
+                    data-testid={`set-primary-photo-${photo.id}`}
+                    className="text-[11.5px] font-medium text-[#9AA8BC] hover:text-[#7FB5FF] transition-colors py-1 px-1.5 rounded-[5px] whitespace-nowrap ps-focus-ring"
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <path d="m15 18-6-6 6-6" />
-                    </svg>
+                    Set cover
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onMovePhoto(index, 'right')}
-                    disabled={index === photos.length - 1}
-                    aria-label="Move photo later"
-                    title="Move later"
-                    data-testid={`move-photo-right-${photo.id}`}
-                    className="w-9 h-9 rounded-[6px] bg-[#070B16] border border-[#2B4266] text-[#B6C3D6] hover:text-[#F1F5FB] hover:border-[#48699B] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center ps-focus-ring"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <path d="m9 18 6-6-6-6" />
-                    </svg>
-                  </button>
-                </div>
+                )}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {!photo.isPrimary && (
-                    <button
-                      type="button"
-                      onClick={() => onSetPrimaryPhoto(photo.id)}
-                      data-testid={`set-primary-photo-${photo.id}`}
-                      className="text-[#6BB5FF] hover:text-[#F1F5FB] hover:underline font-medium py-1 px-1 rounded-[4px] whitespace-nowrap ps-focus-ring"
-                    >
-                      Make primary
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onRequestRemovePhoto(photo)}
-                    data-testid={`delete-photo-${photo.id}`}
-                    className="text-[#F07878] hover:underline font-medium py-1 px-1 rounded-[4px] ps-focus-ring"
-                  >
-                    Delete
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => onRequestRemovePhoto(photo)}
+                  aria-label={`Remove portrait ${index + 1}`}
+                  title="Remove portrait"
+                  data-testid={`delete-photo-${photo.id}`}
+                  className="w-8 h-8 rounded-[7px] border border-white/[0.08] bg-[#181C24] text-[#9AA8BC] hover:text-[#F07878] hover:border-[#F07878]/40 hover:bg-[#34161D]/60 flex items-center justify-center transition-colors shrink-0 ps-focus-ring"
+                >
+                  <TrashIcon size={14} aria-hidden="true" />
+                </button>
               </div>
             </div>
           );
