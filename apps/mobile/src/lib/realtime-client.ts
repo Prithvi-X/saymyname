@@ -10,6 +10,16 @@ export interface RealtimeEnvelope {
 }
 
 type Listener = (msg: RealtimeEnvelope) => void;
+type ReconnectListener = () => void;
+
+export function computeReconnectDelayMs(
+  attempt: number,
+  randomFn: () => number = Math.random,
+): number {
+  const base = Math.min(1000 * Math.pow(2, Math.max(0, attempt)), 30000);
+  const jitter = 0.75 + Math.max(0, Math.min(1, randomFn())) * 0.5;
+  return Math.min(30000, Math.max(500, Math.round(base * jitter)));
+}
 
 /**
  * Ticket-authenticated WebSocket client matching MessagingGateway:
@@ -19,7 +29,10 @@ type Listener = (msg: RealtimeEnvelope) => void;
  */
 export class RealtimeClient {
   private ws: WebSocket | null = null;
+  private connecting = false;
+  private hasConnectedOnce = false;
   private listeners = new Set<Listener>();
+  private reconnectListeners = new Set<ReconnectListener>();
   private subscribedConversations = new Set<string>();
   private authenticated = false;
   private stopped = false;
@@ -69,6 +82,13 @@ export class RealtimeClient {
     };
   }
 
+  onReconnect(listener: ReconnectListener): () => void {
+    this.reconnectListeners.add(listener);
+    return () => {
+      this.reconnectListeners.delete(listener);
+    };
+  }
+
   private sendFrame(event: string, data: Record<string, unknown>): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ event, data }));
@@ -83,7 +103,7 @@ export class RealtimeClient {
 
   private scheduleReconnect(): void {
     if (this.stopped || this.reconnectTimer) return;
-    const delayMs = Math.min(1000 * Math.pow(2, this.reconnectAttempt), 30000);
+    const delayMs = computeReconnectDelayMs(this.reconnectAttempt);
     this.reconnectAttempt += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
@@ -92,7 +112,8 @@ export class RealtimeClient {
   }
 
   private async connect(): Promise<void> {
-    if (this.stopped || this.ws) return;
+    if (this.stopped || this.ws || this.connecting) return;
+    this.connecting = true;
     try {
       const res = await apiRequest<{ ticket?: string; wsPath?: string }>(
         '/messaging/realtime/ticket',
@@ -116,6 +137,8 @@ export class RealtimeClient {
           const eventName = parsed.event || parsed.eventType || '';
 
           if (eventName === 'connection.established') {
+            const isReconnect = this.hasConnectedOnce;
+            this.hasConnectedOnce = true;
             this.authenticated = true;
             this.subscribedConversations.forEach((convId) => {
               this.sendFrame('conversation.subscribe', { conversationId: convId });
@@ -124,6 +147,9 @@ export class RealtimeClient {
             this.pingTimer = setInterval(() => {
               this.sendFrame('ping', {});
             }, 25000);
+            if (isReconnect) {
+              this.reconnectListeners.forEach((listener) => listener());
+            }
           }
 
           this.listeners.forEach((listener) => listener(parsed));
@@ -147,6 +173,8 @@ export class RealtimeClient {
       };
     } catch {
       this.scheduleReconnect();
+    } finally {
+      this.connecting = false;
     }
   }
 }

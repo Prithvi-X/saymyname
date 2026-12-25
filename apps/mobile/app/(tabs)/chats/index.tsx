@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppState,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -163,6 +164,10 @@ export default function ChatsListScreen() {
         <FlatList
           data={displayedConversations}
           keyExtractor={(item) => item.conversationId}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
           contentContainerStyle={
             displayedConversations.length === 0 && matches.length === 0
               ? styles.emptyContainer
@@ -208,6 +213,8 @@ export default function ChatsListScreen() {
                             {photo ? (
                               <Image
                                 source={{ uri: photo }}
+                                recyclingKey={m.matchId}
+                                cachePolicy="memory-disk"
                                 style={StyleSheet.absoluteFill}
                                 contentFit="cover"
                                 contentPosition="top"
@@ -264,6 +271,8 @@ export default function ChatsListScreen() {
                 {item.peerPrimaryPhotoUrl ? (
                   <Image
                     source={{ uri: item.peerPrimaryPhotoUrl }}
+                    recyclingKey={item.conversationId}
+                    cachePolicy="memory-disk"
                     style={StyleSheet.absoluteFill}
                     contentFit="cover"
                     contentPosition="top"

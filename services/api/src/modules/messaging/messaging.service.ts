@@ -1000,7 +1000,34 @@ export class MessagingService {
       }
 
       return sanitized;
-    } catch (err) {
+    } catch (err: any) {
+      // Recover gracefully from concurrent duplicate clientAssignedUuid or Idempotency-Key races (Prisma P2002)
+      if (err?.code === 'P2002') {
+        const prismaAny = this.prisma as any;
+        if (cleanClientUuid && typeof prismaAny.message?.findUnique === 'function') {
+          const existing = await prismaAny.message
+            .findUnique({ where: { clientAssignedUuid: cleanClientUuid }, include: { media: true } })
+            .catch(() => null);
+          if (existing) {
+            if (
+              existing.senderAccountId !== accountId ||
+              existing.conversationId !== conversationId
+            ) {
+              throw new ConflictException('Client message identifier belongs to another operation.');
+            }
+            return this.toSanitizedMessageDto(existing, accountId);
+          }
+        }
+        if (cleanIdemKey && typeof prismaAny.idempotencyRecord?.findUnique === 'function') {
+          const scopedKey = `${accountId}:vn:${conversationId}:${cleanIdemKey}`;
+          const cached = await prismaAny.idempotencyRecord
+            .findUnique({ where: { idempotencyKey: scopedKey } })
+            .catch(() => null);
+          if (cached) {
+            return cached.responseBody;
+          }
+        }
+      }
       this.wrapStorageFailure(err);
     }
   }
@@ -1338,6 +1365,12 @@ export class MessagingService {
             })
             .catch(() => null);
           if (existingByUuid) {
+            if (
+              existingByUuid.senderAccountId !== accountId ||
+              existingByUuid.conversationId !== conversationId
+            ) {
+              throw new ConflictException('Client message identifier belongs to another operation.');
+            }
             return this.toSanitizedMessageDto(existingByUuid, accountId);
           }
         }
@@ -1506,7 +1539,34 @@ export class MessagingService {
       }
 
       return sanitized;
-    } catch (err) {
+    } catch (err: any) {
+      // Recover gracefully from concurrent duplicate clientAssignedUuid or Idempotency-Key races (Prisma P2002)
+      if (err?.code === 'P2002') {
+        const prismaAny = this.prisma as any;
+        if (cleanClientUuid && typeof prismaAny.message?.findUnique === 'function') {
+          const existing = await prismaAny.message
+            .findUnique({ where: { clientAssignedUuid: cleanClientUuid }, include: { media: true } })
+            .catch(() => null);
+          if (existing) {
+            if (
+              existing.senderAccountId !== accountId ||
+              existing.conversationId !== conversationId
+            ) {
+              throw new ConflictException('Client message identifier belongs to another operation.');
+            }
+            return this.toSanitizedMessageDto(existing, accountId);
+          }
+        }
+        if (cleanIdemKey && typeof prismaAny.idempotencyRecord?.findUnique === 'function') {
+          const scopedKey = `${accountId}:vn:${conversationId}:${cleanIdemKey}`;
+          const cached = await prismaAny.idempotencyRecord
+            .findUnique({ where: { idempotencyKey: scopedKey } })
+            .catch(() => null);
+          if (cached) {
+            return cached.responseBody;
+          }
+        }
+      }
       this.wrapStorageFailure(err);
     }
   }

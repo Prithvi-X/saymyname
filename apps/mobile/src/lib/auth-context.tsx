@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiRequest, setOnSessionExpired } from './api-client';
+import { apiRequest, clearInFlightGetRequests, setOnSessionExpired } from './api-client';
+import { offlineOutbox } from './offline-outbox';
 import { unregisterPushDevice } from './push-notifications';
 import {
   clearSessionTokens,
@@ -109,7 +110,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isBusy, setIsBusy] = useState(false);
 
   const resetToSignedOut = useCallback(() => {
-    setAccount(null);
+    clearInFlightGetRequests();
+    offlineOutbox.setActiveAccount(null);
+    setAccount((prev) => {
+      if (prev?.id) {
+        offlineOutbox.clearAccount(prev.id);
+      }
+      return null;
+    });
     setStage('unauthenticated');
   }, []);
 
@@ -125,7 +133,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         method: 'GET',
         auth: true,
       });
-      setAccount(normalizeMe(me));
+      const summary = normalizeMe(me);
+      offlineOutbox.setActiveAccount(summary.id || null);
+      setAccount(summary);
       setStage(deriveStage(me));
     } catch {
       resetToSignedOut();
@@ -144,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (tokens: { accessToken: string; refreshToken: string }) => {
       setIsBusy(true);
       try {
+        clearInFlightGetRequests();
         await saveSessionTokens(tokens);
         await refreshSession();
       } finally {

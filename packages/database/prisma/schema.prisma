@@ -837,20 +837,42 @@ model UserDevice {
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
+  @@unique([accountId, deviceToken], map: "user_devices_account_token_key")
+  @@index([deviceToken, isActive], map: "user_devices_token_active_idx")
   @@map("user_devices")
   @@schema("platform")
 }
 
 model NotificationPreference {
-  accountId        String  @id @map("account_id") @db.Uuid
-  pushEnabled      Boolean @default(true) @map("push_enabled")
-  soundEnabled     Boolean @default(true) @map("sound_enabled")
-  quietHoursStart  String? @map("quiet_hours_start") @db.Text
-  quietHoursEnd    String? @map("quiet_hours_end") @db.Text
+  accountId       String  @id @map("account_id") @db.Uuid
+  pushEnabled     Boolean @default(true) @map("push_enabled")
+  soundEnabled    Boolean @default(true) @map("sound_enabled")
+  quietHoursStart String? @map("quiet_hours_start") @db.Text
+  quietHoursEnd   String? @map("quiet_hours_end") @db.Text
+  timezone        String  @default("UTC") @db.Text
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
+  @@schema("platform")
+}
+
+model PushReceiptTicket {
+  id            String    @id @default(uuid()) @db.Uuid
+  ticketId      String    @unique @map("ticket_id") @db.Text
+  deviceId      String    @map("device_id") @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  kind          String    @db.Text
+  status        String    @default("pending") @db.Text
+  retryCount    Int       @default(0) @map("retry_count")
+  nextPollAt    DateTime  @default(now()) @map("next_poll_at") @db.Timestamptz
+  lastErrorCode String?   @map("last_error_code") @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  resolvedAt    DateTime? @map("resolved_at") @db.Timestamptz
+
+  @@index([status, nextPollAt], map: "push_receipt_tickets_poll_idx")
+  @@index([accountId, status], map: "push_receipt_tickets_account_idx")
+  @@map("push_receipt_tickets")
   @@schema("platform")
 }
 

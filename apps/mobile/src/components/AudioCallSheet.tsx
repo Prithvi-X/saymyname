@@ -5,6 +5,10 @@ import { requestRecordingPermissionsAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { Mic, MicOff, Phone, PhoneOff, Volume2 } from 'lucide-react-native';
 import {
+  CallAudioManager,
+  toLiveKitOutputName,
+} from '@/lib/call-audio-manager';
+import {
   endAudioCall,
   getCallSession,
   isJoinableCallStatus,
@@ -107,7 +111,7 @@ export function AudioCallSheet({
   initialLivekitUrl,
   onClose,
 }: AudioCallSheetProps) {
-  const [phase, setPhase] = useState<'incoming' | 'calling' | 'connecting' | 'active' | 'ended'>(
+  const [phase, setPhase] = useState<'incoming' | 'calling' | 'connecting' | 'active' | 'reconnecting' | 'ended'>(
     direction === 'incoming' ? 'incoming' : 'calling',
   );
   const [muted, setMuted] = useState(false);
@@ -117,6 +121,9 @@ export function AudioCallSheet({
 
   const roomRef = useRef<{ disconnect: () => Promise<void>; localParticipant: { setMicrophoneEnabled: (enabled: boolean) => Promise<unknown> } } | null>(null);
   const livekitModRef = useRef<LiveKitNativeModule | null>(null);
+  const audioManagerRef = useRef<CallAudioManager | null>(null);
+  const mutedRef = useRef(false);
+  mutedRef.current = muted;
   const closedRef = useRef(false);
   const connectingRef = useRef(false);
 
@@ -139,10 +146,15 @@ export function AudioCallSheet({
         // Ignore disconnect race
       }
     }
-    try {
-      await livekitModRef.current?.AudioSession?.stopAudioSession?.();
-    } catch {
-      // Ignore cleanup race
+    if (audioManagerRef.current) {
+      await audioManagerRef.current.stopSession();
+      audioManagerRef.current = null;
+    } else {
+      try {
+        await livekitModRef.current?.AudioSession?.stopAudioSession?.();
+      } catch {
+        // Ignore cleanup race
+      }
     }
   }, []);
 
@@ -189,16 +201,48 @@ export function AudioCallSheet({
           return;
         }
 
-        if (lk.AndroidAudioTypePresets?.communication) {
-          await lk.AudioSession?.configureAudio?.({
-            android: {
-              audioTypeOptions: lk.AndroidAudioTypePresets.communication,
-            },
-          }).catch(() => undefined);
-        }
-        await lk.AudioSession?.startAudioSession?.();
+        const audioManager = new CallAudioManager({
+          configureCommunication: async () => {
+            if (lk.AndroidAudioTypePresets?.communication) {
+              await lk.AudioSession?.configureAudio?.({
+                android: {
+                  audioTypeOptions: lk.AndroidAudioTypePresets.communication,
+                },
+              }).catch(() => undefined);
+            }
+          },
+          start: async () => {
+            await lk.AudioSession?.startAudioSession?.();
+          },
+          stop: async () => {
+            await lk.AudioSession?.stopAudioSession?.();
+          },
+          selectOutput: async (route) => {
+            await lk.AudioSession?.selectAudioOutput?.(
+              toLiveKitOutputName(route, Platform.OS === 'ios' ? 'ios' : 'android'),
+            );
+          },
+        });
+        audioManagerRef.current = audioManager;
+        await audioManager.startSession();
         const room = new lkClient.Room();
         roomRef.current = room;
+
+        room.on(lkClient.RoomEvent.Reconnecting, () => {
+          if (!closedRef.current) {
+            setPhase('reconnecting');
+            void transitionCallState(activeCallId, 'reconnecting');
+          }
+        });
+
+        room.on(lkClient.RoomEvent.Reconnected, () => {
+          if (!closedRef.current) {
+            setPhase('active');
+            void transitionCallState(activeCallId, 'active');
+            // Preserve user's explicit mute state — never auto-unmute on reconnect
+            void room.localParticipant.setMicrophoneEnabled(!mutedRef.current).catch(() => undefined);
+          }
+        });
 
         room.on(lkClient.RoomEvent.Disconnected, () => {
           if (!closedRef.current) {
@@ -390,6 +434,7 @@ const RING_TIMEOUT_SEC = 45;
   const toggleMute = async () => {
     const next = !muted;
     setMuted(next);
+    audioManagerRef.current?.setMuted(next);
     try {
       await roomRef.current?.localParticipant.setMicrophoneEnabled(!next);
     } catch {
@@ -399,16 +444,16 @@ const RING_TIMEOUT_SEC = 45;
 
   const toggleSpeaker = async () => {
     const next = !speaker;
+    const targetRoute = next ? 'speaker' : 'earpiece';
+    if (audioManagerRef.current) {
+      const res = await audioManagerRef.current.selectRoute(targetRoute);
+      if (res.applied) setSpeaker(res.route === 'speaker');
+      return;
+    }
     setSpeaker(next);
     try {
       await livekitModRef.current?.AudioSession?.selectAudioOutput?.(
-        Platform.OS === 'android'
-          ? next
-            ? 'speaker'
-            : 'earpiece'
-          : next
-            ? 'force_speaker'
-            : 'default',
+        toLiveKitOutputName(targetRoute, Platform.OS === 'ios' ? 'ios' : 'android'),
       );
     } catch {
       // Ignore unsupported output toggle
@@ -423,9 +468,11 @@ const RING_TIMEOUT_SEC = 45;
         ? 'Ringing…'
         : phase === 'connecting'
           ? 'Connecting audio…'
-          : phase === 'active'
-            ? formatDuration(elapsedSec)
-            : 'Call ended';
+          : phase === 'reconnecting'
+            ? 'Reconnecting audio…'
+            : phase === 'active'
+              ? formatDuration(elapsedSec)
+              : 'Call ended';
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent>

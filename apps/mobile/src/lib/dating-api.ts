@@ -364,18 +364,52 @@ export async function fetchConversations(): Promise<ConversationSummary[]> {
   });
 }
 
-export async function fetchConversationMessages(conversationId: string): Promise<ChatMessage[]> {
+export interface ConversationHistoryResponse {
+  messages: ChatMessage[];
+  nextCursor: string | null;
+  hasOlder: boolean;
+  latestSequenceNo: number;
+  ownLastReadSeq: number;
+}
+
+export async function fetchConversationHistory(
+  conversationId: string,
+  options?: { afterSeq?: number; beforeSeq?: number; limit?: number },
+): Promise<ConversationHistoryResponse> {
+  const params: string[] = [];
+  if (typeof options?.afterSeq === 'number' && options.afterSeq >= 0) {
+    params.push(`afterSeq=${encodeURIComponent(String(Math.floor(options.afterSeq)))}`);
+  }
+  if (typeof options?.beforeSeq === 'number' && options.beforeSeq >= 1) {
+    params.push(`beforeSeq=${encodeURIComponent(String(Math.floor(options.beforeSeq)))}`);
+  }
+  if (typeof options?.limit === 'number' && options.limit >= 1) {
+    params.push(`limit=${encodeURIComponent(String(Math.min(50, Math.floor(options.limit))))}`);
+  }
+  const query = params.length > 0 ? `?${params.join('&')}` : '';
   const res = await apiRequest<Record<string, unknown>>(
-    `/messaging/conversations/${encodeURIComponent(conversationId)}/history`,
+    `/messaging/conversations/${encodeURIComponent(conversationId)}/history${query}`,
   );
   const rawList = Array.isArray(res)
     ? res
     : Array.isArray(res?.messages)
       ? res.messages
       : [];
-  return rawList.map((m) =>
+  const messages = rawList.map((m) =>
     normalizeMessageRecord((m ?? {}) as Record<string, unknown>, conversationId),
   );
+  return {
+    messages,
+    nextCursor: typeof res?.nextCursor === 'string' ? res.nextCursor : null,
+    hasOlder: Boolean(res?.hasOlder),
+    latestSequenceNo: typeof res?.latestSequenceNo === 'number' ? res.latestSequenceNo : 0,
+    ownLastReadSeq: typeof res?.ownLastReadSeq === 'number' ? res.ownLastReadSeq : 0,
+  };
+}
+
+export async function fetchConversationMessages(conversationId: string): Promise<ChatMessage[]> {
+  const history = await fetchConversationHistory(conversationId);
+  return history.messages;
 }
 
 export function markConversationSeen(
@@ -402,6 +436,7 @@ export async function sendChatMessage(
     `/messaging/conversations/${encodeURIComponent(conversationId)}/messages`,
     {
       method: 'POST',
+      ...(clientAssignedUuid ? { headers: { 'Idempotency-Key': clientAssignedUuid } } : {}),
       body: {
         bodyText,
         ...(clientAssignedUuid ? { clientAssignedUuid } : {}),

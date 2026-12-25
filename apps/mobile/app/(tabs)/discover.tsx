@@ -90,6 +90,8 @@ export default function DiscoverTab() {
   const heartBurst = useRef(new Animated.Value(0)).current;
   const actingRef = useRef(false);
   const lastTapRef = useRef(0);
+  const doubleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefetchedUrlsRef = useRef<Set<string>>(new Set());
   const nextCursorRef = useRef<string | null>(null);
   const loadingMoreRef = useRef(false);
   const cardWidthRef = useRef(SCREEN_WIDTH - 20);
@@ -162,16 +164,29 @@ export default function DiscoverTab() {
     }, [loadCandidates, loading, needsSetup]),
   );
 
-  // Prefetch next 3 candidate photos for zero-flicker swiping
+  // Prefetch next 3 candidate photos for zero-flicker swiping (deduplicated to avoid redundant cache checks)
   useEffect(() => {
-    const urls = candidates
+    const freshUrls = candidates
       .slice(1, 4)
       .flatMap((c) => c.photos.slice(0, 2).map((p) => p.url))
-      .filter(Boolean);
-    if (urls.length > 0) {
-      void Image.prefetch(urls).catch(() => undefined);
+      .filter((url): url is string => Boolean(url) && !prefetchedUrlsRef.current.has(url));
+    if (freshUrls.length > 0) {
+      if (prefetchedUrlsRef.current.size > 120) {
+        prefetchedUrlsRef.current.clear();
+      }
+      freshUrls.forEach((url) => prefetchedUrlsRef.current.add(url));
+      void Image.prefetch(freshUrls, 'memory-disk').catch(() => undefined);
     }
   }, [candidates]);
+
+  useEffect(() => {
+    return () => {
+      if (doubleTapTimerRef.current) {
+        clearTimeout(doubleTapTimerRef.current);
+        doubleTapTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const resetPosition = useCallback(() => {
     Animated.spring(position, {
@@ -272,7 +287,11 @@ export default function DiscoverTab() {
       if (now - lastTapRef.current < 260) {
         lastTapRef.current = 0;
         triggerHeartBurst();
-        setTimeout(() => commitSwipe('like'), 160);
+        if (doubleTapTimerRef.current) clearTimeout(doubleTapTimerRef.current);
+        doubleTapTimerRef.current = setTimeout(() => {
+          doubleTapTimerRef.current = null;
+          commitSwipe('like');
+        }, 160);
         return;
       }
       lastTapRef.current = now;

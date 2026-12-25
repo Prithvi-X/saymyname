@@ -57,6 +57,7 @@ function isFreshIncomingInvite(
 }
 import {
   blockProfile,
+  fetchConversationHistory,
   fetchConversationMessages,
   fetchConversations,
   fetchMatchDetail,
@@ -67,6 +68,8 @@ import {
   type ChatMessage,
   type DiscoverCandidate,
 } from '@/lib/dating-api';
+import { setActiveConversationId } from '@/lib/notification-routing';
+import { classifySendError, offlineOutbox } from '@/lib/offline-outbox';
 import { RealtimeClient } from '@/lib/realtime-client';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { uploadAndSendVoiceNote } from '@/lib/voice-notes';
@@ -171,6 +174,79 @@ function mergeMessages(serverList: ChatMessage[], currentList: ChatMessage[]): C
   return [...sortedServer, ...localUnsynced];
 }
 
+const TimelineRow = React.memo(function TimelineRow({
+  entry,
+  myAccountId,
+  onRetry,
+}: {
+  entry: TimelineItem;
+  myAccountId?: string;
+  onRetry: (bodyText: string, id: string) => void;
+}) {
+  if (entry.kind === 'call') {
+    const desc = describeCallEvent(entry.call, myAccountId);
+    const CallIcon = desc.isMissed
+      ? PhoneMissed
+      : desc.isOutgoing
+        ? PhoneOutgoing
+        : PhoneIncoming;
+    const iconColor = desc.isMissed ? colors.danger : signalColors.accentBlueText;
+    return (
+      <View style={styles.callChipWrap}>
+        <View style={styles.callChip}>
+          <CallIcon size={12} color={iconColor} />
+          <Text style={[styles.callChipText, desc.isMissed && styles.callChipMissed]}>
+            {desc.label}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+  const item = entry.message;
+  const isVoiceNote = item.messageType === 'voice_note';
+  const trimmedText = (item.bodyText || '').trim();
+  if (!isVoiceNote && !trimmedText) {
+    return null;
+  }
+  if (item.messageType === 'system') {
+    return <Text style={styles.systemNote}>{trimmedText}</Text>;
+  }
+  const isMine =
+    typeof item.isOwn === 'boolean'
+      ? item.isOwn
+      : item.senderAccountId === myAccountId;
+  return (
+    <Pressable
+      disabled={!item.failed}
+      onPress={() => onRetry(item.bodyText, item.id)}
+      style={[styles.bubbleWrap, isMine ? styles.bubbleRight : styles.bubbleLeft]}
+    >
+      <View
+        style={[
+          styles.bubble,
+          isMine ? styles.bubbleMine : styles.bubbleTheirs,
+          item.failed && styles.bubbleFailed,
+        ]}
+      >
+        {isVoiceNote ? (
+          <VoiceNoteBubble
+            mediaId={item.mediaId}
+            durationSeconds={item.durationSeconds}
+            isMine={isMine}
+          />
+        ) : (
+          <Text style={styles.bubbleText}>{trimmedText}</Text>
+        )}
+      </View>
+      {item.failed ? (
+        <Text style={styles.retryText}>Tap to retry</Text>
+      ) : item.pending ? (
+        <Text style={styles.statusText}>Sending…</Text>
+      ) : null}
+    </Pressable>
+  );
+});
+
 export default function ConversationScreen() {
   const params = useLocalSearchParams<{
     conversationId: string;
@@ -208,22 +284,43 @@ export default function ConversationScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [callHistory, setCallHistory] = useState<CallSessionRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() =>
+    account?.id && conversationId ? offlineOutbox.getDraft(account.id, conversationId) : '',
+  );
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const androidKeyboardHeight = Platform.OS === 'android' ? keyboardHeight : 0;
   const wsRef = useRef<RealtimeClient | null>(null);
   const listRef = useRef<FlatList<TimelineItem>>(null);
+  const isNearBottomRef = useRef(true);
+  const didInitialScrollRef = useRef(false);
+  const lastSyncedSeqRef = useRef<number>(
+    account?.id && conversationId ? offlineOutbox.getLastSyncedSeq(account.id, conversationId) : 0,
+  );
   const syncInFlightRef = useRef(false);
   const syncQueuedRef = useRef(false);
+
+  // Track active conversation to suppress redundant foreground push banners
+  useEffect(() => {
+    if (!conversationId) return;
+    setActiveConversationId(conversationId);
+    return () => setActiveConversationId(null);
+  }, [conversationId]);
+
+  // Persist unsent drafts scoped to (accountId, conversationId)
+  useEffect(() => {
+    if (!account?.id || !conversationId) return;
+    offlineOutbox.saveDraft(account.id, conversationId, draft);
+  }, [account?.id, conversationId, draft]);
   const dismissedCallIdsRef = useRef<Set<string>>(new Set());
   const activeCallIdRef = useRef<string | null>(null);
   activeCallIdRef.current = callState.callId;
+  const sendTextRef = useRef<(text: string, retryId?: string) => Promise<void>>(async () => undefined);
 
   useEffect(() => {
-    if (androidKeyboardHeight > 0) {
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
-    }
+    if (androidKeyboardHeight <= 0) return;
+    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    return () => clearTimeout(timer);
   }, [androidKeyboardHeight]);
 
   const openPeerProfile = useCallback(async () => {
@@ -286,9 +383,46 @@ export default function ConversationScreen() {
     }
     syncInFlightRef.current = true;
     try {
-      const serverList = await fetchConversationMessages(conversationId);
-      setMessages((prev) => mergeMessages(serverList, prev));
-      acknowledgeSeen(serverList);
+      const afterSeq = lastSyncedSeqRef.current > 0 ? lastSyncedSeqRef.current : undefined;
+      const history = await fetchConversationHistory(
+        conversationId,
+        afterSeq !== undefined ? { afterSeq, limit: 50 } : undefined,
+      );
+      if (history.messages.length > 0) {
+        const maxSeq = history.messages.reduce(
+          (max, m) => Math.max(max, m.sequenceNo ?? 0),
+          lastSyncedSeqRef.current,
+        );
+        lastSyncedSeqRef.current = Math.max(maxSeq, history.latestSequenceNo || 0);
+        if (account?.id) {
+          offlineOutbox.setLastSyncedSeq(account.id, conversationId, lastSyncedSeqRef.current);
+        }
+        setMessages((prev) => {
+          if (afterSeq !== undefined) {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const existingUuids = new Set(
+              prev.map((m) => m.clientAssignedUuid).filter((u): u is string => Boolean(u)),
+            );
+            const incoming = history.messages.filter(
+              (m) =>
+                !existingIds.has(m.id) &&
+                !(m.clientAssignedUuid && existingUuids.has(m.clientAssignedUuid)),
+            );
+            if (incoming.length === 0) return prev;
+            const merged = [...prev.filter((m) => !(m.clientAssignedUuid && history.messages.some((h) => h.clientAssignedUuid === m.clientAssignedUuid))), ...incoming];
+            return merged.sort((a, b) => {
+              if (typeof a.sequenceNo === 'number' && typeof b.sequenceNo === 'number') {
+                return a.sequenceNo - b.sequenceNo;
+              }
+              return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+            });
+          }
+          return mergeMessages(history.messages, prev);
+        });
+        acknowledgeSeen(history.messages);
+      } else if (history.latestSequenceNo > lastSyncedSeqRef.current) {
+        lastSyncedSeqRef.current = history.latestSequenceNo;
+      }
     } catch {
       // Keep existing messages visible on transient sync errors
     } finally {
@@ -298,7 +432,7 @@ export default function ConversationScreen() {
         void syncMessages();
       }
     }
-  }, [acknowledgeSeen, conversationId]);
+  }, [account?.id, acknowledgeSeen, conversationId]);
 
   const loadCallHistory = useCallback(async () => {
     if (!conversationId) return;
@@ -315,6 +449,13 @@ export default function ConversationScreen() {
         getConversationCallHistory(conversationId),
       ]);
       setMessages((prev) => mergeMessages(list, prev));
+      const maxLoadedSeq = list.reduce((max, m) => Math.max(max, m.sequenceNo ?? 0), 0);
+      if (maxLoadedSeq > lastSyncedSeqRef.current) {
+        lastSyncedSeqRef.current = maxLoadedSeq;
+        if (account?.id) {
+          offlineOutbox.setLastSyncedSeq(account.id, conversationId, maxLoadedSeq);
+        }
+      }
       setCallHistory(calls);
       acknowledgeSeen(list);
     } catch {
@@ -482,9 +623,14 @@ export default function ConversationScreen() {
         void loadCallHistory();
       }
     });
+    const unsubReconnect = client.onReconnect(() => {
+      void syncMessages();
+      void loadCallHistory();
+    });
     client.start();
     return () => {
       unsub();
+      unsubReconnect();
       client.stop();
       wsRef.current = null;
     };
@@ -531,12 +677,23 @@ export default function ConversationScreen() {
         });
       });
       if (saved.sequenceNo) {
+        lastSyncedSeqRef.current = Math.max(lastSyncedSeqRef.current, saved.sequenceNo);
+        if (account?.id) {
+          offlineOutbox.setLastSyncedSeq(account.id, conversationId, saved.sequenceNo);
+        }
         void markConversationSeen(conversationId, saved.sequenceNo).catch(() => undefined);
       }
-    } catch {
+    } catch (err) {
+      const decision = classifySendError(err);
       setMessages((prev) =>
         prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)),
       );
+      if (!decision.retryable) {
+        showToast({
+          message: err instanceof Error ? err.message : 'Message could not be sent.',
+          tone: 'error',
+        });
+      }
     } finally {
       setSending(false);
     }
@@ -605,6 +762,24 @@ export default function ConversationScreen() {
       showToast({ message: msg, tone: 'error' });
     },
     [showToast],
+  );
+
+  sendTextRef.current = sendText;
+
+  const handleRetryMessage = useCallback((bodyText: string, id: string) => {
+    isNearBottomRef.current = true;
+    void sendTextRef.current(bodyText, id);
+  }, []);
+
+  const renderTimelineItem = useCallback(
+    ({ item: entry }: { item: TimelineItem }) => (
+      <TimelineRow
+        entry={entry}
+        myAccountId={account?.id}
+        onRetry={handleRetryMessage}
+      />
+    ),
+    [account?.id, handleRetryMessage],
   );
 
   const handleCallClose = useCallback(
@@ -717,11 +892,23 @@ export default function ConversationScreen() {
             data={timelineItems}
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
+            initialNumToRender={16}
+            maxToRenderPerBatch={12}
+            windowSize={9}
+            removeClippedSubviews={Platform.OS === 'android'}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+              isNearBottomRef.current =
+                contentOffset.y + layoutMeasurement.height >= contentSize.height - 96;
+            }}
             contentContainerStyle={
               timelineItems.length === 0 ? styles.emptyStream : styles.messageList
             }
             onContentSizeChange={() => {
-              if (timelineItems.length > 0) {
+              if (timelineItems.length === 0) return;
+              if (!didInitialScrollRef.current || isNearBottomRef.current) {
+                didInitialScrollRef.current = true;
                 listRef.current?.scrollToEnd({ animated: false });
               }
             }}
@@ -743,72 +930,7 @@ export default function ConversationScreen() {
                 <Text style={styles.quietSub}>No read receipts or call recording.</Text>
               </View>
             }
-            renderItem={({ item: entry }) => {
-              if (entry.kind === 'call') {
-                const desc = describeCallEvent(entry.call, account?.id);
-                const CallIcon = desc.isMissed
-                  ? PhoneMissed
-                  : desc.isOutgoing
-                    ? PhoneOutgoing
-                    : PhoneIncoming;
-                const iconColor = desc.isMissed ? colors.danger : signalColors.accentBlueText;
-                return (
-                  <View style={styles.callChipWrap}>
-                    <View style={styles.callChip}>
-                      <CallIcon size={12} color={iconColor} />
-                      <Text style={[styles.callChipText, desc.isMissed && styles.callChipMissed]}>
-                        {desc.label}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              }
-              const item = entry.message;
-              const isVoiceNote = item.messageType === 'voice_note';
-              const trimmedText = (item.bodyText || '').trim();
-              if (!isVoiceNote && !trimmedText) {
-                return null;
-              }
-              if (item.messageType === 'system') {
-                return (
-                  <Text style={styles.systemNote}>{trimmedText}</Text>
-                );
-              }
-              const isMine =
-                typeof item.isOwn === 'boolean'
-                  ? item.isOwn
-                  : item.senderAccountId === account?.id;
-              return (
-                <Pressable
-                  disabled={!item.failed}
-                  onPress={() => void sendText(item.bodyText, item.id)}
-                  style={[styles.bubbleWrap, isMine ? styles.bubbleRight : styles.bubbleLeft]}
-                >
-                  <View
-                    style={[
-                      styles.bubble,
-                      isMine ? styles.bubbleMine : styles.bubbleTheirs,
-                      item.failed && styles.bubbleFailed,
-                    ]}
-                  >
-                    {isVoiceNote ? (
-                      <VoiceNoteBubble
-                        mediaId={item.mediaId}
-                        durationSeconds={item.durationSeconds}
-                        isMine={isMine}
-                      />
-                    ) : (
-                      <Text style={styles.bubbleText}>{trimmedText}</Text>
-                    )}
-                  </View>
-                  {item.failed ? (
-                    <Text style={styles.retryText}>Tap to retry</Text>
-                  ) : item.pending ? (
-                    <Text style={styles.statusText}>Sending…</Text>
-                  ) : null}
-                </Pressable>
-              );
-            }}
+            renderItem={renderTimelineItem}
           />
         )}
 

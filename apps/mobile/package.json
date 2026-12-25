@@ -10,6 +10,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "test": "node --test test/api-client-isolation.test.mjs test/offline-reliability.test.mjs test/notification-routing.test.mjs test/persistence-and-profile-cache.test.mjs test/call-audio-manager.test.mjs",
     "eas-build-post-install": "npm --prefix ../.. run --workspace=@saymyname/design-tokens build && npm --prefix ../.. run --workspace=@saymyname/contracts build && npm --prefix ../.. run --workspace=@saymyname/validation build"
   },
   "dependencies": {

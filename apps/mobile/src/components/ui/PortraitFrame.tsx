@@ -36,7 +36,7 @@ function getInitials(name?: string): string {
  * Universal 4:5 portrait container matching web Stage 1 PortraitFrame.
  * Guarantees faces/eyes are never cropped off and letterbox bars never appear.
  */
-export function PortraitFrame({
+export const PortraitFrame = React.memo(function PortraitFrame({
   photos,
   initials,
   borderRadius = radius.lg,
@@ -114,7 +114,7 @@ export function PortraitFrame({
       {overlayBottom ? <View style={styles.overlayBottom}>{overlayBottom}</View> : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   frame: {

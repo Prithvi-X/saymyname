@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from './auth-context';
 import { fetchConversations, fetchReceivedLikes } from './dating-api';
@@ -15,7 +15,7 @@ const BadgesContext = createContext<BadgesContextValue>({
   refreshBadges: async () => undefined,
 });
 
-const POLL_INTERVAL_MS = 15000;
+const POLL_INTERVAL_MS = 30000;
 
 /**
  * Keeps bottom-nav badge counts (incoming Likes + unread Chats) fresh while active.
@@ -72,8 +72,13 @@ export function BadgesProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshBadges, stage]);
 
+  const value = useMemo<BadgesContextValue>(
+    () => ({ likesCount, unreadChatsCount, refreshBadges }),
+    [likesCount, unreadChatsCount, refreshBadges],
+  );
+
   return (
-    <BadgesContext.Provider value={{ likesCount, unreadChatsCount, refreshBadges }}>
+    <BadgesContext.Provider value={value}>
       {children}
     </BadgesContext.Provider>
   );

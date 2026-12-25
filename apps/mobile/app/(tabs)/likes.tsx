@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   AppState,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -137,6 +138,10 @@ export default function LikesTab() {
           data={likes}
           keyExtractor={(item) => item.likeId}
           numColumns={2}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
           columnWrapperStyle={styles.row}
           contentContainerStyle={likes.length === 0 ? styles.emptyContainer : styles.list}
           refreshControl={

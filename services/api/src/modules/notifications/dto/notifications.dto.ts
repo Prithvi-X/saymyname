@@ -58,4 +58,10 @@ export class UpdateNotificationPreferencesDto {
   @IsString()
   @Matches(/^\d{2}:\d{2}$/, { message: 'quietHoursEnd must be HH:MM format' })
   quietHoursEnd?: string | null;
+
+  @ApiPropertyOptional({ example: 'Asia/Kolkata' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  timezone?: string;
 }
