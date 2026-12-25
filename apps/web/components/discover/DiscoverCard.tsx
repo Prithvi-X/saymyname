@@ -325,33 +325,39 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
     <article
       aria-label="Current discovery candidate"
       data-testid="discover-candidate-card"
-      className="relative rounded-[14px] border border-[#2A3546] bg-[#0F131A] overflow-hidden flex flex-col shadow-[0_24px_64px_rgba(0,0,0,0.48)]"
+      className="relative w-full min-w-0 rounded-tl-none rounded-br-none rounded-tr-[14px] rounded-bl-[14px] border border-[#2A3546] bg-[#0F131A] overflow-hidden flex flex-col shadow-[0_24px_64px_rgba(0,0,0,0.48)]"
     >
-      {/* Signature Pixel Signal Stepped Corner Accents (mirrors header [·] & LoginCanvas) */}
+      {/* Signature Pixel Signal Stepped Corner Accents — flush on 90° edges (zero curve clipping) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-20 flex flex-col"
+        className="pointer-events-none absolute -top-px -left-px z-20 flex flex-col"
       >
         <span className="flex">
           <span className="w-[5px] h-[5px] bg-[#35C8F4]" />
           <span className="w-[5px] h-[5px] bg-[#1677F2]" />
-          <span className="w-[5px] h-[5px] bg-[#1677F2]/40" />
+          <span className="w-[5px] h-[5px] bg-[#1677F2]/55" />
         </span>
         <span className="flex">
           <span className="w-[5px] h-[5px] bg-[#1677F2]" />
-          <span className="w-[5px] h-[5px] bg-[#F2789F]/85" />
+          <span className="w-[5px] h-[5px] bg-[#F2789F]/90" />
+        </span>
+        <span className="flex">
+          <span className="w-[5px] h-[5px] bg-[#1677F2]/55" />
         </span>
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-0 z-20 flex flex-col items-end"
+        className="pointer-events-none absolute -bottom-px -right-px z-20 flex flex-col items-end"
       >
         <span className="flex">
-          <span className="w-[5px] h-[5px] bg-[#35C8F4]/70" />
+          <span className="w-[5px] h-[5px] bg-[#1677F2]/55" />
+        </span>
+        <span className="flex">
+          <span className="w-[5px] h-[5px] bg-[#35C8F4]/75" />
           <span className="w-[5px] h-[5px] bg-[#1677F2]" />
         </span>
         <span className="flex">
-          <span className="w-[5px] h-[5px] bg-[#1677F2]/40" />
+          <span className="w-[5px] h-[5px] bg-[#1677F2]/55" />
           <span className="w-[5px] h-[5px] bg-[#1677F2]" />
           <span className="w-[5px] h-[5px] bg-[#35C8F4]" />
         </span>
@@ -378,7 +384,7 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-12">
         {/* Left Visual Gallery — Viewport-fitted Portrait + Optional Stacked Secondary Strip */}
         <div
-          className={`${showSideStrip ? 'md:col-span-7' : 'md:col-span-5'} relative w-full bg-[#0B0D10] overflow-hidden border-b md:border-b-0 md:border-r border-white/[0.08] flex md:h-[min(560px,calc(100dvh-185px))]`}
+          className={`${showSideStrip ? 'md:col-span-7' : 'md:col-span-5'} relative w-full bg-[#0B0D10] overflow-hidden border-b md:border-b-0 md:border-r border-white/[0.08] flex max-h-[460px] md:max-h-none md:h-[min(560px,calc(100dvh-185px))]`}
         >
           <div className="relative flex-1 min-w-0 h-full">
             <PortraitFrame
