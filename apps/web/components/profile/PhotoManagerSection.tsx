@@ -15,7 +15,7 @@ export interface PhotoManagerSectionProps {
   onRetryFailedUpload: () => void;
   onDismissFailedUpload: () => void;
   onSetPrimaryPhoto: (photoId: string) => void;
-  onMovePhoto: (index: number, direction: 'left' | 'right') => void;
+  onMovePhoto?: (index: number, direction: 'left' | 'right') => void;
   onReorderPhotos?: (orderedPhotoIds: string[]) => void;
   onRequestRemovePhoto: (photo: PhotoItem) => void;
 }
@@ -35,7 +35,6 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
   onRetryFailedUpload,
   onDismissFailedUpload,
   onSetPrimaryPhoto,
-  onMovePhoto,
   onReorderPhotos,
   onRequestRemovePhoto,
 }) => {
