@@ -621,26 +621,115 @@ export default function DiscoverPage() {
           </div>
         )}
 
-        {/* Loading State */}
+        {/* Loading State — Exact 1:1 mirror of brand-faithful DiscoverCard (zero layout shift) */}
         {isLoading ? (
           <div
             data-testid="discover-loading"
-            className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] overflow-hidden"
+            aria-busy="true"
+            aria-label="Loading verified profiles"
+            className="relative rounded-[14px] border border-[#2A3546] bg-[#0F131A] overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.48)]"
           >
-            <div className="px-5 py-3 border-b border-[#2B4266] flex items-center justify-between">
-              <PixelLoadingIdentity motion="subtle" label="Loading verified profiles" />
-              <span className="text-xs text-[#8797B0]">Loading profiles...</span>
-            </div>
+            {/* Signature Pixel Signal Stepped Corner Accents */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 z-20 flex flex-col"
+            >
+              <span className="flex">
+                <span className="w-[5px] h-[5px] bg-[#35C8F4]/70" />
+                <span className="w-[5px] h-[5px] bg-[#1677F2]/70" />
+                <span className="w-[5px] h-[5px] bg-[#1677F2]/30" />
+              </span>
+              <span className="flex">
+                <span className="w-[5px] h-[5px] bg-[#1677F2]/70" />
+                <span className="w-[5px] h-[5px] bg-[#F2789F]/60" />
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 right-0 z-20 flex flex-col items-end"
+            >
+              <span className="flex">
+                <span className="w-[5px] h-[5px] bg-[#35C8F4]/50" />
+                <span className="w-[5px] h-[5px] bg-[#1677F2]/70" />
+              </span>
+              <span className="flex">
+                <span className="w-[5px] h-[5px] bg-[#1677F2]/30" />
+                <span className="w-[5px] h-[5px] bg-[#1677F2]/70" />
+                <span className="w-[5px] h-[5px] bg-[#35C8F4]/70" />
+              </span>
+            </span>
+
             <div className="grid grid-cols-1 md:grid-cols-12">
-              <div className="md:col-span-5 min-h-[280px] md:min-h-[430px] bg-[#070B16] animate-pulse motion-reduce:animate-none" />
-              <div className="md:col-span-7 p-6 sm:p-8 flex flex-col gap-4">
-                <Skeleton theme="pixel-signal" width="52%" height="28px" />
-                <Skeleton theme="pixel-signal" width="75%" height="16px" />
-                <Skeleton theme="pixel-signal" width="100%" height="72px" rounded="control" />
-                <Skeleton theme="pixel-signal" width="100%" height="64px" rounded="control" />
-                <div className="grid grid-cols-2 gap-3 pt-4 mt-auto">
-                  <Skeleton theme="pixel-signal" width="100%" height="48px" rounded="control" />
-                  <Skeleton theme="pixel-signal" width="100%" height="48px" rounded="control" />
+              {/* Left Portrait Skeleton */}
+              <div className="md:col-span-5 relative aspect-[4/5] md:aspect-auto md:h-[min(560px,calc(100dvh-185px))] bg-[#0B0D10] border-b md:border-b-0 md:border-r border-white/[0.08] overflow-hidden">
+                <div className="w-full h-full bg-[#131822] animate-pulse motion-reduce:animate-none" />
+                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
+                  <PixelLoadingIdentity motion="subtle" label="Loading verified profiles" />
+                  <Skeleton theme="pixel-signal" width="44px" height="22px" rounded="tight" />
+                </div>
+              </div>
+
+              {/* Right Content Skeleton */}
+              <div className="md:col-span-7 p-5 sm:p-6 lg:p-7 flex flex-col justify-between gap-5 min-w-0">
+                <div className="flex flex-col gap-5">
+                  {/* Heading + Verified Badge + Options */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2.5">
+                        <Skeleton theme="pixel-signal" width="46%" height="30px" rounded="tight" />
+                        <Skeleton theme="pixel-signal" width="68px" height="22px" rounded="tight" />
+                      </div>
+                      {/* Stamp row */}
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        <Skeleton theme="pixel-signal" width="168px" height="26px" rounded="tight" />
+                        <Skeleton theme="pixel-signal" width="98px" height="26px" rounded="tight" />
+                        <Skeleton theme="pixel-signal" width="118px" height="26px" rounded="tight" />
+                        <Skeleton theme="pixel-signal" width="132px" height="26px" rounded="tight" />
+                      </div>
+                    </div>
+                    <Skeleton theme="pixel-signal" width="40px" height="40px" rounded="control" />
+                  </div>
+
+                  {/* Bio lines */}
+                  <div className="flex flex-col gap-2">
+                    <Skeleton theme="pixel-signal" width="92%" height="16px" rounded="tight" />
+                    <Skeleton theme="pixel-signal" width="68%" height="16px" rounded="tight" />
+                  </div>
+
+                  {/* Bracketed [·] Prompt Pull-Quote Skeleton */}
+                  <div className="relative pl-4 py-1 border-l-2 border-[#35C8F4]/40 flex flex-col gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-[4px] top-1 w-[6px] h-[6px] bg-[#F2789F]/50"
+                    />
+                    <Skeleton theme="pixel-signal" width="48%" height="12px" rounded="tight" />
+                    <Skeleton theme="pixel-signal" width="84%" height="16px" rounded="tight" />
+                  </div>
+
+                  {/* 2x3 Icon-Led Interest Tiles Skeleton */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
+                  </div>
+                </div>
+
+                {/* Desktop 5/7 Pass / Like Footer Skeleton */}
+                <div className="hidden md:flex flex-col gap-3 pt-4 border-t border-white/[0.08]">
+                  <div className="grid grid-cols-12 gap-3">
+                    <div className="col-span-5">
+                      <Skeleton theme="pixel-signal" width="100%" height="48px" rounded="control" />
+                    </div>
+                    <div className="col-span-7">
+                      <Skeleton theme="pixel-signal" width="100%" height="48px" rounded="control" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Skeleton theme="pixel-signal" width="128px" height="14px" rounded="tight" />
+                    <Skeleton theme="pixel-signal" width="96px" height="14px" rounded="tight" />
+                  </div>
                 </div>
               </div>
             </div>
