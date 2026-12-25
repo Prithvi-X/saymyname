@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Eye, ShieldCheck, Star, Trash2 } from 'lucide-react-native';
+import { Eye, Plus, ShieldCheck, Star, Trash2, X } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
 import type { DiscoverCandidate } from '@/lib/dating-api';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
@@ -18,10 +18,15 @@ import {
   deleteMyAccount,
   fetchMyPreferences,
   fetchMyProfile,
+  fetchNotificationPreferences,
+  fetchProfileCatalog,
   updateMyPreferences,
   updateMyProfile,
+  updateNotificationPreferences,
   type DatingIntention,
   type GenderIdentity,
+  type ProfileCatalog,
+  type ProfilePromptItem,
 } from '@/lib/member-api';
 import {
   deleteProfilePhoto,
@@ -33,6 +38,7 @@ import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
 import {
   ActionSheet,
   AgeRangeSlider,
+  BottomSheetModal,
   FormField,
   PortraitFrame,
   PrimaryButton,
@@ -68,7 +74,13 @@ export default function ProfileTab() {
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
   const [pronouns, setPronouns] = useState('');
+  const [showGenderOnProfile, setShowGenderOnProfile] = useState(true);
+  const [showPronounsOnProfile, setShowPronounsOnProfile] = useState(false);
   const [intention, setIntention] = useState<DatingIntention>('FIGURING_IT_OUT');
+  const [interests, setInterests] = useState<string[]>([]);
+  const [prompts, setPrompts] = useState<ProfilePromptItem[]>([]);
+  const [catalog, setCatalog] = useState<ProfileCatalog>({ interests: [], prompts: [] });
+  const [promptPickerOpen, setPromptPickerOpen] = useState(false);
   const [photos, setPhotos] = useState<PortraitPhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [activePhoto, setActivePhoto] = useState<{ photo: PortraitPhoto; index: number } | null>(
@@ -81,6 +93,8 @@ export default function ProfileTab() {
   const [minAge, setMinAge] = useState(18);
   const [maxAge, setMaxAge] = useState(35);
   const [strictIntention, setStrictIntention] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
 
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -88,14 +102,10 @@ export default function ProfileTab() {
     age: number | null;
     programmeFamily: string | null;
     termOrYear: string | null;
-    interests: string[];
-    prompts: { id: string; question: string; answer: string }[];
   }>({
     age: null,
     programmeFamily: null,
     termOrYear: null,
-    interests: [],
-    prompts: [],
   });
   const latestPrefsRef = useRef({
     isPaused: false,
@@ -109,20 +119,30 @@ export default function ProfileTab() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [profile, prefs] = await Promise.all([fetchMyProfile(), fetchMyPreferences()]);
+      const [profile, prefs, cat, notifPrefs] = await Promise.all([
+        fetchMyProfile(),
+        fetchMyPreferences(),
+        fetchProfileCatalog().catch(() => ({ interests: [], prompts: [] })),
+        fetchNotificationPreferences().catch(() => ({ pushEnabled: true, soundEnabled: true })),
+      ]);
       setDisplayName(profile.displayName);
       setBio(profile.bio);
       setCity(profile.locationCity);
       setStateName(profile.locationState);
       setPronouns(profile.pronouns);
+      setShowGenderOnProfile(profile.showGenderOnProfile);
+      setShowPronounsOnProfile(profile.showPronounsOnProfile);
       if (profile.intention) setIntention(profile.intention);
+      setInterests(profile.interests);
+      setPrompts(profile.prompts);
+      setCatalog(cat);
+      setPushEnabled(notifPrefs.pushEnabled);
+      setSoundEnabled(notifPrefs.soundEnabled);
       setPhotos(profile.photos);
       setProfileMeta({
         age: profile.age,
         programmeFamily: profile.programmeFamily,
         termOrYear: profile.termOrYear,
-        interests: profile.interests,
-        prompts: profile.prompts,
       });
       setIsPaused(!prefs.showInDiscovery || profile.isPaused);
       setInterestedIn(prefs.interestedIn);
@@ -195,7 +215,11 @@ export default function ProfileTab() {
         locationCity: city.trim(),
         locationState: stateName.trim(),
         pronouns: pronouns.trim(),
+        showGenderOnProfile,
+        showPronounsOnProfile,
         intention,
+        interests,
+        prompts,
       });
       setDirty(false);
       showToast({ message: 'Profile saved', tone: 'success' });
@@ -221,6 +245,39 @@ export default function ProfileTab() {
     void persistPrefs({ interestedIn: next });
   };
 
+  const persistNotifPrefs = useCallback(
+    async (patch: { pushEnabled?: boolean; soundEnabled?: boolean }) => {
+      const prevPush = pushEnabled;
+      const prevSound = soundEnabled;
+      if (patch.pushEnabled !== undefined) setPushEnabled(patch.pushEnabled);
+      if (patch.soundEnabled !== undefined) setSoundEnabled(patch.soundEnabled);
+      try {
+        await updateNotificationPreferences(patch);
+        showToast({ message: 'Saved', tone: 'success', durationMs: 1200 });
+      } catch {
+        setPushEnabled(prevPush);
+        setSoundEnabled(prevSound);
+        showToast({ message: 'Could not update notifications', tone: 'error' });
+      }
+    },
+    [pushEnabled, showToast, soundEnabled],
+  );
+
+  const toggleInterest = (name: string) => {
+    setInterests((prev) => {
+      if (prev.includes(name)) {
+        setDirty(true);
+        return prev.filter((item) => item !== name);
+      }
+      if (prev.length >= 8) {
+        showToast({ message: 'Up to 8 interests allowed', tone: 'info', durationMs: 1800 });
+        return prev;
+      }
+      setDirty(true);
+      return [...prev, name];
+    });
+  };
+
   const previewProfile: DiscoverCandidate = {
     profileId: 'self-preview',
     displayName: displayName || account?.displayName || 'You',
@@ -231,10 +288,10 @@ export default function ProfileTab() {
     locationCity: city.trim() || null,
     locationState: stateName.trim() || null,
     intention,
-    pronouns: pronouns.trim() || null,
+    pronouns: showPronounsOnProfile ? pronouns.trim() || null : null,
     photos,
-    interests: profileMeta.interests,
-    prompts: profileMeta.prompts,
+    interests,
+    prompts: prompts.filter((p) => p.answer.trim().length > 0),
     sharedInterestsCount: 0,
   };
 
@@ -319,6 +376,35 @@ export default function ProfileTab() {
                 </View>
               </SurfaceCard>
 
+              <SurfaceCard padding="lg" style={styles.accountCard}>
+                <Text style={styles.sectionTitle}>Notifications</Text>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.rowTitle}>Push notifications</Text>
+                    <Text style={styles.rowSub}>Alerts for likes, matches, messages, and calls.</Text>
+                  </View>
+                  <Switch
+                    value={pushEnabled}
+                    onValueChange={(next) => void persistNotifPrefs({ pushEnabled: next })}
+                    trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+                <View style={styles.divider} />
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.rowTitle}>Sound</Text>
+                    <Text style={styles.rowSub}>Play alert sound for incoming notifications.</Text>
+                  </View>
+                  <Switch
+                    value={soundEnabled}
+                    onValueChange={(next) => void persistNotifPrefs({ soundEnabled: next })}
+                    trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+              </SurfaceCard>
+
               <SurfaceCard padding="lg" style={styles.stack}>
                 <FormField
                   label="Display Name"
@@ -349,6 +435,37 @@ export default function ProfileTab() {
                   }}
                   placeholder="she/her · he/him · they/them"
                 />
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.rowTitle}>Show gender on profile</Text>
+                    <Text style={styles.rowSub}>Matching filters still apply privately.</Text>
+                  </View>
+                  <Switch
+                    value={showGenderOnProfile}
+                    onValueChange={(next) => {
+                      setShowGenderOnProfile(next);
+                      setDirty(true);
+                    }}
+                    trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.rowTitle}>Show pronouns on profile</Text>
+                    <Text style={styles.rowSub}>Visible only when you add pronouns.</Text>
+                  </View>
+                  <Switch
+                    value={showPronounsOnProfile}
+                    onValueChange={(next) => {
+                      setShowPronounsOnProfile(next);
+                      setDirty(true);
+                    }}
+                    trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+                <View style={styles.divider} />
                 <FormField
                   label="City"
                   value={city}
@@ -386,6 +503,85 @@ export default function ProfileTab() {
                       );
                     })}
                   </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <View style={styles.photoHeader}>
+                    <Text style={styles.fieldLabel}>Interests</Text>
+                    <Text style={styles.photoHint}>{interests.length}/8 selected</Text>
+                  </View>
+                  <View style={styles.chipRow}>
+                    {(catalog.interests.length > 0
+                      ? catalog.interests.map((i) => i.name)
+                      : interests
+                    ).map((name) => {
+                      const active = interests.includes(name);
+                      return (
+                        <Pressable
+                          key={name}
+                          onPress={() => toggleInterest(name)}
+                          style={[styles.chip, active && styles.chipActive]}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.divider} />
+
+                <View style={styles.fieldGroup}>
+                  <View style={styles.photoHeader}>
+                    <Text style={styles.fieldLabel}>Prompts</Text>
+                    <Text style={styles.photoHint}>{prompts.length}/3 added</Text>
+                  </View>
+                  {prompts.map((item, idx) => (
+                    <View key={item.id || String(idx)} style={styles.promptEditBlock}>
+                      <View style={styles.promptEditHeader}>
+                        <Text style={styles.promptEditQ} numberOfLines={2}>
+                          {item.question || 'Prompt'}
+                        </Text>
+                        <Pressable
+                          onPress={() => {
+                            setPrompts((prev) => prev.filter((_, i) => i !== idx));
+                            setDirty(true);
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Remove prompt"
+                          hitSlop={8}
+                        >
+                          <X size={16} color={colors.textMuted} />
+                        </Pressable>
+                      </View>
+                      <FormField
+                        label=""
+                        value={item.answer}
+                        onChangeText={(t) => {
+                          setPrompts((prev) =>
+                            prev.map((p, i) => (i === idx ? { ...p, answer: t } : p)),
+                          );
+                          setDirty(true);
+                        }}
+                        multiline
+                        maxLength={250}
+                        counter={`${item.answer.length}/250`}
+                        placeholder="Write your answer…"
+                      />
+                    </View>
+                  ))}
+                  {prompts.length < 3 ? (
+                    <Pressable
+                      onPress={() => setPromptPickerOpen(true)}
+                      style={styles.addPromptBtn}
+                      accessibilityRole="button"
+                    >
+                      <Plus size={15} color={colors.textSecondary} />
+                      <Text style={styles.addPromptText}>Add a prompt</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
 
                 {dirty ? (
@@ -511,6 +707,35 @@ export default function ProfileTab() {
                 </Text>
               </SurfaceCard>
 
+              <SurfaceCard padding="lg" style={styles.accountCard}>
+                <Text style={styles.sectionTitle}>Notifications</Text>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.rowTitle}>Push notifications</Text>
+                    <Text style={styles.rowSub}>Alerts for likes, matches, messages, and calls.</Text>
+                  </View>
+                  <Switch
+                    value={pushEnabled}
+                    onValueChange={(next) => void persistNotifPrefs({ pushEnabled: next })}
+                    trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+                <View style={styles.divider} />
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.rowTitle}>Sound</Text>
+                    <Text style={styles.rowSub}>Play alert sound for incoming notifications.</Text>
+                  </View>
+                  <Switch
+                    value={soundEnabled}
+                    onValueChange={(next) => void persistNotifPrefs({ soundEnabled: next })}
+                    trackColor={{ false: colors.surfaceInput, true: colors.accentPrimary }}
+                    thumbColor={colors.white}
+                  />
+                </View>
+              </SurfaceCard>
+
               <SurfaceCard padding="lg" style={styles.stack}>
                 <PrimaryButton
                   label="Sign Out"
@@ -528,6 +753,34 @@ export default function ProfileTab() {
           )}
         </ScrollView>
       )}
+
+      <BottomSheetModal
+        visible={promptPickerOpen}
+        onClose={() => setPromptPickerOpen(false)}
+        title="Choose a prompt"
+        subtitle="Pick up to 3 prompts to spark conversation."
+      >
+        <View style={styles.stack}>
+          {catalog.prompts
+            .filter((cp) => !prompts.some((p) => p.question === cp.promptText))
+            .map((cp) => (
+              <Pressable
+                key={cp.id}
+                onPress={() => {
+                  setPrompts((prev) => [
+                    ...prev,
+                    { id: cp.id, promptId: cp.id, question: cp.promptText, answer: '' },
+                  ]);
+                  setDirty(true);
+                  setPromptPickerOpen(false);
+                }}
+                style={styles.promptOption}
+              >
+                <Text style={styles.promptOptionText}>{cp.promptText}</Text>
+              </Pressable>
+            ))}
+        </View>
+      </BottomSheetModal>
 
       <ProfileDetailSheet
         visible={previewOpen}
@@ -671,5 +924,26 @@ const styles = StyleSheet.create({
   verifiedBrandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   verifiedBrandText: { fontFamily: fonts.semiBold, fontSize: typography.sizeSm, color: colors.textPrimary },
   accountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  promptEditBlock: { gap: spacing.xs, paddingTop: spacing.xs },
+  promptEditHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  promptEditQ: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary, flex: 1 },
+  addPromptBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 42,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceInput,
+  },
+  addPromptText: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
+  promptOption: {
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+  },
+  promptOptionText: { fontFamily: fonts.medium, fontSize: typography.sizeBase, color: colors.textPrimary },
   footnote: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted, lineHeight: 17, marginTop: spacing.xs },
 });

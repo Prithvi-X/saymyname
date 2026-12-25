@@ -120,10 +120,16 @@ export const ConversationListPane: React.FC<ConversationListPaneProps> = ({
                       {c.unreadCount > 0 && (
                         <span
                           data-testid={`unread-badge-${c.conversationId}`}
-                          aria-label={`${c.unreadCount} unread messages`}
-                          className="min-w-[20px] h-5 px-1.5 inline-flex items-center justify-center rounded-[4px] bg-[#1263CC] text-white text-[11px] font-semibold font-mono shrink-0"
+                          aria-label={`${c.unreadCount} unread message${c.unreadCount === 1 ? '' : 's'}`}
+                          className="inline-flex items-center gap-1 shrink-0"
                         >
-                          {c.unreadCount}
+                          <span className="w-[7px] h-[7px] rounded-[1.5px] bg-[#E87A9F]" />
+                          {c.unreadCount >= 2 && (
+                            <span className="w-[7px] h-[7px] rounded-[1.5px] bg-[#E87A9F]" />
+                          )}
+                          {c.unreadCount >= 3 && (
+                            <span className="w-[7px] h-[7px] rounded-[1.5px] bg-[#38D8E6]" />
+                          )}
                         </span>
                       )}
                     </div>

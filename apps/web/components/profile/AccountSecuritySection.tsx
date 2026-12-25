@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Badge, Button, VerifiedSeal } from '../ui';
 import { CheckIcon } from '../icons';
@@ -50,6 +50,50 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
   onSignOut,
   onOpenDeleteAccount,
 }) => {
+  const [pushEnabled, setPushEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notifSaving, setNotifSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/bff/v1/notifications/preferences', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (typeof data.pushEnabled === 'boolean') setPushEnabled(data.pushEnabled);
+        if (typeof data.soundEnabled === 'boolean') setSoundEnabled(data.soundEnabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateNotifPref = async (patch: { pushEnabled?: boolean; soundEnabled?: boolean }) => {
+    const prevPush = pushEnabled;
+    const prevSound = soundEnabled;
+    if (patch.pushEnabled !== undefined) setPushEnabled(patch.pushEnabled);
+    if (patch.soundEnabled !== undefined) setSoundEnabled(patch.soundEnabled);
+    setNotifSaving(true);
+    try {
+      const res = await fetch('/api/bff/v1/notifications/preferences', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        setPushEnabled(prevPush);
+        setSoundEnabled(prevSound);
+      }
+    } catch {
+      setPushEnabled(prevPush);
+      setSoundEnabled(prevSound);
+    } finally {
+      setNotifSaving(false);
+    }
+  };
+
   return (
     <div
       data-testid="account-security-section"
@@ -112,6 +156,63 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
         <p className="text-[12px] text-[#6F7A87] pt-3 border-t border-white/[0.07]">
           Your email, roll number, and date of birth never appear on your public profile.
         </p>
+      </div>
+
+      {/* Notification Preferences */}
+      <div className="p-5 sm:p-6 flex flex-col">
+        <h2 className="text-[16px] font-semibold text-[#F0F1EE] mb-2">
+          Notifications
+        </h2>
+        <div className="divide-y divide-white/[0.07]">
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[13.5px] font-medium text-[#F0F1EE]">Push notifications</p>
+              <p className="text-[12px] text-[#6F7A87] mt-0.5">
+                Alerts on your linked phone for likes, matches, messages, and calls.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pushEnabled}
+              disabled={notifSaving}
+              onClick={() => void updateNotifPref({ pushEnabled: !pushEnabled })}
+              className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
+                pushEnabled ? 'bg-[#2F7CF6]' : 'bg-white/15'
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                  pushEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+          <div className="py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[13.5px] font-medium text-[#F0F1EE]">Sound</p>
+              <p className="text-[12px] text-[#6F7A87] mt-0.5">
+                Play alert sound for incoming notifications.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={soundEnabled}
+              disabled={notifSaving}
+              onClick={() => void updateNotifPref({ soundEnabled: !soundEnabled })}
+              className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
+                soundEnabled ? 'bg-[#2F7CF6]' : 'bg-white/15'
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                  soundEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Session & Device Security */}

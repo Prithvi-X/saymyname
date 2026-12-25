@@ -9,19 +9,38 @@ export type DatingIntention =
   | 'FIGURING_IT_OUT'
   | 'FRIENDS_FIRST';
 
+export interface ProfilePromptItem {
+  id: string;
+  promptId?: string;
+  question: string;
+  answer: string;
+}
+
+export interface ProfileCatalog {
+  interests: { id: string; name: string; category?: string }[];
+  prompts: { id: string; promptText: string }[];
+}
+
+export interface NotificationPreferences {
+  pushEnabled: boolean;
+  soundEnabled: boolean;
+}
+
 export interface MyProfileData {
   displayName: string;
   bio: string;
   locationCity: string;
   locationState: string;
   pronouns: string;
+  showGenderOnProfile: boolean;
+  showPronounsOnProfile: boolean;
   gender: GenderIdentity | null;
   intention: DatingIntention | null;
   programmeFamily: string | null;
   termOrYear: string | null;
   age: number | null;
   interests: string[];
-  prompts: { id: string; question: string; answer: string }[];
+  prompts: ProfilePromptItem[];
   isPaused: boolean;
   photos: PortraitPhoto[];
 }
@@ -84,15 +103,22 @@ export async function fetchMyProfile(): Promise<MyProfileData> {
     : Array.isArray(res.prompts)
       ? res.prompts
       : [];
-  const prompts: { id: string; question: string; answer: string }[] = [];
+  const prompts: ProfilePromptItem[] = [];
   for (let i = 0; i < rawPrompts.length; i += 1) {
     const rec = (rawPrompts[i] ?? {}) as Record<string, unknown>;
     const promptObj = (rec.prompt ?? {}) as Record<string, unknown>;
     const answer = String(rec.answerText || rec.answer || '').trim();
     if (!answer) continue;
+    const promptIdRaw =
+      typeof rec.promptId === 'string'
+        ? rec.promptId
+        : typeof promptObj.id === 'string'
+          ? promptObj.id
+          : undefined;
     prompts.push({
-      id: String(rec.id || i),
-      question: String(promptObj.promptText || promptObj.question || rec.question || '').trim(),
+      id: String(rec.id || promptIdRaw || i),
+      ...(promptIdRaw ? { promptId: promptIdRaw } : {}),
+      question: String(promptObj.promptText || promptObj.question || rec.promptText || rec.question || '').trim(),
       answer,
     });
   }
@@ -109,6 +135,8 @@ export async function fetchMyProfile(): Promise<MyProfileData> {
     locationCity: String(res.locationCity || ''),
     locationState: String(res.locationState || ''),
     pronouns: String(res.pronouns || ''),
+    showGenderOnProfile: res.showGenderOnProfile !== false,
+    showPronounsOnProfile: Boolean(res.showPronounsOnProfile),
     gender: (typeof res.gender === 'string' ? res.gender : null) as GenderIdentity | null,
     intention: (typeof res.intention === 'string' ? res.intention : null) as DatingIntention | null,
     programmeFamily: typeof res.programmeFamily === 'string' ? res.programmeFamily : null,
@@ -121,6 +149,39 @@ export async function fetchMyProfile(): Promise<MyProfileData> {
   };
 }
 
+export async function fetchProfileCatalog(): Promise<ProfileCatalog> {
+  const res = await apiRequest<Record<string, unknown>>('/profiles/catalog');
+  const rawInterests = Array.isArray(res.interests) ? res.interests : [];
+  const rawPrompts = Array.isArray(res.prompts) ? res.prompts : [];
+
+  const interests: ProfileCatalog['interests'] = [];
+  for (const item of rawInterests) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const name = String(rec.name || '').trim();
+    if (!name) continue;
+    interests.push({
+      id: String(rec.id || name),
+      name,
+      category: typeof rec.category === 'string' ? rec.category : undefined,
+    });
+  }
+
+  const prompts: ProfileCatalog['prompts'] = [];
+  for (const item of rawPrompts) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const promptText = String(rec.promptText || rec.question || '').trim();
+    if (!promptText) continue;
+    prompts.push({
+      id: String(rec.id || promptText),
+      promptText,
+    });
+  }
+
+  return { interests, prompts };
+}
+
 export function updateMyProfile(payload: Partial<MyProfileData>): Promise<unknown> {
   return apiRequest('/profiles/me', {
     method: 'PUT',
@@ -130,8 +191,44 @@ export function updateMyProfile(payload: Partial<MyProfileData>): Promise<unknow
       ...(payload.locationCity !== undefined ? { locationCity: payload.locationCity } : {}),
       ...(payload.locationState !== undefined ? { locationState: payload.locationState } : {}),
       ...(payload.pronouns !== undefined ? { pronouns: payload.pronouns } : {}),
+      ...(payload.showGenderOnProfile !== undefined
+        ? { showGenderOnProfile: payload.showGenderOnProfile }
+        : {}),
+      ...(payload.showPronounsOnProfile !== undefined
+        ? { showPronounsOnProfile: payload.showPronounsOnProfile }
+        : {}),
       ...(payload.intention ? { intention: payload.intention } : {}),
+      ...(payload.interests !== undefined ? { interests: payload.interests } : {}),
+      ...(payload.prompts !== undefined
+        ? {
+            promptAnswers: payload.prompts
+              .filter((p) => p.answer.trim().length > 0)
+              .slice(0, 3)
+              .map((p) => ({
+                ...(p.promptId ? { promptId: p.promptId } : {}),
+                promptText: p.question,
+                answerText: p.answer.trim(),
+              })),
+          }
+        : {}),
     },
+  });
+}
+
+export async function fetchNotificationPreferences(): Promise<NotificationPreferences> {
+  const res = await apiRequest<Record<string, unknown>>('/notifications/preferences');
+  return {
+    pushEnabled: res.pushEnabled !== false,
+    soundEnabled: res.soundEnabled !== false,
+  };
+}
+
+export function updateNotificationPreferences(
+  payload: Partial<NotificationPreferences>,
+): Promise<unknown> {
+  return apiRequest('/notifications/preferences', {
+    method: 'PUT',
+    body: payload,
   });
 }
 
