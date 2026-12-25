@@ -229,7 +229,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
       className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] divide-y divide-[#2B4266] overflow-hidden"
     >
       {/* Section 1: Public Identity & Academics */}
-      <div className="p-5 sm:p-6 flex flex-col gap-5">
+      <div id="profile-section-identity" className="scroll-mt-28 lg:scroll-mt-24 p-5 sm:p-6 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#2B4266]">
           <h2 className="text-lg font-semibold text-[#F1F5FB]">
             Public Identity &amp; Academics
@@ -341,7 +341,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
       </div>
 
       {/* Section 2: Biography */}
-      <div className="p-5 sm:p-6 flex flex-col gap-3">
+      <div id="profile-section-bio" className="scroll-mt-28 lg:scroll-mt-24 p-5 sm:p-6 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <label htmlFor="profile-bio-textarea" className="text-base font-semibold text-[#F1F5FB]">
             About You
@@ -369,7 +369,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
       </div>
 
       {/* Section 3: Personal Interests (Categorized + Search + Custom + Matching Icons) */}
-      <div className="p-5 sm:p-6 flex flex-col gap-4">
+      <div id="profile-section-interests" className="scroll-mt-28 lg:scroll-mt-24 p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[#F1F5FB]">
@@ -566,7 +566,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
       </div>
 
       {/* Section 4: Conversation Prompts */}
-      <div className="p-5 sm:p-6 flex flex-col gap-4">
+      <div id="profile-section-prompts" className="scroll-mt-28 lg:scroll-mt-24 p-5 sm:p-6 flex flex-col gap-4">
         <div>
           <h2 className="text-base font-semibold text-[#F1F5FB]">Conversation Prompts</h2>
           <p className="text-[13px] text-[#B6C3D6] mt-0.5">

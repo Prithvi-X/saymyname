@@ -105,8 +105,9 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
 
   return (
     <div
+      id="profile-section-photos"
       data-testid="photo-manager-section"
-      className="rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-5 sm:p-6 flex flex-col gap-6"
+      className="scroll-mt-28 lg:scroll-mt-24 rounded-[12px] border border-[#2B4266] bg-[#0D172A] p-5 sm:p-6 flex flex-col gap-6"
     >
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 border-b border-[#2B4266]">
         <div className="space-y-1">

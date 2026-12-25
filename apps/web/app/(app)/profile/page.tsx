@@ -818,12 +818,61 @@ export default function ProfilePage() {
         ? 'account'
         : 'edit';
 
+  const PROFILE_NAV_SECTIONS = useMemo(
+    () => [
+      { id: 'profile-section-photos', num: '01', label: 'Photos', meta: `${photos.length}/${MAX_PROFILE_PHOTOS}`, done: photos.length > 0 },
+      { id: 'profile-section-identity', num: '02', label: 'Identity', meta: '', done: Boolean(displayName.trim() && locationCity.trim()) },
+      { id: 'profile-section-bio', num: '03', label: 'Bio', meta: '', done: bio.trim().length >= 20 },
+      { id: 'profile-section-interests', num: '04', label: 'Interests', meta: `${selectedInterests.length}/${MAX_INTERESTS_SELECTED}`, done: selectedInterests.length >= 3 },
+      { id: 'profile-section-prompts', num: '05', label: 'Prompts', meta: promptAnswers.length > 0 ? `${promptAnswers.length}` : '', done: promptAnswers.length >= 1 },
+    ],
+    [photos.length, displayName, locationCity, bio, selectedInterests.length, promptAnswers.length],
+  );
+
+  const [activeJumpId, setActiveJumpId] = useState<string>('profile-section-photos');
+
+  useEffect(() => {
+    if (activeSection !== 'edit' || typeof IntersectionObserver === 'undefined') return;
+    const ids = PROFILE_NAV_SECTIONS.map((s) => s.id);
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target?.id) {
+          setActiveJumpId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-18% 0px -58% 0px', threshold: 0.05 },
+    );
+
+    for (const el of elements) observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeSection, PROFILE_NAV_SECTIONS]);
+
+  const scrollToProfileSection = (id: string) => {
+    setActiveJumpId(id);
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div
       data-ui-theme="pixel-signal"
       className="flex-1 bg-[#0B0D10] text-[#F0F1EE] font-ui"
     >
-      <div className="w-full max-w-[680px] mx-auto px-4 sm:px-6 pt-5 pb-24 sm:pt-7 md:pb-12 flex flex-col gap-6">
+      <div
+        className={`w-full mx-auto px-4 sm:px-6 pt-5 pb-24 sm:pt-7 md:pb-12 flex flex-col gap-6 ${
+          activeSection === 'edit' ? 'max-w-[1060px]' : 'max-w-[720px]'
+        }`}
+      >
         {/* Clean Minimal Header */}
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -913,8 +962,119 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Single Centered Column (max-w-[680px]) */}
-        <div className="flex flex-col gap-6 min-w-0">
+        {/* Sticky Section Index Rail (Desktop) + Quick-Jump Bar (Mobile/Tablet) */}
+        {activeSection === 'edit' && (
+          <nav
+            aria-label="Profile quick jump"
+            className="lg:hidden sticky top-[65px] z-20 -mx-4 px-4 py-2 bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/[0.07] flex items-center gap-1.5 overflow-x-auto"
+          >
+            {PROFILE_NAV_SECTIONS.map((sec) => {
+              const active = activeJumpId === sec.id;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => scrollToProfileSection(sec.id)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium !border !border-solid transition-colors ps-focus-ring ${
+                    active
+                      ? '!bg-[#1677F2]/25 !border-[#35C8F4]/70 text-[#F0F1EE]'
+                      : '!bg-[#111928] !border-[#243042] text-[#9AA8BC] hover:text-[#F0F1EE]'
+                  }`}
+                >
+                  <span>{sec.label}</span>
+                  {!sec.done && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E6BC69]" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        <div className={activeSection === 'edit' ? 'lg:flex lg:items-start lg:gap-7' : ''}>
+          {activeSection === 'edit' && (
+            <aside className="hidden lg:block w-[228px] shrink-0 sticky top-[88px] self-start">
+              <nav
+                aria-label="Profile sections"
+                className="rounded-[12px] border border-[#243042] bg-[#0B1220] p-3 flex flex-col gap-1"
+              >
+                <div className="px-2.5 pt-1 pb-2 text-[10.5px] font-semibold tracking-[0.12em] uppercase text-[#7F8CA0]">
+                  Profile Sections
+                </div>
+
+                {PROFILE_NAV_SECTIONS.map((sec) => {
+                  const active = activeJumpId === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => scrollToProfileSection(sec.id)}
+                      className={`group w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-[7px] text-[13px] transition-colors ps-focus-ring ${
+                        active
+                          ? '!bg-[#1677F2]/18 !border !border-solid !border-[#35C8F4]/45 text-[#F0F1EE] font-medium'
+                          : '!bg-transparent !border !border-solid !border-transparent text-[#9AA8BC] hover:text-[#F0F1EE] hover:!bg-white/[0.04]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`text-[11px] font-mono tabular-nums ${
+                            active ? 'text-[#35C8F4]' : 'text-[#5E6C82]'
+                          }`}
+                        >
+                          {sec.num}
+                        </span>
+                        <span className="truncate">{sec.label}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        {sec.meta && (
+                          <span className="text-[11px] font-mono text-[#6F7A87] tabular-nums">
+                            {sec.meta}
+                          </span>
+                        )}
+                        {!sec.done && (
+                          <span
+                            title="Recommended to complete"
+                            className="w-1.5 h-1.5 rounded-full bg-[#E6BC69]"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <div className="my-2 h-px w-full bg-white/[0.07]" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('preferences');
+                    setSaveError(null);
+                    setSaveFeedback(null);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs !bg-transparent !border-0 text-[#8B9BB0] hover:text-[#F0F1EE] hover:!bg-white/[0.04] transition-colors ps-focus-ring"
+                >
+                  Preferences
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('account');
+                    setSaveError(null);
+                    setSaveFeedback(null);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs !bg-transparent !border-0 text-[#8B9BB0] hover:text-[#F0F1EE] hover:!bg-white/[0.04] transition-colors ps-focus-ring"
+                >
+                  Account &amp; Security
+                </button>
+              </nav>
+            </aside>
+          )}
+
+          {/* Main Content Column */}
+          <div className="flex-1 flex flex-col gap-6 min-w-0">
             {activeSection === 'edit' && completionReport.percentage < 100 && (
               <ProfileOverviewSection
                 completionReport={completionReport}
@@ -1122,6 +1282,7 @@ export default function ProfilePage() {
                 }}
               />
             )}
+          </div>
         </div>
       </div>
 
