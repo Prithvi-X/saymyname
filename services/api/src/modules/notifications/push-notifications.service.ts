@@ -190,11 +190,16 @@ export class PushNotificationsService {
       if (Array.isArray(body?.data)) {
         for (let i = 0; i < body.data.length; i += 1) {
           const ticket = body.data[i];
-          if (ticket?.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') {
-            await this.prisma.userDevice.updateMany({
-              where: { id: devices[i].id },
-              data: { isActive: false },
-            });
+          if (ticket?.status === 'error') {
+            const errCode = ticket.details?.error || 'unknown';
+            if (errCode === 'DeviceNotRegistered') {
+              await this.prisma.userDevice.updateMany({
+                where: { id: devices[i].id },
+                data: { isActive: false },
+              });
+            } else {
+              this.logger.warn(`Expo Push ticket error for kind=${notification.kind}: ${errCode}`);
+            }
           }
         }
       }
