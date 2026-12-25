@@ -35,18 +35,57 @@ import {
 export { ImageValidationResult, validateImageBinary };
 
 const DEFAULT_INTERESTS_CATALOG = [
+  // Tech & BS Life (academic)
   { name: 'Machine Learning', category: 'academic' },
   { name: 'Statistics & Math', category: 'academic' },
   { name: 'Embedded Systems', category: 'academic' },
   { name: 'Aerospace & Space Tech', category: 'academic' },
-  { name: 'Classical Music', category: 'culture' },
-  { name: 'Indie Cinema', category: 'culture' },
-  { name: 'Literature & Philosophy', category: 'culture' },
-  { name: 'Chess & Strategy', category: 'lifestyle' },
-  { name: 'Late-Night Study Calls', category: 'lifestyle' },
-  { name: 'Coffee & Walks', category: 'lifestyle' },
   { name: 'Open Source', category: 'academic' },
+  { name: 'Web Development', category: 'academic' },
+  { name: 'Robotics', category: 'academic' },
+  { name: 'Cybersecurity', category: 'academic' },
+  { name: 'Finance & Investing', category: 'academic' },
+  { name: 'Astronomy', category: 'academic' },
+  // Arts & Media (culture)
+  { name: 'Classical Music', category: 'culture' },
+  { name: 'Indie Music', category: 'culture' },
+  { name: 'Cinema', category: 'culture' },
+  { name: 'Literature & Philosophy', category: 'culture' },
   { name: 'Photography', category: 'culture' },
+  { name: 'Sketching & Art', category: 'culture' },
+  { name: 'Podcasts', category: 'culture' },
+  { name: 'Stand-up Comedy', category: 'culture' },
+  { name: 'Anime', category: 'culture' },
+  { name: 'Writing', category: 'culture' },
+  // Food & Life (lifestyle)
+  { name: 'Coffee & Walks', category: 'lifestyle' },
+  { name: 'Cooking', category: 'lifestyle' },
+  { name: 'Baking', category: 'lifestyle' },
+  { name: 'Travel', category: 'lifestyle' },
+  { name: 'Road Trips', category: 'lifestyle' },
+  { name: 'Late-Night Study Calls', category: 'lifestyle' },
+  { name: 'Chai & Cafes', category: 'lifestyle' },
+  { name: 'Pets', category: 'lifestyle' },
+  // Sports & Outdoors (sports)
+  { name: 'Badminton', category: 'sports' },
+  { name: 'Cycling', category: 'sports' },
+  { name: 'Running', category: 'sports' },
+  { name: 'Hiking', category: 'sports' },
+  { name: 'Gym & Fitness', category: 'sports' },
+  { name: 'Cricket', category: 'sports' },
+  { name: 'Football', category: 'sports' },
+  { name: 'Table Tennis', category: 'sports' },
+  { name: 'Yoga', category: 'sports' },
+  // Games & Hobbies (hobbies)
+  { name: 'Chess & Strategy', category: 'hobbies' },
+  { name: 'Gaming', category: 'hobbies' },
+  { name: 'Board Games', category: 'hobbies' },
+  { name: 'Guitar', category: 'hobbies' },
+  { name: 'Formula 1', category: 'hobbies' },
+  { name: 'Design', category: 'hobbies' },
+  { name: 'Volunteering', category: 'hobbies' },
+  { name: 'Stargazing', category: 'hobbies' },
+  { name: 'Debating', category: 'hobbies' },
 ];
 
 const DEFAULT_PROMPTS_CATALOG = [
@@ -189,26 +228,38 @@ export class ProfilesService {
     }
 
     let [interests, prompts] = await Promise.all([
-      this.prisma.interest.findMany({ orderBy: { name: 'asc' } }).catch(() => []),
+      this.prisma.interest
+        .findMany({
+          where: { category: { not: 'member' } },
+          orderBy: { name: 'asc' },
+        })
+        .catch(() => []),
       this.prisma.profilePrompt
         .findMany({ where: { isActive: true } })
         .catch(() => []),
     ]);
 
-    if (interests.length === 0) {
+    const existingNames = new Set(interests.map((i: any) => i.name.toLowerCase()));
+    const missingDefaults = DEFAULT_INTERESTS_CATALOG.filter(
+      (item) => !existingNames.has(item.name.toLowerCase()),
+    );
+    if (missingDefaults.length > 0) {
       await Promise.all(
-        DEFAULT_INTERESTS_CATALOG.map((item) =>
+        missingDefaults.map((item) =>
           this.prisma.interest
             .upsert({
               where: { name: item.name },
               create: item,
-              update: {},
+              update: { category: item.category },
             })
             .catch(() => null),
         ),
       );
       interests = await this.prisma.interest
-        .findMany({ orderBy: { name: 'asc' } })
+        .findMany({
+          where: { category: { not: 'member' } },
+          orderBy: { name: 'asc' },
+        })
         .catch(() => []);
     }
 
@@ -376,9 +427,17 @@ export class ProfilesService {
       });
 
       if (dto.interests) {
-        const cleanInterests = Array.from(
-          new Set(dto.interests.map((n) => n.trim()).filter(Boolean)),
-        ).slice(0, 10);
+        const seenLower = new Set<string>();
+        const cleanInterests: string[] = [];
+        for (const raw of dto.interests) {
+          const name = String(raw || '').trim().replace(/\s+/g, ' ');
+          if (name.length < 2 || name.length > 24) continue;
+          const lower = name.toLowerCase();
+          if (seenLower.has(lower)) continue;
+          seenLower.add(lower);
+          cleanInterests.push(name);
+          if (cleanInterests.length >= 10) break;
+        }
 
         await tx.profileInterest.deleteMany({
           where: { profileId: existingProfile.id },

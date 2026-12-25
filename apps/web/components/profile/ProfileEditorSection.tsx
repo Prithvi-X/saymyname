@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Badge, Button, Input } from '../ui';
+import React, { useMemo, useState } from 'react';
+import { Badge, Button, Input, InterestIcon } from '../ui';
 import { CheckIcon, XIcon } from '../icons';
 import {
   INTENTION_OPTIONS,
@@ -84,6 +84,45 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
   onSubmit,
   onOpenPreview,
 }) => {
+  const [interestSearch, setInterestSearch] = useState('');
+  const [activeInterestCategory, setActiveInterestCategory] = useState<string>('all');
+
+  const INTEREST_CATEGORIES = [
+    { id: 'all', label: 'All' },
+    { id: 'academic', label: 'Tech & BS' },
+    { id: 'culture', label: 'Arts & Media' },
+    { id: 'lifestyle', label: 'Food & Life' },
+    { id: 'sports', label: 'Sports' },
+    { id: 'hobbies', label: 'Hobbies' },
+  ];
+
+  const normalizedQuery = interestSearch.trim().replace(/\s+/g, ' ');
+  const canAddCustom = useMemo(() => {
+    if (normalizedQuery.length < 2 || normalizedQuery.length > 24) return false;
+    if (selectedInterests.length >= MAX_INTERESTS_SELECTED) return false;
+    const lower = normalizedQuery.toLowerCase();
+    const inSelected = selectedInterests.some((n) => n.toLowerCase() === lower);
+    const inCatalog = catalogInterests.some((i) => i.name.toLowerCase() === lower);
+    return !inSelected && !inCatalog;
+  }, [normalizedQuery, selectedInterests, catalogInterests]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = normalizedQuery.toLowerCase();
+    return catalogInterests.filter((item) => {
+      const cat = (item.category || 'hobbies').toLowerCase();
+      if (cat === 'member') return false;
+      if (activeInterestCategory !== 'all' && cat !== activeInterestCategory) return false;
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [catalogInterests, activeInterestCategory, normalizedQuery]);
+
+  const handleAddCustomInterest = () => {
+    if (!canAddCustom) return;
+    onToggleInterest(normalizedQuery);
+    setInterestSearch('');
+  };
+
   return (
     <form
       onSubmit={onSubmit}
@@ -231,42 +270,127 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
         </p>
       </div>
 
-      {/* Section 3: Personal Interests */}
+      {/* Section 3: Personal Interests (Categorized + Search + Custom + Matching Icons) */}
       <div className="p-5 sm:p-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[#F1F5FB]">
               Personal Passions &amp; Interests
             </h2>
             <p className="text-[13px] text-[#B6C3D6] mt-0.5">
-              Select 3 to {MAX_INTERESTS_SELECTED} interests that reflect your pursuits.
+              Pick 3 to {MAX_INTERESTS_SELECTED} interests — or add your own custom tag.
             </p>
           </div>
-          <span className="text-xs font-mono text-[#6BB5FF] font-medium tabular-nums shrink-0">
+          <span className="text-xs font-mono text-[#7FB5FF] font-medium tabular-nums shrink-0 mt-0.5">
             {selectedInterests.length}/{MAX_INTERESTS_SELECTED} selected
           </span>
         </div>
 
+        {/* Pinned Selected Tray */}
+        {selectedInterests.length > 0 && (
+          <div className="flex flex-wrap gap-2 rounded-[10px] border border-[#243042] bg-[#0B1220] p-3">
+            {selectedInterests.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onToggleInterest(name)}
+                aria-label={`Remove ${name}`}
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#35C8F4]/50 bg-[#1677F2]/15 px-2.5 py-1.5 text-[12.5px] font-medium text-[#F0F1EE] hover:bg-[#1677F2]/25 transition-colors ps-focus-ring"
+              >
+                <InterestIcon label={name} size={14} className="shrink-0 text-[#35C8F4]" />
+                <span>{name}</span>
+                <XIcon size={13} className="text-[#9AA8BC] ml-0.5" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Search + Custom Add Row */}
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex-1 min-w-0">
+            <Input
+              theme="pixel-signal"
+              id="interest-search"
+              aria-label="Search or add custom interest"
+              placeholder="Search interests or type your own (e.g. Formula 1, Anime)..."
+              maxLength={24}
+              value={interestSearch}
+              onChange={(e) => setInterestSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomInterest();
+                }
+              }}
+            />
+          </div>
+          {canAddCustom && (
+            <Button
+              type="button"
+              theme="pixel-signal"
+              variant="secondary"
+              size="md"
+              onClick={handleAddCustomInterest}
+              className="shrink-0 whitespace-nowrap"
+            >
+              + Add &ldquo;{normalizedQuery}&rdquo;
+            </Button>
+          )}
+        </div>
+
+        {/* Category Filter Tabs */}
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Interest categories">
+          {INTEREST_CATEGORIES.map((cat) => {
+            const active = activeInterestCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveInterestCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium border transition-colors ps-focus-ring ${
+                  active
+                    ? 'bg-[#1677F2]/20 border-[#35C8F4]/55 text-[#F0F1EE]'
+                    : 'bg-[#0E1525] border-[#243042] text-[#8B9BB0] hover:text-[#F0F1EE] hover:border-[#3A4C66]'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Filtered Interest Chips with Shared Custom Icons */}
         <div className="flex flex-wrap gap-2">
-          {catalogInterests.map((interest) => {
-            const isSelected = selectedInterests.includes(interest.name);
+          {filteredCatalog.map((interest) => {
+            const isSelected = selectedInterests.some(
+              (n) => n.toLowerCase() === interest.name.toLowerCase(),
+            );
+            const disabled = !isSelected && selectedInterests.length >= MAX_INTERESTS_SELECTED;
             return (
               <button
                 key={interest.id}
                 type="button"
                 aria-pressed={isSelected}
+                disabled={disabled}
                 onClick={() => onToggleInterest(interest.name)}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-[8px] text-[13px] font-medium border transition-colors ps-focus-ring ${
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-[6px] text-[12.5px] font-medium border transition-colors ps-focus-ring disabled:opacity-45 disabled:cursor-not-allowed ${
                   isSelected
-                    ? 'bg-[#1B2C49] border-[#6489C4] text-[#F1F5FB]'
-                    : 'bg-[#14213A] border-[#2B4266] text-[#B6C3D6] hover:border-[#48699B] hover:text-[#F1F5FB]'
+                    ? 'bg-[#1677F2]/18 border-[#35C8F4]/55 text-[#F0F1EE]'
+                    : 'bg-[#141A24] border-[#263244] text-[#C8D1DD] hover:border-[#35C8F4]/45 hover:text-[#F0F1EE]'
                 }`}
               >
-                {isSelected ? '✓ ' : '+ '}
-                {interest.name}
+                <InterestIcon label={interest.name} size={14} className="shrink-0 text-[#35C8F4]" />
+                <span>{interest.name}</span>
               </button>
             );
           })}
+          {filteredCatalog.length === 0 && !canAddCustom && (
+            <p className="text-xs text-[#8797B0] py-2">
+              No matching interests found. Try a shorter keyword (2–24 characters) to add it as a custom tag.
+            </p>
+          )}
         </div>
       </div>
 

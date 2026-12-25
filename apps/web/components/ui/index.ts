@@ -20,3 +20,4 @@ export * from './RangeSlider';
 export * from './FormField';
 export * from './MemberShell';
 export * from './VerifiedSeal';
+export * from './InterestIcon';
