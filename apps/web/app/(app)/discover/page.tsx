@@ -666,8 +666,8 @@ export default function DiscoverPage() {
             </span>
 
             <div className="grid grid-cols-1 md:grid-cols-12">
-              {/* Left Portrait Skeleton */}
-              <div className="md:col-span-5 relative aspect-[4/5] md:aspect-auto md:h-[min(560px,calc(100dvh-185px))] bg-[#0B0D10] border-b md:border-b-0 md:border-r border-white/[0.08] overflow-hidden">
+              {/* Left Portrait Skeleton (6/6 match for single-photo DiscoverCard) */}
+              <div className="md:col-span-6 relative aspect-[4/5] md:aspect-auto max-h-[460px] md:max-h-none md:h-[min(560px,calc(100dvh-185px))] bg-[#0B0D10] border-b md:border-b-0 md:border-r border-white/[0.08] overflow-hidden">
                 <div className="w-full h-full bg-[#131822] animate-pulse motion-reduce:animate-none" />
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
                   <PixelLoadingIdentity motion="subtle" label="Loading verified profiles" />
@@ -676,49 +676,41 @@ export default function DiscoverPage() {
               </div>
 
               {/* Right Content Skeleton */}
-              <div className="md:col-span-7 p-5 sm:p-6 lg:p-7 flex flex-col justify-between gap-5 min-w-0">
+              <div className="md:col-span-6 p-5 sm:p-6 lg:p-8 flex flex-col justify-between gap-6 min-w-0">
                 <div className="flex flex-col gap-5">
                   {/* Heading + Verified Badge + Options */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2.5">
-                        <Skeleton theme="pixel-signal" width="46%" height="30px" rounded="tight" />
+                        <Skeleton theme="pixel-signal" width="48%" height="32px" rounded="tight" />
                         <Skeleton theme="pixel-signal" width="68px" height="22px" rounded="tight" />
                       </div>
                       {/* Stamp row */}
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        <Skeleton theme="pixel-signal" width="168px" height="26px" rounded="tight" />
-                        <Skeleton theme="pixel-signal" width="98px" height="26px" rounded="tight" />
-                        <Skeleton theme="pixel-signal" width="118px" height="26px" rounded="tight" />
-                        <Skeleton theme="pixel-signal" width="132px" height="26px" rounded="tight" />
+                      <div className="mt-3.5 flex flex-wrap gap-2">
+                        <Skeleton theme="pixel-signal" width="168px" height="28px" rounded="control" />
+                        <Skeleton theme="pixel-signal" width="112px" height="28px" rounded="control" />
+                        <Skeleton theme="pixel-signal" width="124px" height="28px" rounded="control" />
+                        <Skeleton theme="pixel-signal" width="144px" height="28px" rounded="control" />
                       </div>
                     </div>
                     <Skeleton theme="pixel-signal" width="40px" height="40px" rounded="control" />
                   </div>
 
+                  <div className="h-px w-full bg-white/[0.06]" aria-hidden="true" />
+
                   {/* Bio lines */}
-                  <div className="flex flex-col gap-2">
-                    <Skeleton theme="pixel-signal" width="92%" height="16px" rounded="tight" />
-                    <Skeleton theme="pixel-signal" width="68%" height="16px" rounded="tight" />
+                  <div className="border-l-2 border-[#35C8F4]/40 pl-3.5 flex flex-col gap-2">
+                    <Skeleton theme="pixel-signal" width="90%" height="16px" rounded="tight" />
+                    <Skeleton theme="pixel-signal" width="64%" height="16px" rounded="tight" />
                   </div>
 
-                  {/* Bracketed [·] Prompt Pull-Quote Skeleton */}
-                  <div className="relative pl-4 py-1 border-l-2 border-[#35C8F4]/40 flex flex-col gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="absolute -left-[4px] top-1 w-[6px] h-[6px] bg-[#F2789F]/50"
-                    />
-                    <Skeleton theme="pixel-signal" width="48%" height="12px" rounded="tight" />
-                    <Skeleton theme="pixel-signal" width="84%" height="16px" rounded="tight" />
-                  </div>
-
-                  {/* 2x3 Icon-Led Interest Tiles Skeleton */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
-                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
-                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
-                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
-                    <Skeleton theme="pixel-signal" width="100%" height="34px" rounded="control" />
+                  {/* Auto-width Interest Chips Skeleton */}
+                  <div className="flex flex-wrap gap-2">
+                    <Skeleton theme="pixel-signal" width="84px" height="30px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="94px" height="30px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="86px" height="30px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="156px" height="30px" rounded="control" />
+                    <Skeleton theme="pixel-signal" width="88px" height="30px" rounded="control" />
                   </div>
                 </div>
 
