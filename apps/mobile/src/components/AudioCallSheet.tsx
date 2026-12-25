@@ -158,6 +158,7 @@ export function AudioCallSheet({
       try {
         const perm = await requestRecordingPermissionsAsync();
         if (!perm.granted) {
+          void endAudioCall(activeCallId);
           setError('Allow microphone access to join audio calls.');
           setPhase('ended');
           return;
@@ -173,6 +174,7 @@ export function AudioCallSheet({
 
         if (!token || !url || closedRef.current) {
           if (!closedRef.current) {
+            void endAudioCall(activeCallId);
             setError('Audio call room is unavailable right now.');
             setPhase('ended');
           }
@@ -186,6 +188,7 @@ export function AudioCallSheet({
         room.on(lkClient.RoomEvent.Disconnected, () => {
           if (!closedRef.current) {
             closedRef.current = true;
+            void endAudioCall(activeCallId);
             setPhase('ended');
             onCloseRef.current('Call ended');
           }
@@ -197,6 +200,7 @@ export function AudioCallSheet({
         setPhase('active');
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch (err) {
+        void endAudioCall(activeCallId);
         if (!closedRef.current) {
           setError(err instanceof Error ? err.message : 'Could not connect audio call.');
           setPhase('ended');
@@ -295,6 +299,7 @@ export function AudioCallSheet({
       const res = await respondToAudioCall(callId, 'accept');
       await connectToRoom(callId, res.token, res.livekitUrl);
     } catch (err) {
+      void endAudioCall(callId);
       setError(err instanceof Error ? err.message : 'Could not accept call.');
       setPhase('ended');
     }
@@ -418,7 +423,11 @@ export function AudioCallSheet({
             </View>
           ) : phase === 'ended' ? (
             <Pressable
-              onPress={() => onCloseRef.current()}
+              onPress={() => {
+                closedRef.current = true;
+                void teardown();
+                onCloseRef.current();
+              }}
               style={styles.closeBtn}
               accessibilityLabel="Close call screen"
             >

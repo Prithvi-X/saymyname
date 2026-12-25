@@ -595,22 +595,57 @@ export class CallEvictionRelayService implements OnModuleInit, OnModuleDestroy {
       })
       .catch(() => []);
 
+    const staleConnectingCutoff = new Date(now.getTime() - 90 * 1000);
+    const staleActiveCutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+
     for (const cs of nonTerminalWithConv || []) {
       const convClosed = cs.conversation?.status === 'closed';
       const matchEnded = cs.conversation?.match && cs.conversation.match.status !== 'active';
-      if (convClosed || matchEnded) {
+      const status = String(cs.callStatus || '').toLowerCase();
+      const refRaw = cs.startedAt ?? cs.createdAt;
+      const refMs = refRaw ? new Date(refRaw).getTime() : 0;
+
+      const staleConnecting =
+        (status === 'accepted' || status === 'connecting') &&
+        refMs > 0 &&
+        refMs <= staleConnectingCutoff.getTime();
+      const staleActive =
+        (status === 'active' || status === 'reconnecting') &&
+        refMs > 0 &&
+        refMs <= staleActiveCutoff.getTime();
+
+      if (convClosed || matchEnded || staleConnecting || staleActive) {
+        const reason = convClosed || matchEnded
+          ? 'match_inactive'
+          : staleConnecting
+            ? 'stale_connecting_timeout'
+            : 'stale_session_timeout';
         await prismaAny.callSession
           .update({
             where: { id: cs.id },
             data: {
               callStatus: 'ended',
               endedAt: now,
-              endedReason: 'match_inactive',
+              endedReason: reason,
               evictionStatus: 'pending',
             },
           })
           .catch(() => null);
-        await this.enqueueEvictionIfMissing(cs, 'match_inactive', now);
+        await this.enqueueEvictionIfMissing(cs, reason, now);
+        this.realtimeEventBus?.publishConversationEvent(
+          cs.conversationId,
+          'call.ended',
+          {
+            callSessionId: cs.id,
+            conversationId: cs.conversationId,
+            status: 'ended',
+            callType: 'audio',
+            endedReason: reason,
+            expiresAt: cs.expiresAt ? new Date(cs.expiresAt).toISOString() : null,
+            occurredAt: now.toISOString(),
+          },
+          { recipientAccountIds: [cs.callerId, cs.receiverId].filter(Boolean) },
+        );
         stats.closedStrandedCalls++;
       }
     }

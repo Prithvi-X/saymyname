@@ -32,12 +32,28 @@ import { ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { useBadges } from '@/lib/badges-context';
 import {
+  endAudioCall,
   getActiveConversationCall,
   getConversationCallHistory,
   inviteAudioCall,
   isNonTerminalCallStatus,
   type CallSessionRecord,
 } from '@/lib/calling-api';
+
+function isFreshIncomingInvite(
+  call: CallSessionRecord | null | undefined,
+  myAccountId?: string | null,
+): boolean {
+  if (!call?.id || !myAccountId || call.receiverId !== myAccountId) return false;
+  const status = (call.callStatus || '').toLowerCase();
+  if (status !== 'inviting' && status !== 'invited' && status !== 'ringing') {
+    return false;
+  }
+  if (call.expiresAt && new Date(call.expiresAt).getTime() <= Date.now()) {
+    return false;
+  }
+  return true;
+}
 import {
   blockProfile,
   fetchConversationMessages,
@@ -197,6 +213,9 @@ export default function ConversationScreen() {
   const listRef = useRef<FlatList<TimelineItem>>(null);
   const syncInFlightRef = useRef(false);
   const syncQueuedRef = useRef(false);
+  const dismissedCallIdsRef = useRef<Set<string>>(new Set());
+  const activeCallIdRef = useRef<string | null>(null);
+  activeCallIdRef.current = callState.callId;
 
   useEffect(() => {
     if (androidKeyboardHeight > 0) {
@@ -306,15 +325,16 @@ export default function ConversationScreen() {
     void loadMessages();
   }, [loadMessages]);
 
-  // Refresh history whenever returning from background so missed messages appear immediately
+  // Refresh history whenever returning from background so missed messages and calls appear immediately
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void syncMessages();
+        void loadCallHistory();
       }
     });
     return () => sub.remove();
-  }, [syncMessages]);
+  }, [loadCallHistory, syncMessages]);
 
   const openExistingCallSession = useCallback(
     async (convId: string) => {
@@ -322,11 +342,16 @@ export default function ConversationScreen() {
       if (!existing?.id || !isNonTerminalCallStatus(existing.callStatus)) {
         return false;
       }
-      const isIncoming = existing.receiverId === account?.id;
+      if (dismissedCallIdsRef.current.has(existing.id)) {
+        return false;
+      }
+      if (!isFreshIncomingInvite(existing, account?.id)) {
+        return false;
+      }
       setCallState({
         visible: true,
         callId: existing.id,
-        direction: isIncoming ? 'incoming' : 'outgoing',
+        direction: 'incoming',
         initialStatus: existing.callStatus,
       });
       return true;
@@ -338,15 +363,14 @@ export default function ConversationScreen() {
     if (!conversationId) return;
     let active = true;
     void getActiveConversationCall(conversationId).then((existing) => {
-      if (!active || !existing?.id || !isNonTerminalCallStatus(existing.callStatus)) return;
-      if (existing.receiverId === account?.id) {
-        setCallState({
-          visible: true,
-          callId: existing.id,
-          direction: 'incoming',
-          initialStatus: existing.callStatus,
-        });
-      }
+      if (!active || !existing?.id || !isFreshIncomingInvite(existing, account?.id)) return;
+      if (dismissedCallIdsRef.current.has(existing.id)) return;
+      setCallState({
+        visible: true,
+        callId: existing.id,
+        direction: 'incoming',
+        initialStatus: existing.callStatus,
+      });
     });
     return () => {
       active = false;
@@ -373,10 +397,37 @@ export default function ConversationScreen() {
         initialStatus: res.callSession.callStatus,
       });
     } catch (err) {
-      // If a call is already ringing or active, attach directly to it instead of dead-ending
       if (err instanceof ApiError && err.status === 409) {
-        const joined = await openExistingCallSession(conversationId);
-        if (joined) return;
+        const existing = await getActiveConversationCall(conversationId);
+        if (existing?.id && isFreshIncomingInvite(existing, account?.id)) {
+          setCallState({
+            visible: true,
+            callId: existing.id,
+            direction: 'incoming',
+            initialStatus: existing.callStatus,
+          });
+          return;
+        }
+        // Clear stale/zombie call session and retry once seamlessly
+        if (existing?.id) {
+          await endAudioCall(existing.id);
+          try {
+            const retried = await inviteAudioCall(conversationId);
+            setCallState({
+              visible: true,
+              callId: retried.callSession.id,
+              direction: 'outgoing',
+              initialStatus: retried.callSession.callStatus,
+            });
+            return;
+          } catch (retryErr) {
+            showToast({
+              message: retryErr instanceof Error ? retryErr.message : 'Could not start audio call',
+              tone: 'error',
+            });
+            return;
+          }
+        }
       }
       showToast({
         message: err instanceof Error ? err.message : 'Could not start audio call',
@@ -385,7 +436,7 @@ export default function ConversationScreen() {
     } finally {
       setStartingCall(false);
     }
-  }, [conversationId, openExistingCallSession, showToast, startingCall]);
+  }, [account?.id, conversationId, showToast, startingCall]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -555,6 +606,9 @@ export default function ConversationScreen() {
 
   const handleCallClose = useCallback(
     (reason?: string) => {
+      if (activeCallIdRef.current) {
+        dismissedCallIdsRef.current.add(activeCallIdRef.current);
+      }
       setCallState({ visible: false, callId: null, direction: 'outgoing' });
       void loadCallHistory();
       if (reason) {

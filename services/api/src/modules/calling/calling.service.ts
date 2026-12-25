@@ -152,22 +152,54 @@ export class CallingService {
     now: Date,
   ): Promise<MockCallSession[]> {
     const expired: MockCallSession[] = [];
+    const staleConnectingCutoff = new Date(now.getTime() - 90 * 1000);
+    const staleActiveCutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+
     if (this.hasDbCallSessions(db) && typeof db.callSession?.findMany === 'function') {
       const candidates = await db.callSession.findMany({
         where: {
           conversationId,
-          callStatus: { in: PENDING_INVITE_STATUSES },
-          expiresAt: { lte: now },
+          callStatus: { in: NON_TERMINAL_STATUS_ARRAY },
         },
       });
       for (const item of candidates) {
-        if (typeof db.callSession?.update === 'function') {
+        const status = normalizeCallStatus(item.callStatus);
+        const refTimeRaw = item.startedAt ?? item.createdAt;
+        const refTime = refTimeRaw ? new Date(refTimeRaw).getTime() : 0;
+
+        let nextStatus: CallStatus | null = null;
+        let endedReason: string | null = null;
+
+        if (
+          PENDING_INVITE_STATUSES.includes(status) &&
+          item.expiresAt &&
+          new Date(item.expiresAt).getTime() <= now.getTime()
+        ) {
+          nextStatus = CallStatus.MISSED;
+          endedReason = 'invite_timeout';
+        } else if (
+          (status === 'accepted' || status === 'connecting') &&
+          refTime > 0 &&
+          refTime <= staleConnectingCutoff.getTime()
+        ) {
+          nextStatus = CallStatus.ENDED;
+          endedReason = 'stale_connecting_timeout';
+        } else if (
+          (status === 'active' || status === 'reconnecting') &&
+          refTime > 0 &&
+          refTime <= staleActiveCutoff.getTime()
+        ) {
+          nextStatus = CallStatus.ENDED;
+          endedReason = 'stale_session_timeout';
+        }
+
+        if (nextStatus && endedReason && typeof db.callSession?.update === 'function') {
           const updated = await db.callSession.update({
             where: { id: item.id },
             data: {
-              callStatus: CallStatus.MISSED,
+              callStatus: nextStatus,
               endedAt: now,
-              endedReason: 'invite_timeout',
+              endedReason,
               evictionStatus: 'completed',
               evictedAt: now,
             },
@@ -179,15 +211,38 @@ export class CallingService {
     }
 
     for (const s of this.mockCallSessions.values()) {
+      if (s.conversationId !== conversationId) continue;
+      const status = normalizeCallStatus(String(s.callStatus));
+      const refTime = s.startedAt
+        ? new Date(s.startedAt).getTime()
+        : new Date(s.createdAt).getTime();
+
       if (
-        s.conversationId === conversationId &&
-        PENDING_INVITE_STATUSES.includes(String(s.callStatus)) &&
+        PENDING_INVITE_STATUSES.includes(status) &&
         s.expiresAt &&
         new Date(s.expiresAt).getTime() <= now.getTime()
       ) {
         s.callStatus = CallStatus.MISSED;
         s.endedAt = now;
         s.endedReason = 'invite_timeout';
+        s.evictionStatus = 'completed';
+        expired.push(s);
+      } else if (
+        (status === 'accepted' || status === 'connecting') &&
+        refTime <= staleConnectingCutoff.getTime()
+      ) {
+        s.callStatus = CallStatus.ENDED;
+        s.endedAt = now;
+        s.endedReason = 'stale_connecting_timeout';
+        s.evictionStatus = 'completed';
+        expired.push(s);
+      } else if (
+        (status === 'active' || status === 'reconnecting') &&
+        refTime <= staleActiveCutoff.getTime()
+      ) {
+        s.callStatus = CallStatus.ENDED;
+        s.endedAt = now;
+        s.endedReason = 'stale_session_timeout';
         s.evictionStatus = 'completed';
         expired.push(s);
       }
