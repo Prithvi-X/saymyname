@@ -116,6 +116,15 @@ export async function getActiveConversationCall(
   }
 }
 
+export async function getPendingIncomingCalls(): Promise<CallSessionRecord[]> {
+  try {
+    const res = await apiRequest<{ calls?: CallSessionRecord[] }>('/calling/incoming');
+    return Array.isArray(res?.calls) ? res.calls : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function getConversationCallHistory(
   conversationId: string,
 ): Promise<CallSessionRecord[]> {

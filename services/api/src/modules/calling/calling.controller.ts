@@ -39,6 +39,13 @@ export class CallingController {
     return this.callingService.inviteCall(req.user?.sub ?? req.user?.id, dto);
   }
 
+  @Get('incoming')
+  @RateLimitPolicy('calling_read')
+  @ApiOperation({ summary: 'Get fresh unexpired incoming call invites for the signed-in user' })
+  async getIncomingCalls(@Request() req: any) {
+    return this.callingService.getPendingIncomingCalls(req.user?.sub ?? req.user?.id);
+  }
+
   @Get('conversations/:conversationId/active')
   @RateLimitPolicy('calling_read')
   @ApiOperation({ summary: 'Get active or ringing call session for a conversation' })

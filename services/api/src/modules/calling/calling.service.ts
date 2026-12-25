@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CryptoService } from '../identity/security/crypto.service';
 import { MatchAuthorizationService } from '../safety/match-authorization.service';
 import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import {
   CallStatus,
   CallSessionDto,
@@ -73,6 +74,7 @@ export class CallingService {
     @Optional() matchAuthService?: MatchAuthorizationService,
     @Optional() livekitProvider?: LiveKitProviderAdapter,
     @Optional() private readonly realtimeEventBus?: RealtimeEventBusService,
+    @Optional() private readonly pushService?: PushNotificationsService,
   ) {
     void this.cryptoService;
     this.matchAuth = matchAuthService ?? new MatchAuthorizationService(this.prisma);
@@ -432,6 +434,15 @@ export class CallingService {
     }
 
     this.emitCallSignal('call.invited', sessionRecord);
+    void this.pushService
+      ?.sendToAccount(sessionRecord.receiverId, {
+        kind: 'call_invite',
+        data: {
+          conversationId: sessionRecord.conversationId,
+          callSessionId: sessionRecord.id,
+        },
+      })
+      .catch(() => null);
 
     return {
       callSession: this.mapToDto(sessionRecord),
@@ -940,6 +951,39 @@ export class CallingService {
       )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, 50)
+      .map((s) => this.mapToDto(s));
+
+    return { calls };
+  }
+
+  /**
+   * Returns any fresh, unexpired incoming audio call invites for the authenticated user
+   * across all conversations (single query for global ringing on any tab).
+   */
+  async getPendingIncomingCalls(userId: string): Promise<{ calls: CallSessionDto[] }> {
+    const now = new Date();
+    if (this.hasDbCallSessions() && typeof (this.prisma as any).callSession?.findMany === 'function') {
+      const rows = await (this.prisma as any).callSession.findMany({
+        where: {
+          receiverId: userId,
+          callStatus: { in: PENDING_INVITE_STATUSES },
+          expiresAt: { gt: now },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      });
+      return { calls: (rows || []).map((row: MockCallSession) => this.mapToDto(row)) };
+    }
+
+    const calls = Array.from(this.mockCallSessions.values())
+      .filter(
+        (s) =>
+          s.receiverId === userId &&
+          PENDING_INVITE_STATUSES.includes(normalizeCallStatus(s.callStatus)) &&
+          Boolean(s.expiresAt && new Date(s.expiresAt).getTime() > now.getTime()),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 5)
       .map((s) => this.mapToDto(s));
 
     return { calls };

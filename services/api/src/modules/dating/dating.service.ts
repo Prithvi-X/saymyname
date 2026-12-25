@@ -14,6 +14,7 @@ import { ProfilesService } from '../profiles/profiles.service';
 import { DiscoveryEligibilityService } from './discovery-eligibility.service';
 import { MatchAuthorizationService } from '../safety/match-authorization.service';
 import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import {
   decodeDiscoveryCursor,
   encodeDiscoveryCursor,
@@ -55,6 +56,7 @@ export class DatingService {
     @Optional() eligibilityService?: DiscoveryEligibilityService,
     @Optional() matchAuthService?: MatchAuthorizationService,
     @Optional() private readonly realtimeBus?: RealtimeEventBusService,
+    @Optional() private readonly pushService?: PushNotificationsService,
   ) {
     this.eligibility = eligibilityService ?? new DiscoveryEligibilityService();
     this.matchAuth = matchAuthService ?? new MatchAuthorizationService(this.prisma);
@@ -1040,6 +1042,7 @@ export class DatingService {
         await this.saveIdempotency(tx, scopedKey, accountId, requestHash, responseBody);
         return {
           responseBody,
+          targetAccountId,
           previewTargetProfile: isMutualMatch ? targetProfile : null,
         };
       });
@@ -1048,6 +1051,22 @@ export class DatingService {
         txResult.responseBody.matchedProfile = await this.buildMatchedProfilePreview(
           txResult.previewTargetProfile,
         );
+      }
+      if (txResult.targetAccountId) {
+        if (txResult.responseBody.isMutualMatch) {
+          void this.pushService
+            ?.sendToAccount(txResult.targetAccountId, {
+              kind: 'new_match',
+              data: txResult.responseBody.conversationId
+                ? { conversationId: txResult.responseBody.conversationId }
+                : undefined,
+            })
+            .catch(() => null);
+        } else {
+          void this.pushService
+            ?.sendToAccount(txResult.targetAccountId, { kind: 'new_like' })
+            .catch(() => null);
+        }
       }
       return txResult.responseBody;
     } catch (err) {
@@ -1557,6 +1576,7 @@ export class DatingService {
         await this.saveIdempotency(tx, scopedKey, accountId, requestHash, responseBody);
         return {
           responseBody,
+          senderAccountId,
           previewTargetProfile: matchResult.matchId ? senderProfile : null,
         };
       });
@@ -1565,6 +1585,16 @@ export class DatingService {
         txResult.responseBody.matchedProfile = await this.buildMatchedProfilePreview(
           txResult.previewTargetProfile,
         );
+      }
+      if (txResult.senderAccountId && txResult.responseBody.isMutualMatch) {
+        void this.pushService
+          ?.sendToAccount(txResult.senderAccountId, {
+            kind: 'new_match',
+            data: txResult.responseBody.conversationId
+              ? { conversationId: txResult.responseBody.conversationId }
+              : undefined,
+          })
+          .catch(() => null);
       }
       return txResult.responseBody;
     } catch (err) {

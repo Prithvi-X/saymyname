@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Compass, Heart, MessageCircle, User } from 'lucide-react-native';
 import { useBadges } from '@/lib/badges-context';
+import { GlobalCallOverlay } from '@/components/GlobalCallOverlay';
 import { colors, fonts, signalColors } from '@/theme/tokens';
 
 function TabIcon({
@@ -38,6 +39,7 @@ export default function TabsLayout() {
   const { likesCount, unreadChatsCount } = useBadges();
 
   return (
+    <>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -108,6 +110,8 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    <GlobalCallOverlay />
+    </>
   );
 }
 

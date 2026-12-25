@@ -30,6 +30,7 @@ import { readLimitedS3Body } from '../profiles/image-security';
 import { RealtimeEventBusService } from '../realtime/realtime-event-bus.service';
 import { RealtimeTicketService } from '../realtime/realtime-ticket.service';
 import { MessagingOutboxRelayService } from '../realtime/messaging-outbox-relay.service';
+import { PushNotificationsService } from '../notifications/push-notifications.service';
 import {
   extensionForVoiceNoteMime,
   getAllowedVoiceNoteMimes,
@@ -72,10 +73,22 @@ export class MessagingService {
     @Optional() private readonly realtimeBus?: RealtimeEventBusService,
     @Optional() private readonly realtimeTicketService?: RealtimeTicketService,
     @Optional() private readonly outboxRelay?: MessagingOutboxRelayService,
+    @Optional() private readonly pushService?: PushNotificationsService,
   ) {
     this.matchAuth = matchAuthService ?? new MatchAuthorizationService(this.prisma);
-    const configured =
-      process.env.VOICE_UPLOAD_TOKEN_SECRET || process.env.JWT_ACCESS_SECRET;
+    const configured = (
+      process.env.VOICE_UPLOAD_TOKEN_SECRET ||
+      process.env.JWT_ACCESS_SECRET ||
+      ''
+    ).trim();
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (!configured || configured === DEFAULT_UPLOAD_TOKEN_SECRET || configured.length < 24)
+    ) {
+      throw new Error(
+        'VOICE_UPLOAD_TOKEN_SECRET or JWT_ACCESS_SECRET must be set securely in production.',
+      );
+    }
     this.uploadTokenSecret = configured || DEFAULT_UPLOAD_TOKEN_SECRET;
   }
 
@@ -976,6 +989,14 @@ export class MessagingService {
             { recipientAccountIds: recipients, version: ev.sequenceNo },
           );
         }
+        if (ev.partnerAccountId && ev.partnerAccountId !== accountId) {
+          void this.pushService
+            ?.sendToAccount(ev.partnerAccountId, {
+              kind: 'new_message',
+              data: { conversationId },
+            })
+            .catch(() => null);
+        }
       }
 
       return sanitized;
@@ -1473,6 +1494,14 @@ export class MessagingService {
             },
             { recipientAccountIds: recipients, version: ev.sequenceNo },
           );
+        }
+        if (ev.partnerAccountId && ev.partnerAccountId !== accountId) {
+          void this.pushService
+            ?.sendToAccount(ev.partnerAccountId, {
+              kind: 'new_message',
+              data: { conversationId },
+            })
+            .catch(() => null);
         }
       }
 

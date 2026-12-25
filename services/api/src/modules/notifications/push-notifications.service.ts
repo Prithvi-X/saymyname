@@ -13,7 +13,17 @@ export interface ExpoPushPayload {
   body: string;
   data?: Record<string, string>;
   sound?: 'default';
+  priority?: 'default' | 'normal' | 'high';
+  channelId?: string;
 }
+
+export type PushNotificationKind =
+  | 'new_like'
+  | 'new_match'
+  | 'new_message'
+  | 'call_invite'
+  | 'game_invite'
+  | 'virtual_date';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const EXPO_TOKEN_PREFIX = /^(ExpoPushToken|ExponentPushToken)\[/;
@@ -124,8 +134,9 @@ export class PushNotificationsService {
   async sendToAccount(
     accountId: string,
     notification: {
-      kind: 'new_match' | 'new_message' | 'call_invite' | 'game_invite' | 'virtual_date';
+      kind: PushNotificationKind;
       deepLink?: string;
+      data?: Record<string, string>;
     },
   ): Promise<{ sent: number; skippedReason?: string }> {
     const prefs = await this.getPreferences(accountId);
@@ -142,11 +153,18 @@ export class PushNotificationsService {
     }
 
     const copy = this.resolvePrivacySafeCopy(notification.kind);
+    const mergedData: Record<string, string> = {
+      type: notification.kind,
+      ...(notification.deepLink ? { deepLink: notification.deepLink } : {}),
+      ...(notification.data ?? {}),
+    };
     const messages: ExpoPushPayload[] = devices.map((d) => ({
       to: d.deviceToken,
       title: copy.title,
       body: copy.body,
-      data: notification.deepLink ? { deepLink: notification.deepLink } : undefined,
+      data: mergedData,
+      channelId: 'default',
+      priority: notification.kind === 'call_invite' ? 'high' : 'default',
       ...(prefs.soundEnabled ? { sound: 'default' } : {}),
     }));
 
@@ -188,16 +206,16 @@ export class PushNotificationsService {
     }
   }
 
-  private resolvePrivacySafeCopy(
-    kind: 'new_match' | 'new_message' | 'call_invite' | 'game_invite' | 'virtual_date',
-  ): { title: string; body: string } {
+  private resolvePrivacySafeCopy(kind: PushNotificationKind): { title: string; body: string } {
     switch (kind) {
+      case 'new_like':
+        return { title: 'New like', body: 'Someone liked you on SayMyName.' };
       case 'new_match':
         return { title: 'New match', body: 'Open SayMyName to start a conversation.' };
       case 'new_message':
         return { title: 'New message', body: 'You received a private message on SayMyName.' };
       case 'call_invite':
-        return { title: 'Incoming audio call invite', body: 'Tap to respond on SayMyName.' };
+        return { title: 'Incoming audio call', body: 'Tap to answer on SayMyName.' };
       case 'game_invite':
         return { title: 'Game invite', body: 'A match invited you to play on SayMyName.' };
       case 'virtual_date':
