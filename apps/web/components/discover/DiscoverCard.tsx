@@ -450,28 +450,27 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
                       className="inline-flex items-center justify-center shrink-0 translate-y-[1px]"
                     >
                       <svg
-                        width="20"
-                        height="20"
+                        width="22"
+                        height="22"
                         viewBox="0 0 24 24"
                         fill="none"
                         aria-hidden="true"
-                        className="drop-shadow-[0_0_8px_rgba(53,200,244,0.35)]"
+                        className="drop-shadow-[0_0_8px_rgba(53,200,244,0.38)]"
                       >
                         <defs>
-                          <linearGradient id="smn-verified-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                          <linearGradient id="smn-verified-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
                             <stop offset="0%" stopColor="#35C8F4" />
                             <stop offset="100%" stopColor="#1677F2" />
                           </linearGradient>
                         </defs>
                         <path
-                          d="M12 2.2l2.35 1.86 2.98-.17 1.11 2.77 2.52 1.62-.64 2.92L21.9 13.7l-1.58 2.5.64 2.92-2.52 1.62-1.11 2.77-2.98-.17L12 25.2l-2.35-1.86-2.98.17-1.11-2.77-2.52-1.62.64-2.92L2.1 13.7l1.58-2.5-.64-2.92 2.52-1.62 1.11-2.77 2.98.17L12 2.2Z"
-                          transform="translate(12 12) scale(0.86) translate(-12 -13.7)"
+                          d="M12.00 1.40L14.72 3.63L18.23 3.42L19.12 6.83L22.08 8.73L20.80 12.00L22.08 15.27L19.12 17.17L18.23 20.58L14.72 20.37L12.00 22.60L9.28 20.37L5.77 20.58L4.88 17.17L1.92 15.27L3.20 12.00L1.92 8.73L4.88 6.83L5.77 3.42L9.28 3.63Z"
                           fill="url(#smn-verified-grad)"
                         />
                         <path
-                          d="M8.7 12.1l2.15 2.15 4.45-4.5"
+                          d="M8.5 12.2l2.3 2.3 4.8-4.8"
                           stroke="#0B0D10"
-                          strokeWidth="2.4"
+                          strokeWidth="2.3"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         />
