@@ -16,6 +16,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Flag,
+  HeartHandshake,
   Lock,
   Mic,
   MoreHorizontal,
@@ -72,6 +73,7 @@ import { uploadAndSendVoiceNote } from '@/lib/voice-notes';
 import { PixelLoadingIdentity } from '@/components/brand';
 import { AudioCallSheet, isLiveKitNativeAvailable, type CallDirection } from '@/components/AudioCallSheet';
 import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
+import { TogetherSheet } from '@/components/TogetherSheet';
 import { VoiceNoteBubble } from '@/components/VoiceNoteBubble';
 import { VoiceRecorderBar } from '@/components/VoiceRecorderBar';
 import { ActionSheet, useToast } from '@/components/ui';
@@ -191,6 +193,7 @@ export default function ConversationScreen() {
   const [profileId, setProfileId] = useState(params.profileId || '');
   const [peerProfile, setPeerProfile] = useState<DiscoverCandidate | null>(null);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [togetherOpen, setTogetherOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [callState, setCallState] = useState<{
     visible: boolean;
@@ -884,11 +887,24 @@ export default function ConversationScreen() {
         }}
       />
 
+      <TogetherSheet
+        visible={togetherOpen}
+        onClose={() => setTogetherOpen(false)}
+        conversationId={conversationId}
+        matchId={matchId || null}
+        peerName={peerName || 'Match'}
+      />
+
       <ActionSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={peerName || 'Chat options'}
         actions={[
+          {
+            label: 'Together (Games & Dates)',
+            icon: <HeartHandshake size={18} color={colors.accentRose} />,
+            onPress: () => setTogetherOpen(true),
+          },
           {
             label: 'View Profile',
             icon: <User size={18} color={colors.textSecondary} />,
