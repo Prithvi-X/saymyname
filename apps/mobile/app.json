@@ -25,6 +25,7 @@
     },
     "android": {
       "package": "in.saymyname.mobile",
+      "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
