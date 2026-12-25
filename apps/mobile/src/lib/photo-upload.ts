@@ -169,6 +169,13 @@ export function setPrimaryProfilePhoto(photoId: string): Promise<unknown> {
   });
 }
 
+export function reorderProfilePhotos(photoIds: string[]): Promise<unknown> {
+  return apiRequest('/profiles/me/photos/reorder', {
+    method: 'PUT',
+    body: { photoIds },
+  });
+}
+
 export function deleteProfilePhoto(photoId: string): Promise<unknown> {
   return apiRequest(`/profiles/me/photos/${encodeURIComponent(photoId)}`, {
     method: 'DELETE',

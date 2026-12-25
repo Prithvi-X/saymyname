@@ -20,3 +20,7 @@ export { AgeRangeSlider } from './AgeRangeSlider';
 export type { AgeRangeSliderProps } from './AgeRangeSlider';
 export { GradientFade } from './GradientFade';
 export type { GradientFadeProps } from './GradientFade';
+export { VerifiedSeal } from './VerifiedSeal';
+export type { VerifiedSealProps } from './VerifiedSeal';
+export { InterestIcon } from './InterestIcon';
+export type { InterestIconProps } from './InterestIcon';

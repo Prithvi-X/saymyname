@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -6,10 +6,24 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Eye, Plus, ShieldCheck, Star, Trash2, X } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import { validateCustomInterest } from '@saymyname/validation';
 import { useAuth } from '@/lib/auth-context';
 import type { DiscoverCandidate } from '@/lib/dating-api';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
@@ -31,6 +45,7 @@ import {
 import {
   deleteProfilePhoto,
   pickCropAndUploadPhoto,
+  reorderProfilePhotos,
   setPrimaryProfilePhoto,
 } from '@/lib/photo-upload';
 import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
@@ -40,16 +55,34 @@ import {
   AgeRangeSlider,
   BottomSheetModal,
   FormField,
+  InterestIcon,
   PortraitFrame,
   PrimaryButton,
   SegmentedControl,
   SurfaceCard,
+  VerifiedSeal,
   useToast,
   type PortraitPhoto,
 } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 type ProfileTabKey = 'profile' | 'preferences' | 'account';
+
+const MAX_INTERESTS = 10;
+const INITIAL_VISIBLE_CATEGORIES = 2;
+
+const INTEREST_CATEGORY_GROUPS = [
+  { id: 'academic', label: 'Tech & BS' },
+  { id: 'culture', label: 'Arts & Media' },
+  { id: 'lifestyle', label: 'Food & Life' },
+  { id: 'sports', label: 'Sports' },
+  { id: 'hobbies', label: 'Hobbies' },
+];
+
+const INTEREST_FILTER_CHIPS = [
+  { id: 'all', label: 'All' },
+  ...INTEREST_CATEGORY_GROUPS,
+];
 
 const INTENTION_OPTIONS: { value: DatingIntention; label: string }[] = [
   { value: 'LONG_TERM', label: 'Long-term' },
@@ -78,6 +111,10 @@ export default function ProfileTab() {
   const [showPronounsOnProfile, setShowPronounsOnProfile] = useState(false);
   const [intention, setIntention] = useState<DatingIntention>('FIGURING_IT_OUT');
   const [interests, setInterests] = useState<string[]>([]);
+  const [interestSearch, setInterestSearch] = useState('');
+  const [interestError, setInterestError] = useState<string | null>(null);
+  const [activeInterestCategory, setActiveInterestCategory] = useState<string>('all');
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [prompts, setPrompts] = useState<ProfilePromptItem[]>([]);
   const [catalog, setCatalog] = useState<ProfileCatalog>({ interests: [], prompts: [] });
   const [promptPickerOpen, setPromptPickerOpen] = useState(false);
@@ -269,13 +306,102 @@ export default function ProfileTab() {
         setDirty(true);
         return prev.filter((item) => item !== name);
       }
-      if (prev.length >= 8) {
-        showToast({ message: 'Up to 8 interests allowed', tone: 'info', durationMs: 1800 });
+      if (prev.length >= MAX_INTERESTS) {
+        showToast({ message: `Up to ${MAX_INTERESTS} interests allowed`, tone: 'info', durationMs: 1800 });
         return prev;
       }
       setDirty(true);
       return [...prev, name];
     });
+  };
+
+  const moveInterest = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= interests.length) return;
+    void Haptics.selectionAsync().catch(() => undefined);
+    setInterests((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+    setDirty(true);
+  };
+
+  const normalizedQuery = interestSearch.trim().replace(/\s+/g, ' ');
+
+  const canAddCustomInterest = useMemo(() => {
+    if (normalizedQuery.length < 2 || normalizedQuery.length > 24) return false;
+    if (interests.length >= MAX_INTERESTS) return false;
+    const lower = normalizedQuery.toLowerCase();
+    const inSelected = interests.some((n) => n.toLowerCase() === lower);
+    const inCatalog = catalog.interests.some((i) => i.name.toLowerCase() === lower);
+    return !inSelected && !inCatalog;
+  }, [normalizedQuery, interests, catalog.interests]);
+
+  const groupedInterests = useMemo(() => {
+    const q = normalizedQuery.toLowerCase();
+    return INTEREST_CATEGORY_GROUPS.map((group) => ({
+      ...group,
+      items: catalog.interests.filter((item) => {
+        const rawCat = (item.category || 'hobbies').toLowerCase();
+        if (rawCat === 'member') return false;
+        const normalizedCat = INTEREST_CATEGORY_GROUPS.some((g) => g.id === rawCat)
+          ? rawCat
+          : 'hobbies';
+        if (normalizedCat !== group.id) return false;
+        if (q && !item.name.toLowerCase().includes(q)) return false;
+        return true;
+      }),
+    })).filter((g) => g.items.length > 0);
+  }, [catalog.interests, normalizedQuery]);
+
+  const visibleInterestGroups = useMemo(() => {
+    if (normalizedQuery) return groupedInterests;
+    if (activeInterestCategory !== 'all') {
+      return groupedInterests.filter((g) => g.id === activeInterestCategory);
+    }
+    return showAllCategories
+      ? groupedInterests
+      : groupedInterests.slice(0, INITIAL_VISIBLE_CATEGORIES);
+  }, [groupedInterests, normalizedQuery, activeInterestCategory, showAllCategories]);
+
+  const hiddenCategoryCount =
+    !normalizedQuery && activeInterestCategory === 'all' && !showAllCategories
+      ? Math.max(0, groupedInterests.length - INITIAL_VISIBLE_CATEGORIES)
+      : 0;
+
+  const handleAddCustomInterest = () => {
+    if (!canAddCustomInterest) return;
+    const checked = validateCustomInterest(normalizedQuery);
+    if (!checked.ok) {
+      setInterestError(checked.reason);
+      return;
+    }
+    setInterestError(null);
+    toggleInterest(checked.value);
+    setInterestSearch('');
+  };
+
+  const handleMovePhoto = async (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= photos.length || fromIndex === toIndex) return;
+    const previous = photos;
+    const next = [...photos];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setPhotos(next);
+    void Haptics.selectionAsync().catch(() => undefined);
+    try {
+      await reorderProfilePhotos(next.map((p) => p.id));
+      showToast({
+        message: toIndex === 0 ? 'Set as primary photo' : 'Photo order updated',
+        tone: 'success',
+        durationMs: 1400,
+      });
+    } catch {
+      setPhotos(previous);
+      showToast({ message: 'Could not reorder photos', tone: 'error' });
+    }
   };
 
   const previewProfile: DiscoverCandidate = {
@@ -302,7 +428,7 @@ export default function ProfileTab() {
           <Text style={styles.heading} numberOfLines={1}>
             {displayName || account?.displayName || 'Profile'}
           </Text>
-          <ShieldCheck size={17} color={colors.success} />
+          <VerifiedSeal size={20} />
         </View>
         <Pressable
           onPress={() => setPreviewOpen(true)}
@@ -346,9 +472,9 @@ export default function ProfileTab() {
             <View style={styles.stack}>
               <SurfaceCard padding="md" style={styles.stack}>
                 <View style={styles.photoHeader}>
-                  <Text style={styles.sectionTitle}>Photos</Text>
+                  <Text style={styles.sectionTitle}>Photos ({photos.length}/6)</Text>
                   <Text style={styles.photoHint}>
-                    {uploadingPhoto ? 'Uploading…' : 'Tap a slot'}
+                    {uploadingPhoto ? 'Uploading…' : 'Tap to reorder or edit'}
                   </Text>
                 </View>
                 <View style={styles.photoGrid}>
@@ -370,6 +496,32 @@ export default function ProfileTab() {
                           initials={photo ? undefined : '+'}
                           borderRadius={radius.sm}
                         />
+                        {photo && slot === 0 ? (
+                          <View style={styles.primaryBadge} pointerEvents="none">
+                            <Text style={styles.primaryBadgeText}>Primary</Text>
+                          </View>
+                        ) : null}
+                        {photo ? (
+                          <Pressable
+                            hitSlop={6}
+                            style={styles.slotDeleteBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel="Remove photo"
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              const removeId = photo.id;
+                              void deleteProfilePhoto(removeId).then(
+                                () => {
+                                  setPhotos((prev) => prev.filter((p) => p.id !== removeId));
+                                  showToast({ message: 'Photo removed', tone: 'default' });
+                                },
+                                () => showToast({ message: 'Could not remove photo', tone: 'error' }),
+                              );
+                            }}
+                          >
+                            <Trash2 size={13} color={colors.textPrimary} />
+                          </Pressable>
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -508,27 +660,191 @@ export default function ProfileTab() {
                 <View style={styles.fieldGroup}>
                   <View style={styles.photoHeader}>
                     <Text style={styles.fieldLabel}>Interests</Text>
-                    <Text style={styles.photoHint}>{interests.length}/8 selected</Text>
+                    <Text style={styles.photoHint}>
+                      {interests.length}/{MAX_INTERESTS} selected
+                    </Text>
                   </View>
-                  <View style={styles.chipRow}>
-                    {(catalog.interests.length > 0
-                      ? catalog.interests.map((i) => i.name)
-                      : interests
-                    ).map((name) => {
-                      const active = interests.includes(name);
-                      return (
+
+                  {/* Pinned selected tray with reorder + remove */}
+                  {interests.length > 0 ? (
+                    <View style={styles.selectedTray}>
+                      <View style={styles.chipRow}>
+                        {interests.map((name, idx) => (
+                          <View key={name} style={styles.selectedChip}>
+                            <InterestIcon label={name} size={13} />
+                            <Text style={styles.selectedChipText}>{name}</Text>
+                            {interests.length > 1 ? (
+                              <View style={styles.reorderGroup}>
+                                {idx > 0 ? (
+                                  <Pressable
+                                    hitSlop={6}
+                                    onPress={() => moveInterest(idx, -1)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Move ${name} left`}
+                                  >
+                                    <ChevronLeft size={13} color={colors.textMuted} />
+                                  </Pressable>
+                                ) : null}
+                                {idx < interests.length - 1 ? (
+                                  <Pressable
+                                    hitSlop={6}
+                                    onPress={() => moveInterest(idx, 1)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Move ${name} right`}
+                                  >
+                                    <ChevronRight size={13} color={colors.textMuted} />
+                                  </Pressable>
+                                ) : null}
+                              </View>
+                            ) : null}
+                            <Pressable
+                              hitSlop={6}
+                              onPress={() => toggleInterest(name)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remove ${name}`}
+                            >
+                              <X size={13} color={colors.textMuted} />
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {/* Search & custom interest input */}
+                  <View style={styles.searchRow}>
+                    <View style={styles.searchInputWrap}>
+                      <Search size={15} color={colors.textMuted} />
+                      <TextInput
+                        value={interestSearch}
+                        onChangeText={(text) => {
+                          setInterestSearch(text);
+                          if (interestError) setInterestError(null);
+                        }}
+                        onSubmitEditing={handleAddCustomInterest}
+                        placeholder="Search or type your own (e.g. Formula 1)…"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.searchInput}
+                        returnKeyType="done"
+                        maxLength={28}
+                      />
+                      {interestSearch.length > 0 ? (
                         <Pressable
-                          key={name}
-                          onPress={() => toggleInterest(name)}
-                          style={[styles.chip, active && styles.chipActive]}
+                          hitSlop={6}
+                          onPress={() => {
+                            setInterestSearch('');
+                            setInterestError(null);
+                          }}
                         >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {name}
+                          <X size={14} color={colors.textMuted} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    {canAddCustomInterest ? (
+                      <Pressable
+                        onPress={handleAddCustomInterest}
+                        style={styles.addCustomBtn}
+                        accessibilityRole="button"
+                      >
+                        <Plus size={14} color="#35C8F4" />
+                        <Text style={styles.addCustomText} numberOfLines={1}>
+                          Add
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  {interestError ? (
+                    <Text style={styles.interestErrorText}>{interestError}</Text>
+                  ) : null}
+
+                  {/* Category filter chips */}
+                  {!normalizedQuery && groupedInterests.length > 0 ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.filterScroll}
+                    >
+                      {INTEREST_FILTER_CHIPS.map((cat) => {
+                        const active = activeInterestCategory === cat.id;
+                        return (
+                          <Pressable
+                            key={cat.id}
+                            onPress={() => setActiveInterestCategory(cat.id)}
+                            style={[styles.filterChip, active && styles.filterChipActive]}
+                          >
+                            <Text
+                              style={[
+                                styles.filterChipText,
+                                active && styles.filterChipTextActive,
+                              ]}
+                            >
+                              {cat.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  ) : null}
+
+                  {/* Categorized sections */}
+                  {visibleInterestGroups.length > 0 ? (
+                    <View style={styles.categoryList}>
+                      {visibleInterestGroups.map((group) => (
+                        <View key={group.id} style={styles.categoryBlock}>
+                          <Text style={styles.categoryHeading}>{group.label}</Text>
+                          <View style={styles.chipRow}>
+                            {group.items.map((item) => {
+                              const active = interests.includes(item.name);
+                              return (
+                                <Pressable
+                                  key={item.id || item.name}
+                                  onPress={() => toggleInterest(item.name)}
+                                  style={[styles.chip, styles.iconChip, active && styles.chipActive]}
+                                >
+                                  <InterestIcon
+                                    label={item.name}
+                                    size={14}
+                                    color={active ? '#35C8F4' : colors.textMuted}
+                                  />
+                                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                                    {item.name}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      ))}
+
+                      {hiddenCategoryCount > 0 ? (
+                        <Pressable
+                          onPress={() => setShowAllCategories(true)}
+                          style={styles.showMoreBtn}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.showMoreText}>
+                            Show {hiddenCategoryCount} more{' '}
+                            {hiddenCategoryCount === 1 ? 'category' : 'categories'}
                           </Text>
                         </Pressable>
-                      );
-                    })}
-                  </View>
+                      ) : !normalizedQuery &&
+                        activeInterestCategory === 'all' &&
+                        showAllCategories &&
+                        groupedInterests.length > INITIAL_VISIBLE_CATEGORIES ? (
+                        <Pressable
+                          onPress={() => setShowAllCategories(false)}
+                          style={styles.showMoreBtn}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.showMoreText}>Show fewer categories</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : catalog.interests.length === 0 && interests.length === 0 ? (
+                    <Text style={styles.photoHint}>
+                      Type an interest above to add your own.
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.divider} />
@@ -791,7 +1107,7 @@ export default function ProfileTab() {
       <ActionSheet
         visible={Boolean(activePhoto)}
         onClose={() => setActivePhoto(null)}
-        title={activePhoto?.index === 0 ? 'Primary Photo' : 'Photo'}
+        title={activePhoto?.index === 0 ? 'Primary Photo' : `Photo ${(activePhoto?.index ?? 0) + 1}`}
         actions={[
           ...(activePhoto && activePhoto.index !== 0
             ? [
@@ -807,6 +1123,30 @@ export default function ProfileTab() {
                       },
                       () => showToast({ message: 'Could not update photo', tone: 'error' }),
                     );
+                  },
+                },
+              ]
+            : []),
+          ...(activePhoto && activePhoto.index > 0
+            ? [
+                {
+                  label: 'Move earlier',
+                  icon: <ArrowLeft size={18} color={colors.textSecondary} />,
+                  onPress: () => {
+                    if (!activePhoto) return;
+                    void handleMovePhoto(activePhoto.index, activePhoto.index - 1);
+                  },
+                },
+              ]
+            : []),
+          ...(activePhoto && activePhoto.index < photos.length - 1
+            ? [
+                {
+                  label: 'Move later',
+                  icon: <ArrowRight size={18} color={colors.textSecondary} />,
+                  onPress: () => {
+                    if (!activePhoto) return;
+                    void handleMovePhoto(activePhoto.index, activePhoto.index + 1);
                   },
                 },
               ]
@@ -899,7 +1239,166 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: fonts.semiBold, fontSize: typography.sizeSm, color: colors.textSecondary },
   photoHint: { fontFamily: fonts.regular, fontSize: typography.sizeXs, color: colors.textMuted },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  photoSlot: { width: '31.5%' },
+  photoSlot: { width: '31.5%', position: 'relative' },
+  primaryBadge: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    backgroundColor: 'rgba(22, 119, 242, 0.92)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  primaryBadgeText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 10,
+    color: colors.white,
+    letterSpacing: 0.2,
+  },
+  slotDeleteBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(11, 13, 16, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedTray: {
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceInput,
+    padding: spacing.sm,
+  },
+  selectedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(53, 200, 244, 0.35)',
+    backgroundColor: 'rgba(22, 119, 242, 0.12)',
+  },
+  selectedChipText: {
+    fontFamily: fonts.medium,
+    fontSize: typography.sizeXs,
+    color: colors.textPrimary,
+  },
+  reorderGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginLeft: 2,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  searchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    height: 42,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceInput,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: typography.sizeSm,
+    color: colors.textPrimary,
+    paddingVertical: 0,
+  },
+  addCustomBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 42,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(53, 200, 244, 0.45)',
+    backgroundColor: 'rgba(53, 200, 244, 0.12)',
+  },
+  addCustomText: {
+    fontFamily: fonts.semiBold,
+    fontSize: typography.sizeXs,
+    color: '#35C8F4',
+  },
+  interestErrorText: {
+    fontFamily: fonts.regular,
+    fontSize: typography.sizeXs,
+    color: colors.danger,
+  },
+  filterScroll: {
+    gap: spacing.xs + 2,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceInput,
+  },
+  filterChipActive: {
+    borderColor: '#1677F2',
+    backgroundColor: 'rgba(22, 119, 242, 0.18)',
+  },
+  filterChipText: {
+    fontFamily: fonts.medium,
+    fontSize: typography.sizeXs,
+    color: colors.textSecondary,
+  },
+  filterChipTextActive: {
+    fontFamily: fonts.semiBold,
+    color: colors.textPrimary,
+  },
+  categoryList: {
+    gap: spacing.md,
+  },
+  categoryBlock: {
+    gap: spacing.xs + 2,
+  },
+  categoryHeading: {
+    fontFamily: fonts.semiBold,
+    fontSize: 11,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+  },
+  iconChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  showMoreBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 38,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceInput,
+  },
+  showMoreText: {
+    fontFamily: fonts.medium,
+    fontSize: typography.sizeXs,
+    color: '#7FB5FF',
+  },
   fieldGroup: { gap: spacing.sm },
   fieldLabel: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

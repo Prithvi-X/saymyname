@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Flag, ShieldAlert, ShieldCheck, UserX } from 'lucide-react-native';
+import { Flag, ShieldAlert, UserX } from 'lucide-react-native';
 import {
   blockProfile,
   fetchMatches,
@@ -27,6 +27,7 @@ import {
   GradientFade,
   PortraitFrame,
   PrimaryButton,
+  VerifiedSeal,
   useToast,
 } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
@@ -163,7 +164,7 @@ export default function MatchesTab() {
         >
           <PortraitFrame photos={selected.peer.photos} initials={selected.peer.displayName} />
           <View style={styles.verifiedRow}>
-            <ShieldCheck size={16} color={colors.success} />
+            <VerifiedSeal size={18} />
             <Text style={styles.verifiedText}>Verified 18+ IITM BS</Text>
           </View>
           {selected.peer.bio ? <Text style={styles.bio}>{selected.peer.bio}</Text> : null}

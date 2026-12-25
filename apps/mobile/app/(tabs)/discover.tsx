@@ -20,7 +20,6 @@ import {
   MoreHorizontal,
   RotateCcw,
   ShieldAlert,
-  ShieldCheck,
   X,
 } from 'lucide-react-native';
 import {
@@ -51,10 +50,12 @@ import {
   BottomSheetModal,
   EmptyState,
   GradientFade,
+  InterestIcon,
   PortraitFrame,
   PrimaryButton,
   SegmentedControl,
   SurfaceCard,
+  VerifiedSeal,
   useToast,
 } from '@/components/ui';
 import { colors, fonts, radius, signalColors, spacing, typography } from '@/theme/tokens';
@@ -615,7 +616,7 @@ export default function DiscoverTab() {
                       {current.displayName}
                       {current.age ? `, ${current.age}` : ''}
                     </Text>
-                    <ShieldCheck size={18} color={colors.success} />
+                    <VerifiedSeal size={20} />
                   </View>
                   {cardLine ? (
                     <Text style={styles.overlayMeta} numberOfLines={1}>
@@ -711,6 +712,7 @@ export default function DiscoverTab() {
               <View style={styles.chipRow}>
                 {current.interests.map((tag) => (
                   <View key={tag} style={styles.tag}>
+                    <InterestIcon label={tag} size={14} />
                     <Text style={styles.tagText}>{tag}</Text>
                   </View>
                 ))}
@@ -961,7 +963,17 @@ const styles = StyleSheet.create({
   group: { gap: spacing.sm },
   groupLabel: { fontFamily: fonts.medium, fontSize: typography.sizeSm, color: colors.textSecondary },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tag: { backgroundColor: colors.surfaceElevated, borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+  },
   tagText: { fontFamily: fonts.medium, fontSize: typography.sizeXs, color: colors.textSecondary },
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceInput },
   chipSelected: { borderColor: colors.borderStrong, backgroundColor: colors.surfaceElevated },

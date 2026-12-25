@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ShieldCheck } from 'lucide-react-native';
 import type { DiscoverCandidate } from '@/lib/dating-api';
 import {
   formatFullLocation,
@@ -8,7 +7,7 @@ import {
   formatLevel,
   formatProgramme,
 } from '@/lib/formatters';
-import { BottomSheetModal, PortraitFrame } from '@/components/ui';
+import { BottomSheetModal, InterestIcon, PortraitFrame, VerifiedSeal } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 export interface ProfileDetailSheetProps {
@@ -51,7 +50,7 @@ export function ProfileDetailSheet({
       <PortraitFrame photos={profile.photos} initials={profile.displayName} />
 
       <View style={styles.verifiedRow}>
-        <ShieldCheck size={15} color={colors.success} />
+        <VerifiedSeal size={17} />
         <Text style={styles.verifiedText}>
           Verified 18+ IITM BS
           {profile.pronouns ? ` · ${profile.pronouns}` : ''}
@@ -84,6 +83,7 @@ export function ProfileDetailSheet({
           <View style={styles.chipRow}>
             {profile.interests.map((tag) => (
               <View key={tag} style={styles.tag}>
+                <InterestIcon label={tag} size={14} />
                 <Text style={styles.tagText}>{tag}</Text>
               </View>
             ))}
@@ -149,8 +149,13 @@ const styles = StyleSheet.create({
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: colors.surfaceElevated,
     borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 2,
   },
