@@ -6,6 +6,7 @@ import { colors, fonts, signalColors, spacing, typography } from '@/theme/tokens
 export type ToastTone = 'default' | 'success' | 'match' | 'error' | 'info';
 
 export interface ToastOptions {
+  title?: string;
   message: string;
   tone?: ToastTone;
   actionLabel?: string;
@@ -102,9 +103,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             ]}
           >
             <View style={[styles.dot, { backgroundColor: accentColor }]} />
-            <Text style={styles.message} numberOfLines={2}>
-              {active.message}
-            </Text>
+            <View style={styles.textCol}>
+              {active.title ? (
+                <Text style={styles.title} numberOfLines={1}>
+                  {active.title}
+                </Text>
+              ) : null}
+              <Text style={styles.message} numberOfLines={2}>
+                {active.message}
+              </Text>
+            </View>
             {active.actionLabel && active.onAction ? (
               <Pressable
                 onPress={() => {
@@ -162,10 +170,19 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 1.5,
   },
-  message: {
+  textCol: {
+    flex: 1,
+    gap: 1,
+  },
+  title: {
     color: colors.textPrimary,
     fontSize: typography.sizeSm,
-    fontFamily: fonts.medium,
+    fontFamily: fonts.bold,
+  },
+  message: {
+    color: colors.textSecondary,
+    fontSize: typography.sizeXs + 1,
+    fontFamily: fonts.regular,
     flexShrink: 1,
   },
   actionBtn: {

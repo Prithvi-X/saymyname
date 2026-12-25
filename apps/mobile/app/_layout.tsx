@@ -35,6 +35,7 @@ import {
 import * as Notifications from 'expo-notifications';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { BadgesProvider } from '@/lib/badges-context';
+import { fetchConversations } from '@/lib/dating-api';
 import { ToastProvider, useToast } from '@/components/ui';
 import { signalColors, spacing } from '@/theme/tokens';
 
@@ -115,18 +116,53 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       const type = String(data?.type ?? data?.kind ?? '').toLowerCase();
       if (type.includes('call')) return;
 
-      const title = (content.title || '').trim();
-      const body = (content.body || '').trim();
-      const message = title && body ? `${title} · ${body}` : title || body || 'New notification';
+      const conversationId =
+        typeof data?.conversationId === 'string' ? data.conversationId : null;
       const target = resolveNotificationTarget(data);
 
-      showToast({
-        message,
-        tone: type.includes('match') ? 'match' : 'info',
-        durationMs: 3600,
-        actionLabel: target ? 'View' : undefined,
-        onAction: target ? () => router.push(target as never) : undefined,
-      });
+      void (async () => {
+        let title = (content.title || '').trim();
+        let body = (content.body || '').trim();
+        let enrichedParams: Record<string, string> | undefined;
+
+        // Enrich foreground toast from our own authenticated API so the lock-screen
+        // push payload stays privacy-safe while in-app banners show sender & preview.
+        if (conversationId && (type.includes('message') || type.includes('match'))) {
+          try {
+            const convs = await fetchConversations();
+            const conv = convs.find((c) => c.conversationId === conversationId);
+            if (conv) {
+              title = conv.peerDisplayName || title || 'New message';
+              body = conv.lastMessagePreview?.trim() || (type.includes('match') ? 'It is a mutual match!' : body);
+              enrichedParams = {
+                conversationId: conv.conversationId,
+                peerName: conv.peerDisplayName,
+                ...(conv.peerPrimaryPhotoUrl ? { peerPhoto: conv.peerPrimaryPhotoUrl } : {}),
+                ...(conv.matchId ? { matchId: conv.matchId } : {}),
+                ...(conv.peerProfileId ? { profileId: conv.peerProfileId } : {}),
+              };
+            }
+          } catch {
+            // Fall back cleanly to generic privacy-safe notification text
+          }
+        } else if (type.includes('like')) {
+          title = 'New like';
+          body = 'Someone liked your profile.';
+        }
+
+        const navTarget = enrichedParams
+          ? { pathname: '/(tabs)/chats/[conversationId]', params: enrichedParams }
+          : target;
+
+        showToast({
+          title: title || undefined,
+          message: body || 'Open SayMyName to view.',
+          tone: type.includes('match') || type.includes('like') ? 'match' : 'info',
+          durationMs: 3800,
+          actionLabel: navTarget ? 'Open' : undefined,
+          onAction: navTarget ? () => router.push(navTarget as never) : undefined,
+        });
+      })();
     });
 
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
