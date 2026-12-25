@@ -39,7 +39,7 @@ export function BadgesProvider({ children }: { children: React.ReactNode }) {
         setLikesCount(likes.length);
       }
       if (convs) {
-        const unread = convs.reduce((sum, c) => sum + (c.unreadCount > 0 ? c.unreadCount : 0), 0);
+        const unread = convs.filter((c) => c.unreadCount > 0).length;
         setUnreadChatsCount(unread);
       }
     } finally {

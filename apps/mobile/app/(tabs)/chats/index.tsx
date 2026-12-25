@@ -290,7 +290,18 @@ export default function ChatsListScreen() {
                   >
                     {item.lastMessagePreview || 'Say hello'}
                   </Text>
-                  {item.unreadCount > 0 ? <View style={styles.unreadDot} /> : null}
+                  {item.unreadCount > 0 ? (
+                    <View
+                      style={styles.unreadDotsRow}
+                      accessibilityLabel={`${item.unreadCount} unread message${item.unreadCount === 1 ? '' : 's'}`}
+                    >
+                      <View style={styles.unreadDot} />
+                      {item.unreadCount >= 2 ? <View style={styles.unreadDot} /> : null}
+                      {item.unreadCount >= 3 ? (
+                        <View style={[styles.unreadDot, styles.unreadDotMore]} />
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
               </View>
             </Pressable>
@@ -449,5 +460,7 @@ const styles = StyleSheet.create({
   rowBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   rowPreview: { fontFamily: fonts.regular, fontSize: typography.sizeSm, color: colors.textSecondary, flex: 1 },
   rowPreviewUnread: { fontFamily: fonts.medium, color: colors.textPrimary },
+  unreadDotsRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   unreadDot: { width: 7, height: 7, borderRadius: 1.5, backgroundColor: colors.accentRose },
+  unreadDotMore: { backgroundColor: signalColors.signalCyan },
 });
