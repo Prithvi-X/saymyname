@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '../ui';
 import { UserIcon } from '../icons';
 import { MAX_PROFILE_PHOTOS, type PhotoItem } from './types';
@@ -16,6 +16,7 @@ export interface PhotoManagerSectionProps {
   onDismissFailedUpload: () => void;
   onSetPrimaryPhoto: (photoId: string) => void;
   onMovePhoto: (index: number, direction: 'left' | 'right') => void;
+  onReorderPhotos?: (orderedPhotoIds: string[]) => void;
   onRequestRemovePhoto: (photo: PhotoItem) => void;
 }
 
@@ -35,8 +36,59 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
   onDismissFailedUpload,
   onSetPrimaryPhoto,
   onMovePhoto,
+  onReorderPhotos,
   onRequestRemovePhoto,
 }) => {
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragStartRef = useRef<{ x: number; y: number; index: number } | null>(null);
+
+  const canDrag = Boolean(onReorderPhotos) && photos.length > 1;
+
+  const commitReorder = (fromIndex: number, toIndex: number) => {
+    if (!onReorderPhotos || fromIndex === toIndex || toIndex < 0 || toIndex >= photos.length) return;
+    const next = [...photos];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    onReorderPhotos(next.map((p) => p.id));
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>, index: number) => {
+    if (!canDrag) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStartRef.current = { x: e.clientX, y: e.clientY, index };
+    setDraggingIndex(index);
+    setDragOverIndex(index);
+    setDragOffset({ x: 0, y: 0 });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start) return;
+    setDragOffset({ x: e.clientX - start.x, y: e.clientY - start.y });
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const slot = el?.closest?.('[data-photo-slot-index]') as HTMLElement | null;
+    if (slot) {
+      const idx = Number(slot.dataset.photoSlotIndex);
+      if (Number.isInteger(idx) && idx >= 0 && idx < photos.length) {
+        setDragOverIndex(idx);
+      }
+    }
+  };
+
+  const finishDrag = () => {
+    const start = dragStartRef.current;
+    if (start && dragOverIndex !== null && dragOverIndex !== start.index) {
+      commitReorder(start.index, dragOverIndex);
+    }
+    dragStartRef.current = null;
+    setDraggingIndex(null);
+    setDragOverIndex(null);
+    setDragOffset({ x: 0, y: 0 });
+  };
+
   return (
     <div
       data-testid="photo-manager-section"
@@ -49,6 +101,7 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
           </h2>
           <p className="text-[13px] text-[#B6C3D6] leading-relaxed max-w-xl">
             Upload genuine portraits (JPEG, PNG, WebP, HEIC · max 10 MB). Photos are stored privately with EXIF metadata removed before delivery. At least 1 portrait is required to publish.
+            {photos.length > 1 ? ' Drag photos to reorder.' : ''}
           </p>
         </div>
 
@@ -120,27 +173,54 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
         </div>
       )}
 
-      {/* Uniform 3×2 desktop / 2×3 mobile 4:5 Portrait Grid (member-ui-contract.md §2) */}
+      {/* Uniform 3×2 desktop / 2×3 mobile 4:5 Portrait Grid (drag + button reorder) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
         {photos.map((photo, index) => {
+          const isDragging = draggingIndex === index;
+          const isTarget = dragOverIndex === index && draggingIndex !== null && draggingIndex !== index;
           return (
             <div
               key={photo.id}
               data-testid={`photo-slot-${photo.id}`}
-              className={`rounded-[12px] overflow-hidden bg-[#12151B] border flex flex-col ${
-                photo.isPrimary ? 'border-[#2F7CF6]/70' : 'border-white/[0.07]'
+              data-photo-slot-index={index}
+              style={
+                isDragging
+                  ? {
+                      transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) scale(1.03)`,
+                      zIndex: 30,
+                    }
+                  : undefined
+              }
+              className={`rounded-[12px] overflow-hidden bg-[#12151B] border flex flex-col select-none transition-[border-color,box-shadow,opacity] duration-150 ${
+                isDragging
+                  ? 'relative border-[#35C8F4] shadow-[0_20px_50px_rgba(0,0,0,0.65)] ring-2 ring-[#35C8F4]/50 opacity-95'
+                  : isTarget
+                    ? 'border-[#35C8F4] ring-2 ring-[#35C8F4]/60 opacity-85'
+                    : photo.isPrimary
+                      ? 'border-[#2F7CF6]/70'
+                      : 'border-white/[0.07]'
               }`}
             >
-              <div className="relative aspect-[4/5] bg-[#0E1116] overflow-hidden">
+              <div
+                onPointerDown={(e) => handlePointerDown(e, index)}
+                onPointerMove={handlePointerMove}
+                onPointerUp={finishDrag}
+                onPointerCancel={finishDrag}
+                title={canDrag ? 'Drag to reorder portrait' : undefined}
+                className={`relative aspect-[4/5] bg-[#0E1116] overflow-hidden ${
+                  canDrag ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                }`}
+              >
                 {photo.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={photo.photoUrl}
                     alt={`Portrait ${index + 1}`}
-                    className="w-full h-full object-cover object-top"
+                    draggable={false}
+                    className="w-full h-full object-cover object-top pointer-events-none"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-[#6F7A87] p-4 text-center">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-[#6F7A87] p-4 text-center pointer-events-none">
                     <UserIcon size={28} />
                     <span className="text-xs mt-2">No photo</span>
                   </div>
@@ -149,9 +229,25 @@ export const PhotoManagerSection: React.FC<PhotoManagerSectionProps> = ({
                 {photo.isPrimary && (
                   <div
                     data-testid={`primary-badge-${photo.id}`}
-                    className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[6px] bg-[#2F7CF6] text-white text-[11px] font-medium"
+                    className="pointer-events-none absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[6px] bg-[#2F7CF6] text-white text-[11px] font-medium"
                   >
                     Primary
+                  </div>
+                )}
+
+                {canDrag && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-2.5 right-2.5 w-7 h-7 rounded-[6px] bg-black/55 backdrop-blur-sm border border-white/15 flex items-center justify-center text-white/85"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                      <circle cx="9" cy="6" r="1.6" />
+                      <circle cx="15" cy="6" r="1.6" />
+                      <circle cx="9" cy="12" r="1.6" />
+                      <circle cx="15" cy="12" r="1.6" />
+                      <circle cx="9" cy="18" r="1.6" />
+                      <circle cx="15" cy="18" r="1.6" />
+                    </svg>
                   </div>
                 )}
               </div>

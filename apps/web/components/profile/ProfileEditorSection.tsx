@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { validateCustomInterest } from '@saymyname/validation';
 import { Badge, Button, Input, InterestIcon } from '../ui';
 import { CheckIcon, XIcon } from '../icons';
@@ -42,6 +42,7 @@ export interface ProfileEditorSectionProps {
   onChangeIntention: (value: string) => void;
   onChangeBio: (value: string) => void;
   onToggleInterest: (name: string) => void;
+  onReorderInterests?: (ordered: string[]) => void;
   onAddPrompt: (prompt: PromptItem) => void;
   onChangePromptAnswer: (index: number, answerText: string) => void;
   onRemovePrompt: (index: number) => void;
@@ -79,6 +80,7 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
   onChangeIntention,
   onChangeBio,
   onToggleInterest,
+  onReorderInterests,
   onAddPrompt,
   onChangePromptAnswer,
   onRemovePrompt,
@@ -88,6 +90,51 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
   const [interestSearch, setInterestSearch] = useState('');
   const [interestError, setInterestError] = useState<string | null>(null);
   const [activeInterestCategory, setActiveInterestCategory] = useState<string>('all');
+  const [draggingIntIdx, setDraggingIntIdx] = useState<number | null>(null);
+  const [dragOverIntIdx, setDragOverIntIdx] = useState<number | null>(null);
+  const [dragIntOffset, setDragIntOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragIntStartRef = useRef<{ x: number; y: number; index: number } | null>(null);
+
+  const canDragInterests = Boolean(onReorderInterests) && selectedInterests.length > 1;
+
+  const handleInterestPointerDown = (e: React.PointerEvent<HTMLDivElement>, index: number) => {
+    if (!canDragInterests) return;
+    if ((e.target as HTMLElement)?.closest('button')) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragIntStartRef.current = { x: e.clientX, y: e.clientY, index };
+    setDraggingIntIdx(index);
+    setDragOverIntIdx(index);
+    setDragIntOffset({ x: 0, y: 0 });
+  };
+
+  const handleInterestPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragIntStartRef.current;
+    if (!start) return;
+    setDragIntOffset({ x: e.clientX - start.x, y: e.clientY - start.y });
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const chip = el?.closest?.('[data-interest-drag-index]') as HTMLElement | null;
+    if (chip) {
+      const idx = Number(chip.dataset.interestDragIndex);
+      if (Number.isInteger(idx) && idx >= 0 && idx < selectedInterests.length) {
+        setDragOverIntIdx(idx);
+      }
+    }
+  };
+
+  const finishInterestDrag = () => {
+    const start = dragIntStartRef.current;
+    if (start && onReorderInterests && dragOverIntIdx !== null && dragOverIntIdx !== start.index) {
+      const next = [...selectedInterests];
+      const [moved] = next.splice(start.index, 1);
+      next.splice(dragOverIntIdx, 0, moved);
+      onReorderInterests(next);
+    }
+    dragIntStartRef.current = null;
+    setDraggingIntIdx(null);
+    setDragOverIntIdx(null);
+    setDragIntOffset({ x: 0, y: 0 });
+  };
 
   const INTEREST_CATEGORIES = [
     { id: 'all', label: 'All' },
@@ -294,22 +341,57 @@ export const ProfileEditorSection: React.FC<ProfileEditorSectionProps> = ({
           </span>
         </div>
 
-        {/* Pinned Selected Tray */}
+        {/* Pinned Selected Tray (drag chips smoothly on web & mobile to reorder) */}
         {selectedInterests.length > 0 && (
-          <div className="flex flex-wrap gap-2 rounded-[10px] border border-[#243042] bg-[#0B1220] p-3">
-            {selectedInterests.map((name) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => onToggleInterest(name)}
-                aria-label={`Remove ${name}`}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#35C8F4]/50 bg-[#1677F2]/15 px-2.5 py-1.5 text-[12.5px] font-medium text-[#F0F1EE] hover:bg-[#1677F2]/25 transition-colors ps-focus-ring"
-              >
-                <InterestIcon label={name} size={14} className="shrink-0 text-[#35C8F4]" />
-                <span>{name}</span>
-                <XIcon size={13} className="text-[#9AA8BC] ml-0.5" aria-hidden="true" />
-              </button>
-            ))}
+          <div className="flex flex-col gap-1.5">
+            {canDragInterests && (
+              <span className="text-[11px] text-[#7F8CA0]">Drag chips to reorder</span>
+            )}
+            <div className="flex flex-wrap gap-2 rounded-[10px] border border-[#243042] bg-[#0B1220] p-3">
+              {selectedInterests.map((name, index) => {
+                const isDragging = draggingIntIdx === index;
+                const isTarget =
+                  dragOverIntIdx === index && draggingIntIdx !== null && draggingIntIdx !== index;
+                return (
+                  <div
+                    key={name}
+                    data-interest-drag-index={index}
+                    onPointerDown={(e) => handleInterestPointerDown(e, index)}
+                    onPointerMove={handleInterestPointerMove}
+                    onPointerUp={finishInterestDrag}
+                    onPointerCancel={finishInterestDrag}
+                    style={
+                      isDragging
+                        ? {
+                            transform: `translate3d(${dragIntOffset.x}px, ${dragIntOffset.y}px, 0) scale(1.06)`,
+                            zIndex: 30,
+                          }
+                        : undefined
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1.5 text-[12.5px] font-medium text-[#F0F1EE] select-none transition-[border-color,background-color,box-shadow] duration-150 ${
+                      canDragInterests ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                    } ${
+                      isDragging
+                        ? 'relative bg-[#1677F2]/30 border-[#35C8F4] shadow-[0_10px_28px_rgba(0,0,0,0.55)] ring-2 ring-[#35C8F4]/45'
+                        : isTarget
+                          ? 'bg-[#1677F2]/25 border-[#35C8F4] ring-2 ring-[#35C8F4]/55'
+                          : 'bg-[#1677F2]/15 border-[#35C8F4]/50 hover:bg-[#1677F2]/25'
+                    }`}
+                  >
+                    <InterestIcon label={name} size={14} className="shrink-0 text-[#35C8F4] pointer-events-none" />
+                    <span className="pointer-events-none">{name}</span>
+                    <button
+                      type="button"
+                      onClick={() => onToggleInterest(name)}
+                      aria-label={`Remove ${name}`}
+                      className="ml-0.5 p-0.5 rounded-[4px] text-[#9AA8BC] hover:text-[#F0F1EE] hover:bg-white/10 ps-focus-ring"
+                    >
+                      <XIcon size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

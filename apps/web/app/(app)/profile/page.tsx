@@ -552,10 +552,19 @@ export default function ProfilePage() {
     const temp = newPhotos[index];
     newPhotos[index] = newPhotos[targetIndex];
     newPhotos[targetIndex] = temp;
+    await handleReorderPhotos(newPhotos.map((p) => p.id));
+  };
 
+  const handleReorderPhotos = async (orderedIds: string[]) => {
+    const byId = new Map(photos.map((p) => [p.id, p]));
+    const newPhotos = orderedIds
+      .map((id) => byId.get(id))
+      .filter((p): p is PhotoItem => Boolean(p))
+      .map((p, idx) => ({ ...p, displayOrder: idx, isPrimary: idx === 0 }));
+    if (newPhotos.length !== photos.length) return;
     setPhotos(newPhotos);
     try {
-      await api.reorderPhotos(newPhotos.map((p) => p.id));
+      await api.reorderPhotos(orderedIds);
       await hydrateProfile();
       setSaveFeedback('Photograph order updated.');
       setTimeout(() => setSaveFeedback(null), 2500);
@@ -563,6 +572,12 @@ export default function ProfilePage() {
       setSaveError(err.message || 'Could not reorder photographs.');
       await hydrateProfile();
     }
+  };
+
+  const handleReorderInterests = (ordered: string[]) => {
+    setSelectedInterests(ordered);
+    setIsProfileDirty(true);
+    setSaveError(null);
   };
 
   const handleConfirmRemovePhoto = async () => {
@@ -929,6 +944,7 @@ export default function ProfilePage() {
                 }}
                 onSetPrimaryPhoto={(photoId) => void handleSetPrimaryPhoto(photoId)}
                 onMovePhoto={(index, dir) => void handleMovePhoto(index, dir)}
+                onReorderPhotos={(orderedIds) => void handleReorderPhotos(orderedIds)}
                 onRequestRemovePhoto={(photo) => setPhotoToDelete(photo)}
               />
             )}
@@ -981,6 +997,7 @@ export default function ProfilePage() {
                   setIsProfileDirty(true);
                 }}
                 onToggleInterest={toggleInterest}
+                onReorderInterests={handleReorderInterests}
                 onAddPrompt={(promptObj) => {
                   if (!promptAnswers.some((pa) => pa.promptId === promptObj.id)) {
                     setPromptAnswers((prev) => [
