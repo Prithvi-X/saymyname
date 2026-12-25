@@ -16,6 +16,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Flag,
+  Gamepad2,
   HeartHandshake,
   Lock,
   Mic,
@@ -70,6 +71,16 @@ import {
 } from '@/lib/dating-api';
 import { setActiveConversationId } from '@/lib/notification-routing';
 import { classifySendError, offlineOutbox } from '@/lib/offline-outbox';
+import {
+  createPlayInvitation,
+  fetchMyPlaySessions,
+  requestPlayRematch,
+  respondPlayInvitation,
+  type PlayGameType,
+  type PlayInvitationRecord,
+  type PlaySessionRecord,
+} from '@/lib/games-api';
+import { GameInvitationCard } from '@/components/play/GameInvitationCard';
 import { RealtimeClient } from '@/lib/realtime-client';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { uploadAndSendVoiceNote } from '@/lib/voice-notes';
@@ -270,6 +281,10 @@ export default function ConversationScreen() {
   const [peerProfile, setPeerProfile] = useState<DiscoverCandidate | null>(null);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [togetherOpen, setTogetherOpen] = useState(false);
+  const [playPickerOpen, setPlayPickerOpen] = useState(false);
+  const [playInvites, setPlayInvites] = useState<PlayInvitationRecord[]>([]);
+  const [playSessions, setPlaySessions] = useState<PlaySessionRecord[]>([]);
+  const [playBusy, setPlayBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [callState, setCallState] = useState<{
     visible: boolean;
@@ -433,6 +448,48 @@ export default function ConversationScreen() {
       }
     }
   }, [account?.id, acknowledgeSeen, conversationId]);
+
+  const loadPlayState = useCallback(async () => {
+    if (!conversationId) return;
+    try {
+      const res = await fetchMyPlaySessions();
+      setPlayInvites(
+        (res.pendingInvitations || []).filter((i) => i.conversationId === conversationId),
+      );
+      setPlaySessions(
+        [...(res.activeSessions || []), ...(res.recentSessions || [])]
+          .filter((s) => s.conversationId === conversationId || s.originConversationId === conversationId)
+          .slice(0, 2),
+      );
+    } catch {
+      // Keep previous Play cards on transient error
+    }
+  }, [conversationId]);
+
+  useEffect(() => {
+    void loadPlayState();
+  }, [loadPlayState]);
+
+  const handleSendPlayInvite = useCallback(
+    async (gameType: PlayGameType) => {
+      if (!conversationId || playBusy) return;
+      setPlayPickerOpen(false);
+      setPlayBusy(true);
+      try {
+        await createPlayInvitation(conversationId, gameType);
+        showToast({ message: 'Game invite sent!', tone: 'success' });
+        await loadPlayState();
+      } catch (err) {
+        showToast({
+          message: err instanceof Error ? err.message : 'Could not send invite.',
+          tone: 'error',
+        });
+      } finally {
+        setPlayBusy(false);
+      }
+    },
+    [conversationId, loadPlayState, playBusy, showToast],
+  );
 
   const loadCallHistory = useCallback(async () => {
     if (!conversationId) return;
@@ -621,11 +678,20 @@ export default function ConversationScreen() {
             : prev,
         );
         void loadCallHistory();
+      } else if (
+        (eventName === 'game.invitation.received' ||
+          eventName === 'game.session.started' ||
+          eventName === 'game.state.updated' ||
+          eventName === 'game.session.completed') &&
+        payload.conversationId === conversationId
+      ) {
+        void loadPlayState();
       }
     });
     const unsubReconnect = client.onReconnect(() => {
       void syncMessages();
       void loadCallHistory();
+      void loadPlayState();
     });
     client.start();
     return () => {
@@ -634,7 +700,7 @@ export default function ConversationScreen() {
       client.stop();
       wsRef.current = null;
     };
-  }, [conversationId, loadCallHistory, openExistingCallSession, syncMessages]);
+  }, [conversationId, loadCallHistory, loadPlayState, openExistingCallSession, syncMessages]);
 
   const sendText = async (text: string, existingTempId?: string) => {
     if (!text || !conversationId) return;
@@ -856,6 +922,15 @@ export default function ConversationScreen() {
         </Pressable>
 
         <Pressable
+          onPress={() => setPlayPickerOpen(true)}
+          disabled={playBusy || recording}
+          style={[styles.iconBtn, (playBusy || recording) && styles.sendBtnDisabled]}
+          accessibilityLabel="Challenge to a game"
+        >
+          <Gamepad2 size={20} color={colors.textSecondary} />
+        </Pressable>
+
+        <Pressable
           onPress={() => void handleStartAudioCall()}
           disabled={startingCall || recording}
           style={[styles.iconBtn, (startingCall || recording) && styles.sendBtnDisabled]}
@@ -934,6 +1009,69 @@ export default function ConversationScreen() {
           />
         )}
 
+        {playInvites.slice(0, 2).map((inv) => (
+          <GameInvitationCard
+            key={`inv-${inv.id}`}
+            gameType={inv.gameType}
+            status={inv.status}
+            isIncoming={inv.inviteeAccountId === account?.id}
+            busy={playBusy}
+            onAccept={() => {
+              setPlayBusy(true);
+              void respondPlayInvitation(inv.id, 'accept')
+                .then((res) => {
+                  if (res.session?.id) router.push(`/play/${res.session.id}` as never);
+                  return loadPlayState();
+                })
+                .catch(() => showToast({ message: 'Could not accept invite.', tone: 'error' }))
+                .finally(() => setPlayBusy(false));
+            }}
+            onDecline={() => {
+              setPlayBusy(true);
+              void respondPlayInvitation(inv.id, 'decline')
+                .then(() => loadPlayState())
+                .finally(() => setPlayBusy(false));
+            }}
+            onCancel={() => {
+              setPlayBusy(true);
+              void respondPlayInvitation(inv.id, 'cancel')
+                .then(() => loadPlayState())
+                .finally(() => setPlayBusy(false));
+            }}
+          />
+        ))}
+        {playSessions.slice(0, 1).map((sess) => {
+          const resultLabel =
+            sess.result === 'draw'
+              ? 'Draw'
+              : sess.winnerAccountId === account?.id
+                ? 'You won!'
+                : sess.result === 'forfeited'
+                  ? 'Game ended'
+                  : 'You lost';
+          return (
+            <GameInvitationCard
+              key={`sess-${sess.id}`}
+              gameType={sess.gameType}
+              status={sess.sessionStatus === 'active' ? 'active' : 'completed'}
+              isIncoming={false}
+              resultLabel={resultLabel}
+              busy={playBusy}
+              onOpenSession={() => router.push(`/play/${sess.id}` as never)}
+              onRematch={() => {
+                setPlayBusy(true);
+                void requestPlayRematch(sess.id, sess.gameType)
+                  .then(() => {
+                    showToast({ message: 'Rematch invite sent!', tone: 'success' });
+                    return loadPlayState();
+                  })
+                  .catch(() => showToast({ message: 'Could not request rematch.', tone: 'error' }))
+                  .finally(() => setPlayBusy(false));
+              }}
+            />
+          );
+        })}
+
         <View
           style={[
             styles.composer,
@@ -997,6 +1135,17 @@ export default function ConversationScreen() {
         initialToken={callState.token}
         initialLivekitUrl={callState.livekitUrl}
         onClose={handleCallClose}
+      />
+
+      <ActionSheet
+        visible={playPickerOpen}
+        onClose={() => setPlayPickerOpen(false)}
+        title="Challenge to a game"
+        actions={[
+          { label: 'Tic Tac Toe · ~2 min', onPress: () => void handleSendPlayInvite('tic_tac_toe') },
+          { label: 'Connect Four · ~4 min', onPress: () => void handleSendPlayInvite('connect_four') },
+          { label: 'Dots & Boxes · ~5 min', onPress: () => void handleSendPlayInvite('dots_and_boxes') },
+        ]}
       />
 
       <ProfileDetailSheet

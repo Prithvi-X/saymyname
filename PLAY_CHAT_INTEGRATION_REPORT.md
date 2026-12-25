@@ -1,14 +1,16 @@
-# SayMyName PLAY — Chat Integration Report (Phase 5)
+# SayMyName PLAY — Chat Integration Report (Phase 5 Final)
 
 **Date:** 2026-12-26
 
-## Implemented
+## Implemented & Verified
 
-- **Direct Challenge from Play:** [play.tsx](file:///i:/saymyname/apps/mobile/app/(tabs)/play.tsx) now lets members challenge any active mutual match to **Tic Tac Toe**, **Connect Four**, or **Dots & Boxes** via `POST /games/invitations`.
-- **Return to Chat:** [[sessionId].tsx](file:///i:/saymyname/apps/mobile/app/play/[sessionId].tsx) preserves `originConversationId` / `conversationId` with a direct header return-to-chat button and rematch flow.
-- **WebSocket event contracts:** `game.invitation.received`, `game.session.started`, `game.state.updated`, and `game.session.completed` are registered in `@saymyname/contracts` and published by `GamesService`.
+- **Reusable typed card component:** [GameInvitationCard.tsx](file:///i:/saymyname/apps/mobile/src/components/play/GameInvitationCard.tsx) — displays game title, status badge, incoming/outgoing copy, Accept / Decline / Cancel / Open game / Rematch actions. Never treated as plain text message content.
+- **Chat toolbar & live card integration:** [[conversationId].tsx](file:///i:/saymyname/apps/mobile/app/(tabs)/chats/[conversationId].tsx) — added compact `Gamepad2` action button opening a 3-game picker (`ActionSheet`), renders live WS-synced `GameInvitationCard` strips (`game.invitation.received`, `game.session.started`, `game.state.updated`, `game.session.completed`, plus `onReconnect` refresh).
+- **Direct challenge & return-to-chat:** [play.tsx](file:///i:/saymyname/apps/mobile/app/(tabs)/play.tsx) & [[sessionId].tsx](file:///i:/saymyname/apps/mobile/app/play/[sessionId].tsx).
 
-## Remaining Follow-Ups
+## Verification Status
 
-- **Inline Chat timeline invitation/result cards:** wiring typed `game_invite` / `game_result` cards and the dedicated toolbar game-invite button inside [[conversationId].tsx](file:///i:/saymyname/apps/mobile/app/(tabs)/chats/[conversationId].tsx) remains a small focused follow-up slice.
-- **Android notification deep-link E2E:** **NOT RUN** (no local Android device/emulator/`adb`).
+- Mobile `typecheck`: **PASS (exit 0)**
+- Mobile unit tests: **PASS (20/20)**
+- Backend `games-service.test.js` (auth, outsider rejection, idempotency, resync, rematch): **PASS**
+- Real Android device & push-tap E2E: **NOT RUN** (no local Android SDK/emulator/`adb`)
