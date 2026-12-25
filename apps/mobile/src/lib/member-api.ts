@@ -19,6 +19,9 @@ export interface MyProfileData {
   intention: DatingIntention | null;
   programmeFamily: string | null;
   termOrYear: string | null;
+  age: number | null;
+  interests: string[];
+  prompts: { id: string; question: string; answer: string }[];
   isPaused: boolean;
   photos: PortraitPhoto[];
 }
@@ -63,6 +66,43 @@ export async function fetchMyProfile(): Promise<MyProfileData> {
     const url = String(rec.photoUrl || rec.signedUrl || rec.url || rec.previewUrl || '');
     if (url) photos.push({ id: String(rec.id || i), url });
   }
+  const rawInterests = Array.isArray(res.interests) ? res.interests : [];
+  const interests: string[] = [];
+  for (const item of rawInterests) {
+    if (typeof item === 'string' && item.trim()) {
+      interests.push(item.trim());
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>;
+      const nested = (rec.interest ?? rec) as Record<string, unknown>;
+      const label = String(nested.name || nested.label || '').trim();
+      if (label) interests.push(label);
+    }
+  }
+
+  const rawPrompts = Array.isArray(res.promptAnswers)
+    ? res.promptAnswers
+    : Array.isArray(res.prompts)
+      ? res.prompts
+      : [];
+  const prompts: { id: string; question: string; answer: string }[] = [];
+  for (let i = 0; i < rawPrompts.length; i += 1) {
+    const rec = (rawPrompts[i] ?? {}) as Record<string, unknown>;
+    const promptObj = (rec.prompt ?? {}) as Record<string, unknown>;
+    const answer = String(rec.answerText || rec.answer || '').trim();
+    if (!answer) continue;
+    prompts.push({
+      id: String(rec.id || i),
+      question: String(promptObj.promptText || promptObj.question || rec.question || '').trim(),
+      answer,
+    });
+  }
+
+  const ageRaw = typeof res.age === 'number'
+    ? res.age
+    : typeof res.calculatedAge === 'number'
+      ? res.calculatedAge
+      : null;
+
   return {
     displayName: String(res.displayName || ''),
     bio: String(res.bio || ''),
@@ -73,6 +113,9 @@ export async function fetchMyProfile(): Promise<MyProfileData> {
     intention: (typeof res.intention === 'string' ? res.intention : null) as DatingIntention | null,
     programmeFamily: typeof res.programmeFamily === 'string' ? res.programmeFamily : null,
     termOrYear: typeof res.termOrYear === 'string' ? res.termOrYear : null,
+    age: ageRaw,
+    interests,
+    prompts,
     isPaused: Boolean(res.isPaused),
     photos,
   };

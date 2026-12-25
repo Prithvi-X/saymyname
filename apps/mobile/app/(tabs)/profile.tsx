@@ -9,8 +9,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ShieldCheck, Star, Trash2 } from 'lucide-react-native';
+import { Eye, ShieldCheck, Star, Trash2 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth-context';
+import type { DiscoverCandidate } from '@/lib/dating-api';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { formatProgramme } from '@/lib/formatters';
 import {
@@ -28,6 +29,7 @@ import {
   setPrimaryProfilePhoto,
 } from '@/lib/photo-upload';
 import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
+import { ProfileDetailSheet } from '@/components/ProfileDetailSheet';
 import {
   ActionSheet,
   AgeRangeSlider,
@@ -81,6 +83,20 @@ export default function ProfileTab() {
   const [strictIntention, setStrictIntention] = useState(false);
 
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [profileMeta, setProfileMeta] = useState<{
+    age: number | null;
+    programmeFamily: string | null;
+    termOrYear: string | null;
+    interests: string[];
+    prompts: { id: string; question: string; answer: string }[];
+  }>({
+    age: null,
+    programmeFamily: null,
+    termOrYear: null,
+    interests: [],
+    prompts: [],
+  });
   const latestPrefsRef = useRef({
     isPaused: false,
     interestedIn: [] as GenderIdentity[],
@@ -101,6 +117,13 @@ export default function ProfileTab() {
       setPronouns(profile.pronouns);
       if (profile.intention) setIntention(profile.intention);
       setPhotos(profile.photos);
+      setProfileMeta({
+        age: profile.age,
+        programmeFamily: profile.programmeFamily,
+        termOrYear: profile.termOrYear,
+        interests: profile.interests,
+        prompts: profile.prompts,
+      });
       setIsPaused(!prefs.showInDiscovery || profile.isPaused);
       setInterestedIn(prefs.interestedIn);
       setMinAge(prefs.minAge);
@@ -198,11 +221,41 @@ export default function ProfileTab() {
     void persistPrefs({ interestedIn: next });
   };
 
+  const previewProfile: DiscoverCandidate = {
+    profileId: 'self-preview',
+    displayName: displayName || account?.displayName || 'You',
+    age: profileMeta.age,
+    bio: bio.trim() || null,
+    programmeFamily: profileMeta.programmeFamily || account?.programmeFamily || null,
+    termOrYear: profileMeta.termOrYear,
+    locationCity: city.trim() || null,
+    locationState: stateName.trim() || null,
+    intention,
+    pronouns: pronouns.trim() || null,
+    photos,
+    interests: profileMeta.interests,
+    prompts: profileMeta.prompts,
+    sharedInterestCount: 0,
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.topBar}>
-        <Text style={styles.heading}>{displayName || account?.displayName || 'Profile'}</Text>
-        <ShieldCheck size={17} color={colors.success} />
+        <View style={styles.titleRow}>
+          <Text style={styles.heading} numberOfLines={1}>
+            {displayName || account?.displayName || 'Profile'}
+          </Text>
+          <ShieldCheck size={17} color={colors.success} />
+        </View>
+        <Pressable
+          onPress={() => setPreviewOpen(true)}
+          style={styles.previewBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Preview profile"
+        >
+          <Eye size={15} color={colors.textSecondary} />
+          <Text style={styles.previewText}>Preview</Text>
+        </Pressable>
       </View>
 
       <View style={styles.tabWrap}>
@@ -476,6 +529,12 @@ export default function ProfileTab() {
         </ScrollView>
       )}
 
+      <ProfileDetailSheet
+        visible={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        profile={previewProfile}
+      />
+
       <ActionSheet
         visible={Boolean(activePhoto)}
         onClose={() => setActivePhoto(null)}
@@ -550,9 +609,33 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  previewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  previewText: {
+    fontFamily: fonts.medium,
+    fontSize: typography.sizeXs,
+    color: colors.textSecondary,
   },
   heading: { fontFamily: fonts.bold, fontSize: typography.size2xl, color: colors.textPrimary, letterSpacing: -0.4 },
   tabWrap: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
