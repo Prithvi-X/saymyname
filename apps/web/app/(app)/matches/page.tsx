@@ -35,6 +35,7 @@ import {
   PortraitFrame,
   Skeleton,
   StructuredListRow,
+  VerifiedSeal,
 } from '../../../components/ui';
 import {
   ChatIcon,
@@ -439,9 +440,7 @@ export default function MatchesPage() {
                 >
                   {formatCandidateHeading(c.displayName, c.age)}
                 </h2>
-                <Badge theme="pixel-signal" variant="verified" size="sm">
-                  Verified
-                </Badge>
+                <VerifiedSeal size={20} />
               </div>
               <span className="text-xs text-[#6F7A87] tabular-nums shrink-0">
                 Matched {formatMatchDate(match.matchedAtIso)}

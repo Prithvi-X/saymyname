@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Badge, Button, Dialog, Input, PasswordInput } from '../ui';
+import { Badge, Button, Dialog, Input, PasswordInput, VerifiedSeal } from '../ui';
 import { GoogleSignInButton } from '../auth';
 import { PinIcon, UserIcon } from '../icons';
 import {
@@ -162,11 +162,7 @@ export const PeerPreviewDialog: React.FC<{
                   ? `, ${previewData.age}`
                   : ''}
               </h3>
-              {previewData.isVerified && (
-                <Badge theme="pixel-signal" variant="verified" size="sm">
-                  Verified
-                </Badge>
-              )}
+              {previewData.isVerified && <VerifiedSeal size={20} />}
             </div>
             <p className="text-[13px] text-[#6BB5FF] mt-1">
               {PROGRAMME_LABELS[previewData.programmeFamily] || previewData.programmeFamily}

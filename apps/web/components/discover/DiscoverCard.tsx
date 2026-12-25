@@ -20,7 +20,7 @@ import {
   SparklesIcon,
   XIcon,
 } from '../icons';
-import { Button, PortraitFrame } from '../ui';
+import { Button, PortraitFrame, VerifiedSeal } from '../ui';
 
 function renderInterestGlyph(label: string) {
   const k = label.toLowerCase();
@@ -444,39 +444,7 @@ export const DiscoverCard: React.FC<DiscoverCardProps> = ({
                     {formatCandidateHeading(candidate.displayName, candidate.age)}
                   </h2>
                   {candidate.isVerified !== false && (
-                    <span
-                      title="Verified 18+ IIT Madras BS member"
-                      aria-label="Verified"
-                      className="inline-flex items-center justify-center shrink-0 translate-y-[1px]"
-                    >
-                      <svg
-                        width="22"
-                        height="22"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        aria-hidden="true"
-                        className="drop-shadow-[0_0_8px_rgba(53,200,244,0.38)]"
-                      >
-                        <defs>
-                          <linearGradient id="smn-verified-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-                            <stop offset="0%" stopColor="#35C8F4" />
-                            <stop offset="100%" stopColor="#1677F2" />
-                          </linearGradient>
-                        </defs>
-                        <path
-                          d="M12.00 1.40L14.72 3.63L18.23 3.42L19.12 6.83L22.08 8.73L20.80 12.00L22.08 15.27L19.12 17.17L18.23 20.58L14.72 20.37L12.00 22.60L9.28 20.37L5.77 20.58L4.88 17.17L1.92 15.27L3.20 12.00L1.92 8.73L4.88 6.83L5.77 3.42L9.28 3.63Z"
-                          fill="url(#smn-verified-grad)"
-                        />
-                        <path
-                          d="M8.5 12.2l2.3 2.3 4.8-4.8"
-                          stroke="#0B0D10"
-                          strokeWidth="2.3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      <span className="sr-only">Verified</span>
-                    </span>
+                    <VerifiedSeal size={22} className="translate-y-[1px]" />
                   )}
                 </div>
 

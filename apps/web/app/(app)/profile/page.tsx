@@ -17,6 +17,7 @@ import {
   IntervalEmptyComposition,
   Skeleton,
   Tabs,
+  VerifiedSeal,
 } from '../../../components/ui';
 import { CheckIcon, CompassIcon, XIcon } from '../../../components/icons';
 import {
@@ -834,9 +835,7 @@ export default function ProfilePage() {
                 </h1>
                 {user?.eligibility?.ageStatus === 'approved' &&
                   user?.eligibility?.studentStatus === 'approved' && (
-                    <Badge theme="pixel-signal" variant="verified" size="sm">
-                      Verified
-                    </Badge>
+                    <VerifiedSeal size={20} />
                   )}
               </div>
               <p className="text-[13px] text-[#A6B0BC] mt-0.5 truncate">

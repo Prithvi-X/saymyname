@@ -9,8 +9,8 @@ import {
   getInitials,
 } from '../../lib/discover-state';
 import { formatLikesDateLabel } from '../../lib/likes-state';
-import { HeartIcon, MoreVerticalIcon, ShieldIcon, XIcon } from '../icons';
-import { Button, StructuredListRow } from '../ui';
+import { HeartIcon, MoreVerticalIcon, XIcon } from '../icons';
+import { Button, StructuredListRow, VerifiedSeal } from '../ui';
 
 export interface ReceivedLikeRowProps {
   item: ReceivedLikeItem;
@@ -190,10 +190,7 @@ export const ReceivedLikeRow: React.FC<ReceivedLikeRowProps> = ({
             >
               {formatCandidateHeading(p.displayName, p.age)}
             </button>
-            <span className="inline-flex items-center gap-1 text-xs text-[#77C5A1] font-medium">
-              <ShieldIcon size={12} color="#77C5A1" aria-hidden="true" />
-              Verified
-            </span>
+            <VerifiedSeal size={17} />
           </div>
           <span className="text-xs text-[#8797B0] shrink-0 tabular-nums">
             {formatLikesDateLabel(item.likedAt)}

@@ -19,3 +19,4 @@ export * from './SegmentedControl';
 export * from './RangeSlider';
 export * from './FormField';
 export * from './MemberShell';
+export * from './VerifiedSeal';

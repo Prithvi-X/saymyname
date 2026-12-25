@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Badge, Button } from '../ui';
+import { Badge, Button, VerifiedSeal } from '../ui';
 import { CheckIcon } from '../icons';
 import { PROGRAMME_LABELS } from './types';
 
@@ -104,9 +104,7 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
                   {accountEmail}
                 </p>
               </div>
-              <Badge theme="pixel-signal" variant="verified" size="sm">
-                Verified
-              </Badge>
+              <VerifiedSeal size={16} showLabel />
             </div>
           )}
         </div>

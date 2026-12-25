@@ -9,7 +9,7 @@ import type {
 } from '@saymyname/contracts';
 import { GameSessionStatus, VirtualDateStatus } from '@saymyname/contracts';
 import { formatCandidateHeading, formatProgrammeLabel, getInitials } from '../../lib/discover-state';
-import { Badge } from '../ui';
+import { Badge, VerifiedSeal } from '../ui';
 import { PixelConnectionIndicator } from '../pixel-signal/PixelSignalStudies';
 import {
   CalendarIcon,
@@ -143,7 +143,7 @@ export const ThreadHeader: React.FC<ThreadHeaderProps> = ({
               >
                 {formatCandidateHeading(partner.displayName, partner.age)}
               </button>
-              <ShieldIcon size={13} color="#77C5A1" className="shrink-0" aria-label="Verified member" />
+              <VerifiedSeal size={17} />
               {togetherRelationshipStatus?.isActive && (
                 <Badge theme="pixel-signal" variant="verified" size="sm" className="hidden lg:inline-flex">
                   Partner Space

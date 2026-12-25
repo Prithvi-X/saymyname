@@ -47,6 +47,7 @@ import {
   Button,
   IntervalEmptyComposition,
   Skeleton,
+  VerifiedSeal,
 } from '../../../components/ui';
 import { PixelSignalMark } from '../../../components/pixel-signal/PixelSignalMark';
 import {
@@ -2094,9 +2095,7 @@ function ChatsContent() {
                             </p>
                           </div>
                         </div>
-                        <Badge theme="pixel-signal" variant="verified" size="sm">
-                          Verified
-                        </Badge>
+                        <VerifiedSeal size={20} />
                       </div>
 
                       {activePartner.bio?.trim() && (
