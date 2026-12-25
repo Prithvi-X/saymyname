@@ -26,13 +26,16 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PixelLoadingIdentity, PixelSignalMark } from '@/components/brand';
 import {
+  markNotificationResponseHandled,
   registerPushDeviceIfPossible,
   resolveNotificationTarget,
+  shouldSuppressForegroundNotification,
+  subscribePushTokenChanges,
 } from '@/lib/push-notifications';
 import * as Notifications from 'expo-notifications';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { BadgesProvider } from '@/lib/badges-context';
-import { ToastProvider } from '@/components/ui';
+import { ToastProvider, useToast } from '@/components/ui';
 import { signalColors, spacing } from '@/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -41,6 +44,7 @@ const FONT_LOAD_TIMEOUT_MS = 2500;
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { stage } = useAuth();
+  const { showToast } = useToast();
   const segments = useSegments();
   const router = useRouter();
 
@@ -85,11 +89,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (stage !== 'active') return;
     void registerPushDeviceIfPossible();
+    const unsubTokenRotation = subscribePushTokenChanges();
 
     // Handle cold-start notification tap (app launched directly from notification)
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
         if (!response) return;
+        const responseId = response.notification.request.identifier;
+        if (!markNotificationResponseHandled(responseId)) return;
         const target = resolveNotificationTarget(
           response.notification.request.content.data as Record<string, unknown> | undefined,
         );
@@ -99,7 +106,32 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       })
       .catch(() => undefined);
 
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      const content = notification.request.content;
+      const data = content.data as Record<string, unknown> | undefined;
+      if (shouldSuppressForegroundNotification(data)) return;
+
+      // Incoming calls already open the full-screen GlobalCallOverlay
+      const type = String(data?.type ?? data?.kind ?? '').toLowerCase();
+      if (type.includes('call')) return;
+
+      const title = (content.title || '').trim();
+      const body = (content.body || '').trim();
+      const message = title && body ? `${title} · ${body}` : title || body || 'New notification';
+      const target = resolveNotificationTarget(data);
+
+      showToast({
+        message,
+        tone: type.includes('match') ? 'match' : 'info',
+        durationMs: 3600,
+        actionLabel: target ? 'View' : undefined,
+        onAction: target ? () => router.push(target as never) : undefined,
+      });
+    });
+
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const responseId = response.notification.request.identifier;
+      if (!markNotificationResponseHandled(responseId)) return;
       const target = resolveNotificationTarget(
         response.notification.request.content.data as Record<string, unknown> | undefined,
       );
@@ -109,9 +141,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
+      unsubTokenRotation();
+      receivedSub.remove();
       responseSub.remove();
     };
-  }, [router, stage]);
+  }, [router, showToast, stage]);
 
   if (stage === 'loading') {
     return (

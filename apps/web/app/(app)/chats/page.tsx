@@ -22,6 +22,11 @@ import {
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth-context';
 import {
+  startIncomingRingtone,
+  startOutgoingRingtone,
+  stopRingtone,
+} from '../../../lib/call-ringtone';
+import {
   getCachedQuery,
   setCachedQuery,
 } from '../../../lib/query-cache';
@@ -281,6 +286,33 @@ function ChatsContent() {
 
   useEffect(() => {
     callPhaseRef.current = callUiPhase;
+  }, [callUiPhase]);
+
+  // Audible Web Audio API ringtone + 45s auto-cut timeout when unanswered
+  useEffect(() => {
+    if (callUiPhase === 'incoming_ringing') {
+      startIncomingRingtone();
+    } else if (callUiPhase === 'ringing_outgoing') {
+      startOutgoingRingtone();
+    } else {
+      stopRingtone();
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      stopRingtone();
+      const call = activeCallRef.current;
+      if (call?.id) {
+        void api.endAudioCall(call.id).catch(() => undefined);
+      }
+      setCallEndedReason('invite_timeout');
+      setCallUiPhase('missed');
+    }, 45_000);
+
+    return () => {
+      clearTimeout(timeout);
+      stopRingtone();
+    };
   }, [callUiPhase]);
 
   useEffect(() => {

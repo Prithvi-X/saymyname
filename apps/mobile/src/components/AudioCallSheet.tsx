@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import { Image } from 'expo-image';
 import { requestRecordingPermissionsAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
@@ -307,6 +307,42 @@ export function AudioCallSheet({
     }, 2000);
     return () => clearInterval(poll);
   }, [callId, connectToRoom, direction, phase, visible]);
+
+const RING_TIMEOUT_SEC = 45;
+
+  // Auto-cut timer if unanswered (45s matching backend invite TTL)
+  useEffect(() => {
+    if (!visible || !callId || (phase !== 'calling' && phase !== 'incoming')) return;
+    const timeout = setTimeout(() => {
+      if (closedRef.current) return;
+      closedRef.current = true;
+      Vibration.cancel();
+      void endAudioCall(callId);
+      setPhase('ended');
+      onCloseRef.current(direction === 'incoming' ? 'Missed audio call' : 'No answer');
+    }, RING_TIMEOUT_SEC * 1000);
+    return () => clearTimeout(timeout);
+  }, [callId, direction, phase, visible]);
+
+  // Repeating gentle vibration pulse while incoming call is ringing
+  useEffect(() => {
+    if (!visible || phase !== 'incoming') {
+      Vibration.cancel();
+      return;
+    }
+    try {
+      Vibration.vibrate([0, 700, 1200], true);
+    } catch {
+      // Ignore unsupported vibration hardware
+    }
+    return () => {
+      try {
+        Vibration.cancel();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, [phase, visible]);
 
   // Active call timer
   useEffect(() => {
