@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Compass, Heart, MessageCircle, User } from 'lucide-react-native';
+import { Compass, Gamepad2, Heart, MessageCircle, User } from 'lucide-react-native';
 import { useBadges } from '@/lib/badges-context';
 import { GlobalCallOverlay } from '@/components/GlobalCallOverlay';
 import { colors, fonts, signalColors } from '@/theme/tokens';
@@ -97,6 +97,15 @@ export default function TabsLayout() {
               focused={focused}
               badgeCount={unreadChatsCount}
             />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="play"
+        options={{
+          title: 'Play',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon Icon={Gamepad2} color={String(color)} focused={focused} />
           ),
         }}
       />

@@ -570,21 +570,68 @@ model GameCatalog {
 }
 
 model GameSession {
-  id              String    @id @default(uuid()) @db.Uuid
-  conversationId  String    @map("conversation_id") @db.Uuid
-  gameId          String    @map("game_id") @db.Uuid
-  sessionStatus   String    @default("invited") @map("session_status") @db.Text
-  currentState    Json?     @map("current_state") @db.JsonB
-  winnerAccountId String?   @map("winner_account_id") @db.Uuid
-  startedAt       DateTime? @map("started_at") @db.Timestamptz
-  completedAt     DateTime? @map("completed_at") @db.Timestamptz
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  id                   String    @id @default(uuid()) @db.Uuid
+  conversationId       String    @map("conversation_id") @db.Uuid
+  gameId               String    @map("game_id") @db.Uuid
+  gameType             String?   @map("game_type") @db.Text
+  mode                 String    @default("direct") @db.Text
+  sessionStatus        String    @default("invited") @map("session_status") @db.Text
+  currentTurnAccountId String?   @map("current_turn_account_id") @db.Uuid
+  stateVersion         Int       @default(0) @map("state_version")
+  currentState         Json?     @map("current_state") @db.JsonB
+  result               String?   @db.Text
+  winnerAccountId      String?   @map("winner_account_id") @db.Uuid
+  originConversationId String?   @map("origin_conversation_id") @db.Uuid
+  startedAt            DateTime? @map("started_at") @db.Timestamptz
+  completedAt          DateTime? @map("completed_at") @db.Timestamptz
+  expiresAt            DateTime? @map("expires_at") @db.Timestamptz
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   game         GameCatalog         @relation(fields: [gameId], references: [id], onDelete: Cascade)
   members      GameSessionMember[]
+  moves        GameMove[]
+  invitations  GameInvitation[]
 
+  @@index([sessionStatus, createdAt], map: "game_sessions_status_created_idx")
   @@map("game_sessions")
+  @@schema("together")
+}
+
+model GameMove {
+  id            String   @id @default(uuid()) @db.Uuid
+  gameSessionId String   @map("game_session_id") @db.Uuid
+  sequence      Int
+  accountId     String   @map("account_id") @db.Uuid
+  clientMoveId  String   @map("client_move_id") @db.Text
+  movePayload   Json     @map("move_payload") @db.JsonB
+  acceptedAt    DateTime @default(now()) @map("accepted_at") @db.Timestamptz
+
+  session GameSession @relation(fields: [gameSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([gameSessionId, sequence], map: "game_moves_session_seq_key")
+  @@unique([gameSessionId, clientMoveId], map: "game_moves_session_client_move_key")
+  @@map("game_moves")
+  @@schema("together")
+}
+
+model GameInvitation {
+  id               String    @id @default(uuid()) @db.Uuid
+  inviterAccountId String    @map("inviter_account_id") @db.Uuid
+  inviteeAccountId String    @map("invitee_account_id") @db.Uuid
+  gameType         String    @map("game_type") @db.Text
+  conversationId   String?   @map("conversation_id") @db.Uuid
+  status           String    @default("pending") @db.Text
+  gameSessionId    String?   @map("game_session_id") @db.Uuid
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  respondedAt      DateTime? @map("responded_at") @db.Timestamptz
+
+  session GameSession? @relation(fields: [gameSessionId], references: [id], onDelete: SetNull)
+
+  @@index([inviteeAccountId, status], map: "game_invitations_invitee_status_idx")
+  @@index([inviterAccountId, status], map: "game_invitations_inviter_status_idx")
+  @@map("game_invitations")
   @@schema("together")
 }
 

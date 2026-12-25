@@ -19,6 +19,10 @@ export interface WebSocketEventEnvelope<T = unknown> {
     | 'together.game_updated'
     | 'together.date_updated'
     | 'together.relationship_updated'
+    | 'game.invitation.received'
+    | 'game.session.started'
+    | 'game.state.updated'
+    | 'game.session.completed'
     | 'access.revoked'
     | 'authorization.failed'
     | 'pong';

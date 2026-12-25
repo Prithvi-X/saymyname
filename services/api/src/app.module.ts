@@ -16,6 +16,7 @@ import { RateLimitingModule } from './modules/rate-limiting/rate-limiting.module
 import { RetentionModule } from './modules/retention/retention.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { GamesModule } from './modules/games/games.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     RetentionModule,
     BillingModule,
     NotificationsModule,
+    GamesModule,
   ],
 })
 export class AppModule {}
