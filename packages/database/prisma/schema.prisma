@@ -571,7 +571,7 @@ model GameCatalog {
 
 model GameSession {
   id                   String    @id @default(uuid()) @db.Uuid
-  conversationId       String    @map("conversation_id") @db.Uuid
+  conversationId       String?   @map("conversation_id") @db.Uuid
   gameId               String    @map("game_id") @db.Uuid
   gameType             String?   @map("game_type") @db.Text
   mode                 String    @default("direct") @db.Text
@@ -587,14 +587,37 @@ model GameSession {
   expiresAt            DateTime? @map("expires_at") @db.Timestamptz
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation Conversation?       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   game         GameCatalog         @relation(fields: [gameId], references: [id], onDelete: Cascade)
   members      GameSessionMember[]
   moves        GameMove[]
   invitations  GameInvitation[]
+  quickMatch   QuickMatchRecord?
 
   @@index([sessionStatus, createdAt], map: "game_sessions_status_created_idx")
   @@map("game_sessions")
+  @@schema("together")
+}
+
+model QuickMatchRecord {
+  id                   String    @id @default(uuid()) @db.Uuid
+  gameType             String    @map("game_type") @db.Text
+  playerOneId          String    @map("player_one_id") @db.Uuid
+  playerTwoId          String    @map("player_two_id") @db.Uuid
+  status               String    @default("awaiting_confirmation") @db.Text
+  playerOneConfirmedAt DateTime? @map("player_one_confirmed_at") @db.Timestamptz
+  playerTwoConfirmedAt DateTime? @map("player_two_confirmed_at") @db.Timestamptz
+  gameSessionId        String?   @unique @map("game_session_id") @db.Uuid
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  session GameSession? @relation(fields: [gameSessionId], references: [id], onDelete: SetNull)
+
+  @@index([status, expiresAt], map: "quick_matches_status_expires_idx")
+  @@index([playerOneId, status], map: "quick_matches_p1_status_idx")
+  @@index([playerTwoId, status], map: "quick_matches_p2_status_idx")
+  @@map("quick_matches")
   @@schema("together")
 }
 
